@@ -79,16 +79,23 @@ Sillage synthesizes architectural scale, autonomous human life, and physics-bake
 
 ## 2. Whole-Building Modularity & Six Unmistakable Worlds
 
-Sillage does not stitch isolated single rooms together — it builds coherent **multi-story architectural volumes** whose structural geometry directly drives function, circulation, daylighting, and interior identity.
+Sillage does not stitch isolated single rooms together — it builds coherent **multi-story architectural volumes** spanning **6 distinct structural topologies** (*T-Junction, L-Wing, Hollow Courtyard, Linear Single-Bay, Central Open-Atrium Ring, and Irregular-Wing Tower*) across **6 aligned themes** and **36 domain-specific room roles**.
+
+### Macro · HM3D-Style Whole-Building Isometric Dollhouses (`6 Themes × 6 Topologies`)
 
 <p align="center">
-  <img src="docs/assets/whole_building_modularity.jpg" alt="Whole-Building Cross-Sections and 3-Floor Irregular Blueprints" width="100%"/>
+  <img src="docs/assets/six_themes_hm3d.jpg" alt="HM3D-Style Whole-Building Isometric Dollhouses Across 6 Themes and 6 Topologies" width="100%"/>
 </p>
 
-- **True Multi-Floor Structural Diversity**: Compare the **3-story Hospital Clinic** (21 rooms, wheelchair triage, emergency bay, stepped exam clinics, inpatient wards), the **2-story 4.2 m Tall Warehouse Factory** (industrial loading docks, yellow hydraulic pallet jacks, pallet stacks, safety cones, freight elevator), and the **3-story Skylit Retail Mall** (open multi-level glass-railed atrium overlooking ground plaza).
-- **Exact Reverse-Inferred Blueprints**: As shown in the bottom row above, every floor is partitioned into non-rectangular interlocking polygons with verified shared walls, hinged doors, daylight exterior windows, U-stairwells, elevator shafts, and oriented furniture + Hunyuan3D specialty footprints.
+### Architecture · Irregular Wing Partitioning & Reverse-Inferred Multi-Floor Blueprints
 
-Across all **6 aligned themes** (`hospital_clinic`, `office_lab`, `dorm_apartment`, `warehouse_factory`, `retail_mall`, `hotel_residence`), every empty shell yields an unmistakably distinct world spanning **36 domain-specific room roles**:
+<p align="center">
+  <img src="docs/assets/whole_building_modularity.jpg" alt="Irregular Wing HM3D Cutaways and Exact 3-Floor Architectural Blueprints" width="100%"/>
+</p>
+
+- **1-to-1 Structural Coherence**: Compare the floating 3D isometric cutaway of `hospital_clinic` (top-left) directly against its exact reverse-inferred 3-floor blueprint underneath — every interlocking stepped partition wall, vertical circulation core (U-stairwell & elevator tower), hinged door, daylight window, hospital bed, and Hunyuan3D specialty asset aligns strictly in 3D space.
+
+### Micro · Eye-Level Photorealistic Signature Interiors (`36 Room Roles`)
 
 <p align="center">
   <img src="docs/assets/six_themes_showcase.jpg" alt="Six Unmistakable Worlds Signature Interiors" width="100%"/>

@@ -30,7 +30,10 @@ Measured on the 3-floor `hospital_clinic` benchmark under PhysX + RTX:
 
 ## 3. Visual Verification Gallery
 
-### Whole-Building Modularity & Irregular Multi-Floor Blueprints
+### HM3D-Style Whole-Building Isometric Dollhouses (`6 Themes × 6 Topologies`)
+![HM3D 6-Theme Dollhouses](assets/six_themes_hm3d.jpg)
+
+### Whole-Building Irregular Modularity & Multi-Floor Blueprints
 ![Whole-Building Modularity](assets/whole_building_modularity.jpg)
 
 ### Six Unmistakable Worlds (36 Domain-Specific Room Roles)
