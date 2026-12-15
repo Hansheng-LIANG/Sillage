@@ -1,0 +1,516 @@
+"""Unified command-line interface for Sillage (Tier 0 pure Python, Tier 1 OpenUSD, Tier 2 Isaac Sim)."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from sillage.config import default_assets_dir
+from sillage.queries.offline import OfflineWorldQuery, diff_lifecycle
+from sillage.runtime.actors.behavior_system import (
+    attach_simlife_behaviors,
+    run_offline_simlife,
+)
+from sillage.specs.manifest import ObjectGroundTruth, WorldManifest
+from sillage.specs.world_spec import (
+    ActorSpec,
+    DisturbanceSpec,
+    SpatialFieldSpec,
+    StructureSpec,
+    WorldSpec,
+)
+from sillage.worldgen.damage.causal_planner import (
+    DisasterEventSpec,
+    plan_causal_disaster,
+)
+from sillage.worldgen.damage.survivor_variants import (
+    evaluate_continuous_l2_actors,
+    generate_frozen_l4_variants,
+)
+from sillage.worldgen.modular.building_v2 import build_v2_building
+from sillage.worldgen.modular.hospital_flagship import (
+    compute_world_layered_fingerprints,
+)
+from sillage.worldgen.modular.program_planner import (
+    ALL_BUILDING_THEMES,
+    EmptyShellSpec,
+    default_shell_for_theme,
+    plan_building_program,
+)
+from sillage.worldgen.navigation.traversability3d import measure_void_pockets
+
+
+def _has_pxr() -> bool:
+    return importlib.util.find_spec("pxr") is not None
+
+
+def _load_spec(path: str | Path) -> WorldSpec:
+    p = Path(path)
+    if p.is_dir():
+        p = p / "source_spec.yaml"
+    return WorldSpec.from_yaml(p)
+
+
+def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
+    objs: list[ObjectGroundTruth] = []
+    for prop in spec.props:
+        if not prop.pose_xyz_yaw:
+            continue
+        x, y, z, _ = prop.pose_xyz_yaw
+        sz = prop.attributes.get("size_xyz", [0.5, 0.5, 0.8])
+        hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2])
+        objs.append(
+            ObjectGroundTruth(
+                object_id=prop.prop_id,
+                prim_path=f"/World/Props/{prop.prop_id}",
+                asset_id=prop.asset_id or f"procedural/{prop.category}",
+                category=prop.category,
+                room_id=prop.room_id,
+                pose_xyz=(float(x), float(y), float(z)),
+                quat_wxyz=(1.0, 0.0, 0.0, 0.0),
+                canonical_front_w=(1.0, 0.0, 0.0),
+                aabb_min=(float(x - hx), float(y - hy), float(z)),
+                aabb_max=(float(x + hx), float(y + hy), float(z + hz)),
+                physics_mode=prop.physics_mode,
+                attributes=dict(prop.attributes),
+            )
+        )
+    xs = [c[0] for r in spec.structure.rooms for c in r.bounds_xy] or [0.0, 20.0]
+    ys = [c[1] for r in spec.structure.rooms for c in r.bounds_xy] or [0.0, 14.0]
+    zs = [r.elevation_z + r.ceiling_height for r in spec.structure.rooms] or [3.2]
+    return WorldManifest(
+        world_id=spec.meta.world_id,
+        seed=spec.meta.seed,
+        spec_sha256="offline_tier0",
+        compiled_at="offline",
+        usd_root="world.usda",
+        bounds_min=(float(min(xs)), float(min(ys)), 0.0),
+        bounds_max=(float(max(xs)), float(max(ys)), float(max(zs))),
+        objects=objs,
+    )
+
+
+def _compile_or_write_spec(
+    spec: WorldSpec,
+    out_dir: Path,
+    *,
+    procedural_only: bool = False,
+    spec_only: bool = False,
+    asset_index: str | None = None,
+) -> dict[str, Any]:
+    if not spec_only and _has_pxr():
+        import shutil
+
+        from sillage.assets.registry import AssetRegistry
+        from sillage.worldgen.indoor_compiler import compile_indoor_world
+
+        if out_dir.exists() and any(out_dir.iterdir()):
+            shutil.rmtree(out_dir)
+        if procedural_only:
+            registry = AssetRegistry([])
+        elif asset_index and Path(asset_index).is_file():
+            registry = AssetRegistry.load(asset_index)
+        else:
+            cand = default_assets_dir() / "assets" / "registry" / "asset_index.json"
+            registry = AssetRegistry.load(cand) if cand.is_file() else AssetRegistry([])
+        manifest = compile_indoor_world(spec, registry, out_dir)
+        return {"tier": "tier1_usd", "world_usda": str(out_dir / "world.usda"), "objects": len(manifest.objects)}
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    spec.to_yaml(out_dir / "source_spec.yaml")
+    manifest = _offline_manifest_from_spec(spec)
+    manifest.save(out_dir / "world_manifest.json")
+    return {"tier": "tier0_spec_only", "world_usda": None, "objects": len(manifest.objects)}
+
+
+def _cmd_themes(_args: argparse.Namespace) -> int:
+    rows = []
+    for theme in ALL_BUILDING_THEMES:
+        sh = default_shell_for_theme(theme)
+        plan = plan_building_program(sh, theme=None, seed=0)
+        rows.append(
+            {
+                "theme": theme,
+                "footprint_m": [sh.footprint_length_m, sh.footprint_depth_m],
+                "num_floors": sh.num_floors,
+                "ceiling_height_m": sh.ceiling_height_m,
+                "corridor_width_m": sh.corridor_width_m,
+                "has_elevator": sh.has_elevator,
+                "has_atrium": sh.has_atrium,
+                "default_style": plan.style_id,
+                "reverse_inferred_theme": plan.inferred_theme,
+            }
+        )
+    print(json.dumps(rows, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _cmd_plan(args: argparse.Namespace) -> int:
+    if args.shell:
+        raw = json.loads(Path(args.shell).read_text(encoding="utf-8"))
+        if "daylight_sides" in raw:
+            raw["daylight_sides"] = tuple(raw["daylight_sides"])
+        shell = EmptyShellSpec(**raw)
+    else:
+        shell = default_shell_for_theme(args.theme)
+    plan = plan_building_program(
+        shell,
+        theme=None if args.reverse_infer else args.theme,
+        style_id=args.style,
+        seed=args.seed,
+    )
+    payload = plan.to_dict()
+    if args.out:
+        out_p = Path(args.out)
+        if out_p.suffix != ".json":
+            out_p.mkdir(parents=True, exist_ok=True)
+            out_p = out_p / "program_plan.json"
+        else:
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "shell_id": plan.shell_id,
+                "mode": plan.mode,
+                "inferred_theme": plan.inferred_theme,
+                "style_id": plan.style_id,
+                "floors": len(plan.floors),
+                "candidate_scores": plan.candidate_scores,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+def _cmd_build(args: argparse.Namespace) -> int:
+    spec, meta = build_v2_building(
+        theme=args.theme,
+        world_id=args.world_id,
+        style_id=args.style,
+        seed=args.seed,
+        state=args.state,
+        reverse_infer_from_shell=not args.no_reverse_infer,
+    )
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    comp = _compile_or_write_spec(
+        spec,
+        out_dir,
+        procedural_only=args.procedural_only,
+        spec_only=args.spec_only,
+        asset_index=args.asset_index,
+    )
+    (out_dir / "modular_meta.json").write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "world_id": spec.meta.world_id,
+                "theme": spec.meta.theme,
+                "rooms": len(spec.structure.rooms),
+                "irregular_rooms": len(meta["irregular_room_ids"]),
+                "props": len(spec.props),
+                "secondary_groups": len(meta["secondary_groups_placed"]),
+                "layered_fingerprints": meta["layered_fingerprints"],
+                **comp,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    spec = _load_spec(args.spec)
+    if "m7_simlife_behaviors" not in spec.meta.tags:
+        spec, _ = attach_simlife_behaviors(
+            spec,
+            theme=spec.meta.theme,
+            num_actors=args.actors,
+            seed=args.seed,
+        )
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    res = run_offline_simlife(
+        spec,
+        duration_s=args.duration,
+        dt=args.dt,
+        snapshot_at_s=args.snapshot_at,
+    )
+    l2_dir = out_dir / "L2_snapshot"
+    comp = _compile_or_write_spec(
+        res["l2_spec"],
+        l2_dir,
+        procedural_only=args.procedural_only,
+        spec_only=args.spec_only,
+    )
+    (l2_dir / "l1_to_l2_ledger.json").write_text(
+        json.dumps(res["ledger"], indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (out_dir / "simlife_summary.json").write_text(
+        json.dumps(res["summary"], indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    s = res["summary"]
+    print(
+        json.dumps(
+            {
+                "l2_dir": str(l2_dir),
+                "duration_s": args.duration,
+                "activities_logged": s["activities_logged"],
+                "resource_contentions": s["contentions"],
+                "moved_props": len(s["moved_props"]),
+                "spawned_surface_items": len(s["spawned_surface_items"]),
+                "light_overrides": len(s["light_overrides"]),
+                "spills_created": len(s["dynamic_spills"]),
+                "spills_cleaned": sum(1 for v in s["dynamic_spills"].values() if not v.get("active")),
+                **comp,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
+def _cmd_branch(args: argparse.Namespace) -> int:
+    l2_path = Path(args.l2)
+    l2_spec = _load_spec(l2_path)
+    l2_dir = l2_path if l2_path.is_dir() else l2_path.parent
+    ledger_path = l2_dir / "l1_to_l2_ledger.json"
+    actor_snaps = (
+        json.loads(ledger_path.read_text(encoding="utf-8")).get("actor_snapshots", [])
+        if ledger_path.is_file()
+        else []
+    )
+
+    upper_rooms = [r for r in l2_spec.structure.rooms if r.floor_index >= 1 and r.room_type not in ("corridor", "stairwell")]
+    target_upper = upper_rooms[0] if upper_rooms else l2_spec.structure.rooms[0]
+    corr_f0 = next((r for r in l2_spec.structure.rooms if r.room_id == "corridor_f0"), l2_spec.structure.rooms[0])
+
+    events: list[DisasterEventSpec] = []
+    if args.kind in ("floor_slab_breach", "both"):
+        events.append(
+            DisasterEventSpec(
+                event_id=f"{l2_spec.meta.theme}_natural_d7",
+                kind="floor_slab_breach",
+                target_room_id=target_upper.room_id,
+                natural_in_place=True,
+                select_loaded_slab_zone=True,
+                batched_release=True,
+                seed=args.seed,
+            )
+        )
+    if args.kind in ("slanted_slab", "both"):
+        events.append(
+            DisasterEventSpec(
+                event_id=f"{l2_spec.meta.theme}_slanted_slab",
+                kind="slanted_slab",
+                target_room_id=corr_f0.room_id,
+                batched_release=True,
+                seed=args.seed + 1,
+            )
+        )
+
+    l3_spec, plan_rep = plan_causal_disaster(l2_spec, events, branch_suffix=args.branch_name)
+    out_dir = Path(args.out)
+    comp = _compile_or_write_spec(
+        l3_spec,
+        out_dir,
+        procedural_only=args.procedural_only,
+        spec_only=args.spec_only,
+    )
+    (out_dir / "disaster_plan.json").write_text(
+        json.dumps(plan_rep, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    manifest = WorldManifest.load(out_dir / "world_manifest.json")
+    cont_l2 = evaluate_continuous_l2_actors(l3_spec, manifest, actor_snaps) if actor_snaps else []
+    l4_vars = generate_frozen_l4_variants(
+        l3_spec, manifest, num_variants=args.variants, survivors_per_variant=5, base_seed=args.seed + 100
+    )
+    (out_dir / "l4_variants.json").write_text(
+        json.dumps({"continuous_from_L2": cont_l2, "variants": l4_vars}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    out_summary: dict[str, Any] = {
+        "l3_dir": str(out_dir),
+        "events": [e.kind for e in events],
+        "structural_changes": plan_rep["structural_changes"],
+        "continuous_l2_occupants": len(cont_l2),
+        "l4_variants": len(l4_vars),
+        "all_l4_verified": all(v["all_clearances_verified"] for v in l4_vars),
+        **comp,
+    }
+    if args.l1:
+        lc = diff_lifecycle(args.l1, l2_dir, out_dir)
+        (out_dir / "lifecycle_diff.json").write_text(
+            json.dumps(lc, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        out_summary["lifecycle_summary"] = {
+            "L1_to_L2_changed_count": lc["L1_to_L2_changed_count"],
+            "L2_to_L3_changed_count": lc["L2_to_L3_changed_count"],
+            "daily_then_damaged_count": lc["daily_then_damaged_count"],
+            "cross_floor_falls_count": lc["cross_floor_falls_count"],
+        }
+    print(json.dumps(out_summary, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    if args.diff:
+        l1_d, l2_d, l3_d = args.diff
+        res = diff_lifecycle(l1_d, l2_d, l3_d)
+        print(
+            json.dumps(
+                {
+                    "L1_world_id": res["L1_world_id"],
+                    "L2_world_id": res["L2_world_id"],
+                    "L3_world_id": res["L3_world_id"],
+                    "L1_to_L2_changed_count": res["L1_to_L2_changed_count"],
+                    "L2_to_L3_changed_count": res["L2_to_L3_changed_count"],
+                    "daily_then_damaged_count": res["daily_then_damaged_count"],
+                    "cross_floor_falls_count": res["cross_floor_falls_count"],
+                    "L1_to_L2_summary": res["L1_to_L2_summary"],
+                    "L2_to_L3_summary": res["L2_to_L3_summary"],
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 0
+    if not args.world:
+        raise SystemExit("Provide either --world <dir> or --diff <L1> <L2> <L3>")
+    wdir = Path(args.world)
+    q = OfflineWorldQuery(wdir)
+    spec = q.spec
+    voids = measure_void_pockets(spec, q.manifest, floor_index=args.floor, resolution_m=0.25)
+    grid = q.floor_grid_3d(floor_index=args.floor, resolution_m=0.25)
+    summary = {
+        "world_id": spec.meta.world_id,
+        "theme": spec.meta.theme,
+        "num_floors": spec.meta.num_floors,
+        "rooms": len(spec.structure.rooms),
+        "objects": len(q.manifest.objects),
+        "actors": len(spec.actors),
+        "layered_fingerprints": compute_world_layered_fingerprints(spec),
+        f"floor_{args.floor}_traversability": grid["tier_counts"],
+        f"floor_{args.floor}_void_pockets": {
+            "void_cells": voids["void_cells"],
+            "recovered_from_aabb_blocked": voids["recovered_from_aabb_blocked"],
+        },
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
+
+
+def _cmd_schema(args: argparse.Namespace) -> int:
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    models = {
+        "WorldSpec": WorldSpec,
+        "WorldManifest": WorldManifest,
+        "StructureSpec": StructureSpec,
+        "DisturbanceSpec": DisturbanceSpec,
+        "SpatialFieldSpec": SpatialFieldSpec,
+        "ActorSpec": ActorSpec,
+    }
+    written = []
+    for name, cls in models.items():
+        target = out_dir / f"{name}.schema.json"
+        schema = cls.model_json_schema()
+        schema["$id"] = f"https://sillage.dev/schemas/v1.0/{name}.schema.json"
+        target.write_text(json.dumps(schema, indent=2, ensure_ascii=False), encoding="utf-8")
+        written.append(str(target))
+    print(json.dumps({"schema_version": "1.0", "exported": written}, indent=2, ensure_ascii=False))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="sillage",
+        description="Sillage — Living Multi-Floor OpenUSD Worlds & Causal Pre/Post-Disaster Data Infrastructure.",
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sp_themes = sub.add_parser("themes", help="List all 6 built-in building themes and canonical empty shells.")
+    sp_themes.set_defaults(func=_cmd_themes)
+
+    sp_plan = sub.add_parser("plan", help="Infer or constrain a multi-floor architectural program from an empty shell.")
+    sp_plan.add_argument("--theme", default="hospital_clinic", choices=list(ALL_BUILDING_THEMES))
+    sp_plan.add_argument("--shell", default=None, help="Optional JSON file describing a custom EmptyShellSpec.")
+    sp_plan.add_argument("--style", default=None)
+    sp_plan.add_argument("--seed", type=int, default=8001)
+    sp_plan.add_argument("--reverse-infer", action="store_true", default=True)
+    sp_plan.add_argument("--no-reverse-infer", dest="reverse_infer", action="store_false")
+    sp_plan.add_argument("--out", default=None)
+    sp_plan.set_defaults(func=_cmd_plan)
+
+    sp_build = sub.add_parser("build", help="Generate L1 intact world (Tier 0 spec or Tier 1 5-layer OpenUSD).")
+    sp_build.add_argument("--theme", default="hospital_clinic", choices=list(ALL_BUILDING_THEMES))
+    sp_build.add_argument("--world-id", default=None)
+    sp_build.add_argument("--style", default=None)
+    sp_build.add_argument("--seed", type=int, default=8101)
+    sp_build.add_argument("--state", default="normal", choices=["normal", "cluttered"])
+    sp_build.add_argument("--no-reverse-infer", action="store_true")
+    sp_build.add_argument("--procedural-only", action="store_true", help="Compile without external asset packs.")
+    sp_build.add_argument("--spec-only", action="store_true", help="Write Tier 0 YAML + manifest only (no pxr).")
+    sp_build.add_argument("--asset-index", default=None)
+    sp_build.add_argument("--out", required=True)
+    sp_build.set_defaults(func=_cmd_build)
+
+    sp_run = sub.add_parser("run", help="Run robot-free SimLife rollout & export L2 snapshot + L1->L2 ledger.")
+    sp_run.add_argument("--spec", required=True, help="Path to L1 world directory or source_spec.yaml.")
+    sp_run.add_argument("--duration", type=float, default=120.0)
+    sp_run.add_argument("--dt", type=float, default=0.5)
+    sp_run.add_argument("--snapshot-at", type=float, default=60.0)
+    sp_run.add_argument("--actors", type=int, default=6)
+    sp_run.add_argument("--seed", type=int, default=8101)
+    sp_run.add_argument("--procedural-only", action="store_true")
+    sp_run.add_argument("--spec-only", action="store_true")
+    sp_run.add_argument("--out", required=True)
+    sp_run.set_defaults(func=_cmd_run)
+
+    sp_branch = sub.add_parser("branch", help="Branch a natural-in-place causal disaster (L3) & L4 survivor variants from L2.")
+    sp_branch.add_argument("--l2", required=True, help="Path to L2 snapshot directory or source_spec.yaml.")
+    sp_branch.add_argument("--l1", default=None, help="Optional L1 directory to compute L1->L2->L3 lifecycle diff.")
+    sp_branch.add_argument("--kind", default="both", choices=["floor_slab_breach", "slanted_slab", "both"])
+    sp_branch.add_argument("--branch-name", default="L3_natural_d7")
+    sp_branch.add_argument("--variants", type=int, default=3)
+    sp_branch.add_argument("--seed", type=int, default=8401)
+    sp_branch.add_argument("--procedural-only", action="store_true")
+    sp_branch.add_argument("--spec-only", action="store_true")
+    sp_branch.add_argument("--out", required=True)
+    sp_branch.set_defaults(func=_cmd_branch)
+
+    sp_insp = sub.add_parser("inspect", help="Zero-simulator offline query (void pockets, fingerprints, L1->L2->L3 diff).")
+    sp_insp.add_argument("--world", default=None, help="World directory containing source_spec.yaml & world_manifest.json.")
+    sp_insp.add_argument("--floor", type=int, default=0)
+    sp_insp.add_argument("--diff", nargs=3, metavar=("L1_DIR", "L2_DIR", "L3_DIR"), default=None)
+    sp_insp.set_defaults(func=_cmd_inspect)
+
+    sp_schema = sub.add_parser("schema", help="Export frozen v1.0 JSON Schemas.")
+    sp_schema_sub = sp_schema.add_subparsers(dest="schema_cmd", required=True)
+    sp_schema_exp = sp_schema_sub.add_parser("export", help="Write JSON Schema files to --out directory.")
+    sp_schema_exp.add_argument("--out", default="schemas/v1.0")
+    sp_schema_exp.set_defaults(func=_cmd_schema)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

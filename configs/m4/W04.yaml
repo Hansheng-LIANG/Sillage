@@ -1,0 +1,337 @@
+id: W04
+seed: 440
+template: real_lab_research_suite
+style: clinical
+light: {ceiling: 6600, kelvin: 5200, task: 2800, sun: 3400, azimuth: -50}
+hdri: polyhaven/paul_lobe_haus_2k.exr
+default_floor: grey_cartago_03
+floors:
+  airlock_entry: terrazzo_tiles
+  wet_lab: interior_tiles
+  analysis_office: wood_floor
+  equipment_bay: grey_cartago_03
+  seminar_room: wood_floor
+widths:
+  d_entry_wet: 1.08
+  d_entry_office: 1.05
+  d_wet_seminar: 1.08
+doors:
+  d_entry_wet: closed_pushable
+  d_entry_office: closed_pushable
+  d_wet_seminar: closed_pushable
+probe_door: d_entry_wet
+chair_impulses_Ns:
+  lab_bench_seat1: [-6, 0, 0]
+  lab_bench_seat2: [-6, 0, 0]
+  lab_bench_seat3: [6, 0, 0]
+  lab_bench_seat4: [6, 0, 0]
+  analysis_seat1: [-6, 0, 0]
+  analysis_seat2: [-6, 0, 0]
+  seminar_seat1: [-6, 0, 0]
+  seminar_seat2: [-6, 0, 0]
+  seminar_seat3: [-6, 0, 0]
+  seminar_seat4: [6, 0, 0]
+  seminar_seat5: [6, 0, 0]
+  seminar_seat6: [6, 0, 0]
+spawn_room: wet_lab
+spawn: [4.65, 2.35, 0]
+yaw: 18
+windows:
+  - [wet_lab, [7.4, 0.0], 3.4, 1.85]
+  - [wet_lab, [11.4, 3.1], 3.0, 1.85]
+  - [analysis_office, [0.0, 6.2], 2.8, 1.85]
+  - [analysis_office, [1.7, 9.2], 2.0, 1.85]
+  - [equipment_bay, [5.9, 11.0], 2.6, 1.85]
+  - [seminar_room, [14.4, 8.6], 2.6, 1.85]
+  - [seminar_room, [11.4, 11.0], 2.8, 1.85]
+
+groups:
+  airlock:
+    room: airlock_entry
+    origin: [1.70, 1.60, 0]
+    items:
+      locker: [cabinet, [-1.32, 0.40, 0], [0.48, 1.56, 1.96], {material: frost}]
+      locker_trim: [panel, [-1.07, 0.40, 0.96], [0.02, 1.48, 0.04], {material: steel}]
+      bench: [cabinet, [-1.25, -0.95, 0], [0.42, 0.92, 0.44], {material: oak}]
+      # Emergency eyewash and shower station (洗眼器)
+      eyewash_pipe: [post, [0.15, -1.28, 0], [0.05, 0.05, 2.25], {material: steel}]
+      eyewash_bowl: [sink, [0.15, -1.06, 0.96], [0.34, 0.32, 0.14], {material: frost}]
+      eyewash_head: [panel, [0.15, -1.08, 2.18], [0.24, 0.24, 0.06], {material: sage}]
+      eyewash_sign:
+        - sign
+        - [0.15, -1.48, 1.58]
+        - [0.56, 0.01, 0.36]
+        - material: frost
+          sign:
+            title: "紧急洗眼与淋浴"
+            color: "#1f7a4c"
+            paper: "#f3faf5"
+            lines: ["化学溅洒立即冲洗  15  分钟"]
+      safety_board:
+        - sign
+        - [-1.60, -0.95, 1.52]
+        - [0.01, 0.96, 0.64]
+        - material: frost
+          sign:
+            title: "BSL-1  科研实验室准入"
+            color: "#154864"
+            paper: "#f1f6f9"
+            lines: ["进入须穿戴实验服与护目镜", "严禁携带饮食进入湿实验区", "离室检查水电与通风橱"]
+      bin: [trashcan, [1.22, -1.18, 0], [0.32, 0.32, 0.56]]
+    used:
+      parcel: [box, [0.68, -1.05, 0], [0.40, 0.32, 0.28], {rotation: 14}]
+      gloves_box: [box, [-1.25, -0.95, 0.44], [0.24, 0.14, 0.09], {material: linen, support: bench}]
+
+  wet_wall:
+    room: wet_lab
+    origin: [7.40, 3.10, 0]
+    items:
+      # Fume hood (通风橱) on South-West solid wall
+      fh_base: [cabinet, [-2.75, -2.60, 0], [1.62, 0.78, 0.88], {material: frost}]
+      fh_deck: [worktop, [-2.75, -2.60, 0.88], [1.60, 0.76, 0.04], {material: steel, support: fh_base}]
+      fh_side_l: [panel, [-3.51, -2.60, 0.92], [0.08, 0.74, 1.26], {material: frost, support: fh_deck}]
+      fh_side_r: [panel, [-1.99, -2.60, 0.92], [0.08, 0.74, 1.26], {material: frost, support: fh_deck}]
+      fh_back: [panel, [-2.75, -2.93, 0.92], [1.42, 0.06, 1.26], {material: frost, support: fh_deck}]
+      fh_sash: [panel, [-2.75, -2.26, 1.44], [1.42, 0.02, 0.72], {material: glass}]
+      fh_hood: [cabinet, [-2.75, -2.60, 2.18], [1.62, 0.78, 0.44], {material: frost}]
+      fh_duct: [post, [-2.75, -2.65, 2.62], [0.34, 0.34, 0.74], {material: steel}]
+      fh_led: [task_light, [-2.75, -2.55, 2.13], [1.10, 0.08, 0.03], {material: led}]
+      fh_sign:
+        - sign
+        - [-2.75, -2.195, 2.38]
+        - [0.68, 0.01, 0.20]
+        - material: frost
+          sign: {title: "1号通风橱  ·  0.52 m/s", color: "#1d5b79"}
+      fh_flask1: [bottle, [-3.05, -2.62, 0.92], [0.09, 0.09, 0.22], {support: fh_deck}]
+      fh_flask2: [bottle, [-2.45, -2.62, 0.92], [0.09, 0.09, 0.20], {support: fh_deck, selection: 4}]
+      # Side prep counter + lab sink + centrifuge (离心机) on South-East corner
+      side_cab: [counter, [2.85, -2.62, 0], [1.82, 0.72, 0.86], {material: frost}]
+      side_top: [worktop, [2.85, -2.62, 0.86], [1.86, 0.74, 0.045], {material: steel, support: side_cab}]
+      lab_sink: [sink, [3.28, -2.62, 0.905], [0.56, 0.44, 0.16], {support: side_top}]
+      lab_tap: [faucet, [3.28, -2.88, 0.905], [0.036, 0.036, 0.38], {material: mirror, support: side_top}]
+      centrifuge_body: [cabinet, [2.36, -2.62, 0.905], [0.46, 0.42, 0.28], {material: frost, support: side_top}]
+      centrifuge_lid: [panel, [2.36, -2.62, 1.185], [0.42, 0.38, 0.05], {material: steel, support: centrifuge_body}]
+      centrifuge_ui:
+        - sign
+        - [2.36, -2.40, 1.00]
+        - [0.24, 0.01, 0.11]
+        - material: frost
+          sign: {title: "离心机  12000 rpm", color: "#1d4e68"}
+      # North wall chemical reagent cabinet
+      reag_cab: [cabinet, [0.55, 2.74, 0], [1.68, 0.48, 1.98], {material: frost}]
+      reag_glass: [panel, [0.55, 2.48, 1.08], [1.52, 0.02, 0.78], {material: glass}]
+      reag_sign:
+        - sign
+        - [0.55, 2.485, 2.12]
+        - [0.92, 0.01, 0.24]
+        - material: frost
+          sign: {title: "试剂耗材专柜  ·  分类存放", color: "#8c4a1c"}
+      wet_bin: [trashcan, [3.62, -1.85, 0], [0.32, 0.32, 0.58]]
+      wet_led1: [task_light, [-1.50, 0.0, 3.30], [1.35, 0.26, 0.04], {material: led}]
+      wet_led2: [task_light, [1.50, 0.0, 3.30], [1.35, 0.26, 0.04], {material: led}]
+    used:
+      fh_flask3: [bottle, [-2.75, -2.56, 0.92], [0.09, 0.09, 0.24], {support: fh_deck, selection: 8}]
+      sample_tray: [tray, [2.78, -2.55, 0.905], [0.28, 0.24, 0.05], {support: side_top}]
+
+  lab_bench:
+    room: wet_lab
+    origin: [7.65, 3.35, 0]
+    items:
+      top: [desk, [0, 0, 0.80], [1.46, 2.50, 0.05], {material: steel}]
+      leg_nw: [cabinet, [-0.52, 0.98, 0], [0.38, 0.46, 0.80], {material: frost}]
+      leg_sw: [cabinet, [-0.52, -0.98, 0], [0.38, 0.46, 0.80], {material: frost}]
+      leg_ne: [cabinet, [0.52, 0.98, 0], [0.38, 0.46, 0.80], {material: frost}]
+      leg_se: [cabinet, [0.52, -0.98, 0], [0.38, 0.46, 0.80], {material: frost}]
+      # Central reagent bottle rack (试剂瓶架)
+      rack_n: [post, [0, 1.13, 0.85], [0.04, 0.04, 0.72], {material: steel, support: top}]
+      rack_s: [post, [0, -1.13, 0.85], [0.04, 0.04, 0.72], {material: steel, support: top}]
+      shelf1: [panel, [0, 0, 1.22], [0.26, 2.18, 0.03], {material: frost}]
+      shelf2: [panel, [0, 0, 1.54], [0.26, 2.18, 0.03], {material: frost}]
+      rb1: [bottle, [0, 0.72, 1.25], [0.085, 0.085, 0.22], {support: shelf1}]
+      rb2: [bottle, [0, 0.34, 1.25], [0.085, 0.085, 0.20], {support: shelf1, selection: 2}]
+      rb3: [bottle, [0, -0.18, 1.25], [0.085, 0.085, 0.22], {support: shelf1, selection: 5}]
+      rb4: [bottle, [0, -0.68, 1.25], [0.085, 0.085, 0.19], {support: shelf1, selection: 7}]
+      rb5: [bottle, [0, 0.48, 1.57], [0.09, 0.09, 0.22], {support: shelf2, selection: 9}]
+      rb6: [bottle, [0, -0.42, 1.57], [0.09, 0.09, 0.21], {support: shelf2, selection: 11}]
+      # Microscope (显微镜) on West bay
+      micro_base: [cabinet, [-0.42, 0.62, 0.85], [0.24, 0.28, 0.05], {material: frost, support: top}]
+      micro_arm: [post, [-0.34, 0.62, 0.90], [0.05, 0.06, 0.30], {material: steel, support: micro_base}]
+      micro_stage: [panel, [-0.44, 0.62, 1.02], [0.14, 0.14, 0.02], {material: steel}]
+      micro_head: [cabinet, [-0.35, 0.62, 1.20], [0.14, 0.10, 0.08], {material: frost, support: micro_arm}]
+      # Pipette rack (移液器架) on East bay
+      pip_base: [panel, [0.42, 0.62, 0.85], [0.14, 0.26, 0.025], {material: frost, support: top}]
+      pip_post: [post, [0.42, 0.62, 0.875], [0.03, 0.03, 0.26], {material: steel, support: pip_base}]
+      pip_bar: [panel, [0.42, 0.62, 1.135], [0.04, 0.24, 0.025], {material: denim, support: pip_post}]
+      # Lab laptop & notebook on South bay
+      bench_lap: [laptop, [-0.42, -0.62, 0.85], [0.36, 0.28, 0.24], {support: top, rotation: 90}]
+      bench_tray: [tray, [0.42, -0.62, 0.85], [0.28, 0.24, 0.05], {support: top}]
+      seat1: [chair, [-1.02, 0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-1.02, -0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [1.02, 0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [1.02, -0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.18, 0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      seat4: [chair, [1.19, -0.625, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: -170}]
+      bottle1: [bottle, [-0.525, 0.98, 0.85], [0.085, 0.085, 0.21], {support: top, selection: 13}]
+      bottle2: [bottle, [0.525, 0.98, 0.85], [0.085, 0.085, 0.19], {support: top, selection: 15}]
+      beaker1: [cup, [-0.525, -0.27, 0.85], [0.10, 0.10, 0.13], {support: top}]
+      logbook: [book, [0.525, -0.27, 0.85], [0.19, 0.24, 0.030], {support: top, rotation: 8}]
+
+  analysis:
+    room: analysis_office
+    origin: [1.70, 6.20, 0]
+    items:
+      desk: [desk, [1.14, 1.05, 0.72], [0.76, 2.40, 0.048], {material: oak}]
+      ped_n: [cabinet, [1.14, 2.00, 0], [0.64, 0.40, 0.72], {material: frost}]
+      ped_s: [cabinet, [1.14, 0.10, 0], [0.64, 0.40, 0.72], {material: frost}]
+      mon1: [monitor, [1.26, 1.55, 0.768], [0.18, 0.56, 0.44], {support: desk, rotation: 0}]
+      key1: [keyboard, [0.98, 1.55, 0.768], [0.16, 0.44, 0.032], {support: desk, rotation: 180}]
+      mon2: [monitor, [1.26, 0.55, 0.768], [0.18, 0.56, 0.44], {support: desk, rotation: 0, selection: 2}]
+      key2: [keyboard, [0.98, 0.55, 0.768], [0.16, 0.44, 0.032], {support: desk, rotation: 180, selection: 2}]
+      seat1: [chair, [0.46, 1.55, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [0.46, 0.55, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      bookshelf: [bookshelf, [-1.32, 2.15, 0], [0.42, 1.40, 1.92], {rotation: 0}]
+      board:
+        - sign
+        - [1.58, 1.05, 1.58]
+        - [0.01, 1.55, 0.84]
+        - material: frost
+          sign:
+            title: "数据分析与论文排期"
+            color: "#1b4965"
+            paper: "#f5f8fa"
+            lines: ["实验批次  #14  质谱回读", "图表整理与统计检验", "周五  16:00  组内汇报"]
+      bin: [trashcan, [-1.30, -2.55, 0], [0.30, 0.30, 0.48]]
+      plant: [plant, [1.22, -2.50, 0], [0.42, 0.42, 1.28]]
+    used:
+      seat1: [chair, [0.30, 1.55, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 12}]
+      mug: [cup, [0.96, 1.98, 0.768], [0.10, 0.10, 0.12], {support: desk}]
+      notes: [book, [0.98, 0.05, 0.768], [0.21, 0.28, 0.032], {support: desk, rotation: -10}]
+      bag: [backpack, [-1.15, 0.90, 0], [0.38, 0.30, 0.48], {rotation: 22}]
+
+  equipment:
+    room: equipment_bay
+    origin: [5.90, 8.60, 0]
+    items:
+      # Ultra-low -80C lab freezer (procedural clean cabinet)
+      freezer: [cabinet, [-1.95, 0.85, 0], [0.78, 0.84, 1.92], {material: frost}]
+      freezer_door: [panel, [-1.55, 0.85, 0.10], [0.02, 0.78, 1.72], {material: linen}]
+      freezer_handle: [handle, [-1.52, 0.56, 1.22], [0.04, 0.03, 0.36], {material: steel}]
+      freezer_ui:
+        - sign
+        - [-1.535, 0.85, 1.66]
+        - [0.01, 0.46, 0.22]
+        - material: frost
+          sign: {title: "-80°C  超低温冰箱", color: "#154360", lines: ["样品区  A-D  ·  门禁锁"]}
+      # Heavy analytical bench on East wall
+      inst_cab: [counter, [1.96, 0.0, 0], [0.80, 2.50, 0.84], {material: frost}]
+      inst_top: [worktop, [1.96, 0.0, 0.84], [0.82, 2.54, 0.045], {material: steel, support: inst_cab}]
+      spec_box: [cabinet, [1.98, 0.55, 0.885], [0.58, 0.72, 0.48], {material: frost, support: inst_top}]
+      spec_ui:
+        - sign
+        - [1.68, 0.55, 1.14]
+        - [0.01, 0.38, 0.18]
+        - material: frost
+          sign: {title: "液相色谱质谱仪", color: "#23536e", lines: ["状态  :  待机校准"]}
+      inst_mon: [monitor, [2.04, -0.62, 0.885], [0.18, 0.56, 0.44], {support: inst_top, rotation: 0}]
+      inst_key: [keyboard, [1.74, -0.62, 0.885], [0.16, 0.44, 0.032], {support: inst_top, rotation: 180}]
+      # Equipment storage rack on West-South
+      rack: [shelf, [-2.05, -0.95, 0], [0.52, 1.48, 1.88], {rotation: 0}]
+      lab_cart: [cart, [-0.55, 0.95, 0], [0.76, 0.52, 0.88], {rotation: 0}]
+      equip_sign:
+        - sign
+        - [-2.38, -0.95, 2.12]
+        - [0.01, 1.15, 0.34]
+        - material: frost
+          sign: {title: "精密仪器与冷储区", color: "#2c5f78"}
+    used:
+      crate1: [box, [-1.15, -1.65, 0], [0.42, 0.34, 0.30], {rotation: 12}]
+      crate2: [box, [-0.55, -1.72, 0], [0.38, 0.32, 0.26], {rotation: -8}]
+      sample_b: [bottle, [1.85, -0.05, 0.885], [0.09, 0.09, 0.22], {support: inst_top}]
+
+  seminar_wall:
+    room: seminar_room
+    origin: [11.40, 8.60, 0]
+    items:
+      screen_frame: [cabinet, [-2.88, 0.20, 1.10], [0.04, 2.16, 1.24], {material: steel}]
+      screen_slide:
+        - sign
+        - [-2.855, 0.20, 1.14]
+        - [0.01, 2.04, 1.12]
+        - material: frost
+          sign:
+            title: "课题组每周学术例会"
+            color: "#153a54"
+            paper: "#eef4f8"
+            lines: ["01  湿实验样本与质谱结果", "02  仪器校准与安全巡检", "03  下周实验计划与分工"]
+      sem_plant: [plant, [-2.40, 1.85, 0], [0.46, 0.46, 1.42]]
+      sem_cab: [cabinet, [2.56, -1.55, 0], [0.46, 1.35, 0.86], {material: oak}]
+      sem_books: [book, [2.56, -1.55, 0.86], [0.24, 0.31, 0.04], {support: sem_cab}]
+
+  seminar:
+    room: seminar_room
+    origin: [11.55, 8.75, 0]
+    items:
+      top: [table, [0, 0, 0.704], [1.16, 2.34, 0.056], {material: oak}]
+      leg_n: [pedestal, [0, 0.72, 0], [0.46, 0.18, 0.704], {material: steel}]
+      leg_s: [pedestal, [0, -0.72, 0], [0.46, 0.18, 0.704], {material: steel}]
+      seat1: [chair, [-0.89, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.89, 0.00, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [-0.89, -0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat4: [chair, [0.89, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+      seat5: [chair, [0.89, 0.00, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+      seat6: [chair, [0.89, -0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.05, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 10}]
+      seat5: [chair, [1.03, 0.00, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: -172}]
+      laptop1: [laptop, [-0.34, 0.78, 0.760], [0.38, 0.30, 0.26], {support: top, rotation: 90}]
+      laptop2: [laptop, [0.34, 0.00, 0.760], [0.38, 0.30, 0.26], {support: top, rotation: -90}]
+      cup1: [cup, [-0.34, 0.00, 0.760], [0.10, 0.10, 0.12], {support: top}]
+      notes: [book, [0.34, -0.78, 0.760], [0.22, 0.29, 0.032], {support: top, rotation: 8}]
+
+views:
+  entrance: [[4.30, 1.55, 1.56], [8.10, 3.60, 1.15]]
+  wet_lab: [[10.45, 5.15, 1.56], [6.60, 2.55, 1.10]]
+  bench: [[5.65, 4.65, 1.48], [7.85, 3.35, 1.05]]
+  fume_hood: [[5.25, 3.25, 1.50], [4.65, 0.50, 1.25]]
+  centrifuge: [[8.85, 2.25, 1.42], [10.15, 0.50, 1.05]]
+  airlock: [[2.75, 2.55, 1.52], [1.05, 0.75, 1.18]]
+  analysis: [[0.85, 4.35, 1.52], [2.75, 7.25, 1.12]]
+  equipment: [[5.95, 6.75, 1.56], [5.85, 9.55, 1.18]]
+  seminar: [[13.55, 7.25, 1.54], [9.65, 8.85, 1.15]]
+  aisle: [[4.65, 2.35, 0.48], [6.00, 6.50, 0.48]]
+  overhead: [[7.20, 5.50, 18.00], [7.20, 5.51, 0.0]]
+
+walk:
+  - [4.65, 2.35, 75]
+  - [5.40, 4.85, 75]
+  - [5.90, 6.90, 90]
+  - [5.90, 7.80, -100]
+  - [5.50, 5.20, -170]
+  - [3.00, 4.70, 110]
+  - [1.75, 6.40, 80]
+
+reuse:
+  rule: around_tables
+  targets:
+    - group: lab_bench
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [bottle1, bottle2, beaker1, logbook]
+      gap: 0.06
+      passage: 2.00
+      wall_clearance: 1.00
+      south_clearance: 1.45
+      door_clearance: 1.25
+      setting_offset: 0.16
+      setting_dy: 0.355
+    - group: seminar
+      rows: [[seat1, seat2, seat3], [seat4, seat5, seat6]]
+      settings: [laptop1, laptop2, cup1, notes]
+      gap: 0.06
+      passage: 1.25
+      wall_clearance: 0.95
+      south_clearance: 1.25
+      door_clearance: 0.85
+      setting_offset: 0.05
+  goal: [5.90, 7.60]
+  views: [entrance, bench, seminar]

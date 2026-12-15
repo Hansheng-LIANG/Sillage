@@ -1,0 +1,34 @@
+{
+  "W01": {
+    "world": "dormitory_normal",
+    "build": "20261214_012614_gEe7fN"
+  },
+  "W02": {
+    "world": "apartment_normal",
+    "build": "20261214_012614_gEe7fN"
+  },
+  "W03": {
+    "world": "office_normal",
+    "build": "20261214_012614_gEe7fN"
+  },
+  "W04": {
+    "world": "laboratory_normal",
+    "build": "20261214_012614_gEe7fN"
+  },
+  "W05": {
+    "world": "warehouse_normal",
+    "build": "20261214_013611_6S6Oq4"
+  },
+  "W06": {
+    "world": "m25_twostory_0303",
+    "build": "20261213_235814_o5taTY"
+  },
+  "W07": {
+    "world": "D07",
+    "build": "20261214_001313_j1Lou9"
+  },
+  "W08": {
+    "world": "affected_office_heavy",
+    "build": "20261214_001728_RGavdE"
+  }
+}

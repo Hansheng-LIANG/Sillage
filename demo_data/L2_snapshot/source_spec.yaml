@@ -1,0 +1,5183 @@
+meta:
+  world_id: v2_hospital_clinic_s8101_L2_snapshot
+  schema_version: 0.3.0
+  seed: 8101
+  domain: indoor
+  theme: hospital_clinic
+  building_archetype: v2_hospital_clinic_irregular_wing
+  num_floors: 3
+  tags:
+  - modular_v2
+  - program_mode:reverse_inferred
+  - style:hospital_clinical_white
+  - state:normal
+  - vcore:stairs_and_elevator
+  - m7_simlife_behaviors
+  - l2_from:v2_hospital_clinic_s8101
+  - snapshot_t_s:120.0
+structure:
+  floors:
+  - floor_id: floor_0
+    elevation_z: 0.0
+    height: 3.3
+  - floor_id: floor_1
+    elevation_z: 3.46
+    height: 3.3
+  - floor_id: floor_2
+    elevation_z: 6.92
+    height: 3.3
+  regions: []
+  anchors:
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    xyz:
+    - 3.8312
+    - 3.7282
+    - 0.0
+    yaw: 4.71238898038469
+  - anchor_id: poi_f0_s1_emergency_bay
+    room_id: f0_s1_emergency_bay
+    xyz:
+    - 10.979
+    - 3.4872
+    - 0.0
+    yaw: 4.71238898038469
+  - anchor_id: poi_f0_s2_pharmacy_lab
+    room_id: f0_s2_pharmacy_lab
+    xyz:
+    - 17.1723
+    - 4.158
+    - 0.0
+    yaw: 4.71238898038469
+  - anchor_id: poi_f0_n0_nurse_station
+    room_id: f0_n0_nurse_station
+    xyz:
+    - 3.6657
+    - 10.054
+    - 0.0
+    yaw: 1.5707963267948966
+  - anchor_id: poi_f0_n1_clinic_exam
+    room_id: f0_n1_clinic_exam
+    xyz:
+    - 11.2071
+    - 9.9963
+    - 0.0
+    yaw: 1.5707963267948966
+  - anchor_id: poi_corridor_f0_west
+    room_id: corridor_f0
+    xyz:
+    - 3.2
+    - 6.8
+    - 0.0
+    yaw: 0.0
+  - anchor_id: poi_corridor_f0_mid
+    room_id: corridor_f0
+    xyz:
+    - 10.08
+    - 6.8
+    - 0.0
+    yaw: 0.0
+  - anchor_id: poi_corridor_f0_elev
+    room_id: corridor_f0
+    xyz:
+    - 19.65
+    - 7.4
+    - 0.0
+    yaw: 1.5707963267948966
+  - anchor_id: poi_f1_s0_clinic_exam
+    room_id: f1_s0_clinic_exam
+    xyz:
+    - 3.3217
+    - 3.6125
+    - 3.46
+    yaw: 4.71238898038469
+  - anchor_id: poi_f1_s1_inpatient_ward
+    room_id: f1_s1_inpatient_ward
+    xyz:
+    - 10.7086
+    - 3.9813
+    - 3.46
+    yaw: 4.71238898038469
+  - anchor_id: poi_f1_s2_pharmacy_lab
+    room_id: f1_s2_pharmacy_lab
+    xyz:
+    - 17.6284
+    - 3.7566
+    - 3.46
+    yaw: 4.71238898038469
+  - anchor_id: poi_f1_n0_nurse_station
+    room_id: f1_n0_nurse_station
+    xyz:
+    - 3.5241
+    - 10.1
+    - 3.46
+    yaw: 1.5707963267948966
+  - anchor_id: poi_f1_n1_inpatient_ward
+    room_id: f1_n1_inpatient_ward
+    xyz:
+    - 10.8242
+    - 9.65
+    - 3.46
+    yaw: 1.5707963267948966
+  - anchor_id: poi_corridor_f1_west
+    room_id: corridor_f1
+    xyz:
+    - 3.2
+    - 6.8
+    - 3.46
+    yaw: 0.0
+  - anchor_id: poi_corridor_f1_mid
+    room_id: corridor_f1
+    xyz:
+    - 10.08
+    - 6.8
+    - 3.46
+    yaw: 0.0
+  - anchor_id: poi_corridor_f1_elev
+    room_id: corridor_f1
+    xyz:
+    - 19.65
+    - 7.4
+    - 3.46
+    yaw: 1.5707963267948966
+  - anchor_id: poi_f2_s0_inpatient_ward
+    room_id: f2_s0_inpatient_ward
+    xyz:
+    - 3.7892
+    - 3.879
+    - 6.92
+    yaw: 4.71238898038469
+  - anchor_id: poi_f2_s1_nurse_station
+    room_id: f2_s1_nurse_station
+    xyz:
+    - 10.6996
+    - 3.6377
+    - 6.92
+    yaw: 4.71238898038469
+  - anchor_id: poi_f2_s2_inpatient_ward
+    room_id: f2_s2_inpatient_ward
+    xyz:
+    - 17.4188
+    - 3.9031
+    - 6.92
+    yaw: 4.71238898038469
+  - anchor_id: poi_f2_n0_clinic_exam
+    room_id: f2_n0_clinic_exam
+    xyz:
+    - 3.7741
+    - 9.95
+    - 6.92
+    yaw: 1.5707963267948966
+  - anchor_id: poi_f2_n1_pharmacy_lab
+    room_id: f2_n1_pharmacy_lab
+    xyz:
+    - 10.8242
+    - 9.85
+    - 6.92
+    yaw: 1.5707963267948966
+  - anchor_id: poi_corridor_f2_west
+    room_id: corridor_f2
+    xyz:
+    - 3.2
+    - 6.8
+    - 6.92
+    yaw: 0.0
+  - anchor_id: poi_corridor_f2_mid
+    room_id: corridor_f2
+    xyz:
+    - 10.08
+    - 6.8
+    - 6.92
+    yaw: 0.0
+  - anchor_id: poi_corridor_f2_elev
+    room_id: corridor_f2
+    xyz:
+    - 19.65
+    - 7.4
+    - 6.92
+    yaw: 1.5707963267948966
+  - anchor_id: spawn
+    room_id: corridor_f0
+    xyz:
+    - 2.0
+    - 6.8
+    - 0.0
+    yaw: 0.0
+  min_clearance_m: 0.85
+  default_floor_friction_static: 2.0
+  default_floor_friction_dynamic: 2.0
+  rooms:
+  - room_id: corridor_f0
+    room_type: corridor
+    bounds_xy:
+    - - 0.0
+      - 5.4
+    - - 21.0
+      - 8.2
+    polygon: null
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: corridor
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      floor_program_label: 1F Outpatient & Emergency
+      m7_behavior_config:
+        theme: hospital_clinic
+        profiles:
+          routine_00_doctor:
+            actor_id: routine_00_doctor
+            role: nurse_lead
+            home_room_id: f1_s0_clinic_exam
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 1.092
+            leaves_door_open_deg: 68.0
+            turns_off_light_on_exit: true
+          routine_01_nurse:
+            actor_id: routine_01_nurse
+            role: nurse_shift
+            home_room_id: f0_n0_nurse_station
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 1.135
+            leaves_door_open_deg: 55.0
+            turns_off_light_on_exit: true
+          routine_02_patient:
+            actor_id: routine_02_patient
+            role: pharmacist
+            home_room_id: f0_s0_triage_lobby
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 0.863
+            leaves_door_open_deg: 40.0
+            turns_off_light_on_exit: true
+          routine_03_orderly:
+            actor_id: routine_03_orderly
+            role: doctor
+            home_room_id: f0_s1_emergency_bay
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 1.099
+            leaves_door_open_deg: 35.0
+            turns_off_light_on_exit: true
+          routine_04_pharmacist:
+            actor_id: routine_04_pharmacist
+            role: orderly
+            home_room_id: f1_s2_pharmacy_lab
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 1.016
+            leaves_door_open_deg: 70.0
+            turns_off_light_on_exit: true
+          routine_05_visitor:
+            actor_id: routine_05_visitor
+            role: cleaner
+            home_room_id: f0_s2_pharmacy_lab
+            shift_start_s: 0.0
+            shift_end_s: 3600.0
+            preferred_speed_mps: 0.9
+            leaves_door_open_deg: 50.0
+            turns_off_light_on_exit: true
+        activity_queues:
+          routine_00_doctor:
+          - activity_id: nurse_lead_grab_primary
+            label: acquire_crash_cart
+            target_room_role: nurse_station
+            required_resource_type: crash_cart
+            specific_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+            leave_door_angle_deg: 72.0
+            place_surface_item:
+              category: bottle
+              tag: saline_drip
+              size_xyz:
+              - 0.08
+              - 0.08
+              - 0.18
+              material_hint: glass
+              parent_categories:
+              - crash_cart
+              - counter
+          - activity_id: nurse_lead_round_hold
+            label: round_hold_crash_cart
+            target_room_role: inpatient_ward
+            leave_door_angle_deg: 65.0
+            create_spill:
+              half_span_m: 0.65
+              friction_static: 0.22
+              friction_dynamic: 0.18
+            place_surface_item:
+              category: book
+              tag: ward_chart
+              size_xyz:
+              - 0.24
+              - 0.3
+              - 0.03
+              material_hint: linen
+              parent_categories:
+              - crash_cart
+              - cabinet
+              - desk
+          - activity_id: nurse_lead_park_primary
+            label: park_crash_cart
+            target_room_role: inpatient_ward
+            release_held_resource: true
+            remove_surface_item_tag: saline_drip
+          routine_01_nurse:
+          - activity_id: nurse_shift_contend_primary
+            label: contend_for_crash_cart
+            target_room_role: nurse_station
+            required_resource_type: crash_cart
+            specific_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+            fallback_activity_id: nurse_shift_fallback_log
+            leave_door_angle_deg: 45.0
+            create_spill:
+              half_span_m: 0.65
+              friction_static: 0.22
+              friction_dynamic: 0.18
+          - activity_id: nurse_shift_grab_upper
+            label: move_upper_crash_cart
+            target_room_role: inpatient_ward
+            required_resource_type: crash_cart
+            specific_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+            place_surface_item:
+              category: tray
+              tag: med_tray
+              size_xyz:
+              - 0.28
+              - 0.2
+              - 0.04
+              material_hint: steel
+              parent_categories:
+              - crash_cart
+              - counter
+              - desk
+          - activity_id: nurse_shift_park_upper
+            label: park_upper_crash_cart
+            target_room_role: inpatient_ward
+            release_held_resource: true
+            remove_surface_item_tag: med_tray
+            clean_spill: true
+          routine_02_patient:
+          - activity_id: pharmacist_prep_spill
+            label: prep_and_spill
+            target_room_role: pharmacy_lab
+            light_override_factor: 1.0
+            required_resource_type: crash_cart
+            specific_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+            fallback_activity_id: pharmacist_bench_prep
+            create_spill:
+              half_span_m: 0.7
+              friction_static: 0.22
+              friction_dynamic: 0.18
+            place_surface_item:
+              category: bottle
+              tag: dispensed_vial
+              size_xyz:
+              - 0.08
+              - 0.08
+              - 0.18
+              material_hint: glass
+              parent_categories:
+              - counter
+              - desk
+              - crash_cart
+          - activity_id: pharmacist_deliver
+            label: deliver_item
+            target_room_role: nurse_station
+            remove_surface_item_tag: dispensed_vial
+            clean_spill: true
+          routine_03_orderly:
+          - activity_id: doctor_station_work
+            label: station_task
+            target_room_role: clinic_exam
+            light_override_factor: 1.0
+            leave_door_angle_deg: 35.0
+            required_resource_type: crash_cart
+            specific_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+            fallback_activity_id: doctor_desk_notes
+            place_surface_item:
+              category: book
+              tag: rx_folder
+              size_xyz:
+              - 0.24
+              - 0.3
+              - 0.03
+              material_hint: linen
+              parent_categories:
+              - desk
+              - counter
+          - activity_id: doctor_followup
+            label: followup_check
+            target_room_role: inpatient_ward
+            leave_door_angle_deg: 75.0
+            remove_surface_item_tag: rx_folder
+          routine_04_pharmacist:
+          - activity_id: orderly_move_secondary
+            label: fetch_wheelchair
+            target_room_role: triage_lobby
+            required_resource_type: wheelchair
+            leave_door_angle_deg: 75.0
+          - activity_id: orderly_park_secondary
+            label: park_wheelchair
+            target_room_role: emergency_bay
+            release_held_resource: true
+            clean_spill: true
+          routine_05_visitor:
+          - activity_id: cleaner_patrol_clean
+            label: clean_wet_spill
+            target_room_role: pharmacy_lab
+            clean_spill: true
+            light_override_factor: 0.25
+          - activity_id: cleaner_corridor_check
+            label: corridor_hygiene
+            target_room_role: triage_lobby
+            clean_spill: true
+        evolution_rules:
+        - rule_id: rule_spill_dispatch_cleaner
+          trigger_kind: spill_active
+          actor_id: routine_05_visitor
+          inject_activity_id: cleaner_patrol_clean
+          condition_key: ''
+          triggered_count: 0
+          max_triggers: 3
+      l2_light_factor: 1.0
+  - room_id: stair_f0
+    room_type: stairwell
+    bounds_xy:
+    - - 14.6
+      - 8.2
+    - - 18.8
+      - 13.6
+    polygon: null
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/concrete_tiles_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: stairwell
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      ceiling_cutout_xy:
+      - - 14.9
+        - 8.5
+      - - 18.5
+        - 13.3
+      l2_light_factor: 1.0
+  - room_id: f0_s0_triage_lobby
+    room_type: lobby
+    bounds_xy:
+    - - 0.0
+      - 0.0
+    - - 7.5
+      - 5.4
+    polygon:
+    - - 0.0
+      - 0.0
+    - - 6.0
+      - 0.0
+    - - 6.0
+      - 0.4909
+    - - 7.0
+      - 0.4909
+    - - 7.0
+      - 2.9455
+    - - 7.5
+      - 2.9455
+    - - 7.5
+      - 5.4
+    - - 0.0
+      - 5.4
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/terrazzo_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: triage_lobby
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.54
+      is_irregular_polygon: true
+      l2_light_factor: 1.0
+  - room_id: f0_s1_emergency_bay
+    room_type: clinic
+    bounds_xy:
+    - - 6.0
+      - 0.0
+    - - 21.0
+      - 5.4
+    polygon:
+    - - 6.0
+      - 0.0
+    - - 21.0
+      - 0.0
+    - - 21.0
+      - 0.9818
+    - - 20.5
+      - 0.9818
+    - - 20.5
+      - 0.4909
+    - - 16.5
+      - 0.4909
+    - - 16.5
+      - 0.9818
+    - - 14.5
+      - 0.9818
+    - - 14.5
+      - 1.4727
+    - - 13.5
+      - 1.4727
+    - - 13.5
+      - 1.9636
+    - - 13.0
+      - 1.9636
+    - - 13.0
+      - 5.4
+    - - 7.5
+      - 5.4
+    - - 7.5
+      - 2.9455
+    - - 7.0
+      - 2.9455
+    - - 7.0
+      - 0.4909
+    - - 6.0
+      - 0.4909
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: emergency_bay
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.54
+      is_irregular_polygon: true
+  - room_id: f0_s2_pharmacy_lab
+    room_type: lab
+    bounds_xy:
+    - - 13.0
+      - 0.4909
+    - - 21.0
+      - 5.4
+    polygon:
+    - - 16.5
+      - 0.4909
+    - - 20.5
+      - 0.4909
+    - - 20.5
+      - 0.9818
+    - - 21.0
+      - 0.9818
+    - - 21.0
+      - 5.4
+    - - 13.0
+      - 5.4
+    - - 13.0
+      - 1.9636
+    - - 13.5
+      - 1.9636
+    - - 13.5
+      - 1.4727
+    - - 14.5
+      - 1.4727
+    - - 14.5
+      - 0.9818
+    - - 16.5
+      - 0.9818
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: pharmacy_lab
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 36.33
+      is_irregular_polygon: true
+      l2_light_factor: 1.0
+  - room_id: f0_n0_nurse_station
+    room_type: office
+    bounds_xy:
+    - - 0.0
+      - 8.2
+    - - 7.5517
+      - 13.6
+    polygon:
+    - - 0.0
+      - 8.2
+    - - 7.5517
+      - 8.2
+    - - 7.5517
+      - 11.1455
+    - - 7.0483
+      - 11.1455
+    - - 7.0483
+      - 13.6
+    - - 0.0
+      - 13.6
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/terrazzo_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: nurse_station
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 39.54
+      is_irregular_polygon: true
+  - room_id: f0_n1_clinic_exam
+    room_type: clinic
+    bounds_xy:
+    - - 7.0483
+      - 8.2
+    - - 14.6
+      - 13.6
+    polygon:
+    - - 7.5517
+      - 8.2
+    - - 14.6
+      - 8.2
+    - - 14.6
+      - 13.6
+    - - 7.0483
+      - 13.6
+    - - 7.0483
+      - 11.1455
+    - - 7.5517
+      - 11.1455
+    floor_index: 0
+    elevation_z: 0.0
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: clinic_exam
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 39.3
+      is_irregular_polygon: true
+      l2_light_factor: 1.0
+  - room_id: corridor_f1
+    room_type: corridor
+    bounds_xy:
+    - - 0.0
+      - 5.4
+    - - 21.0
+      - 8.2
+    polygon: null
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: corridor
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      floor_program_label: 2F Outpatient Clinics & Inpatient Care
+      l2_light_factor: 1.0
+  - room_id: stair_f1
+    room_type: stairwell
+    bounds_xy:
+    - - 14.6
+      - 8.2
+    - - 18.8
+      - 13.6
+    polygon: null
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/concrete_tiles_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: stairwell
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      floor_cutout_xy:
+      - - 14.9
+        - 8.5
+      - - 18.5
+        - 13.3
+      ceiling_cutout_xy:
+      - - 14.9
+        - 8.5
+      - - 18.5
+        - 13.3
+      l2_light_factor: 0.25
+  - room_id: f1_s0_clinic_exam
+    room_type: clinic
+    bounds_xy:
+    - - 0.0
+      - 0.0
+    - - 7.5
+      - 5.4
+    polygon:
+    - - 0.0
+      - 0.0
+    - - 7.5
+      - 0.0
+    - - 7.5
+      - 1.4727
+    - - 7.0
+      - 1.4727
+    - - 7.0
+      - 5.4
+    - - 0.0
+      - 5.4
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: clinic_exam
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.54
+      is_irregular_polygon: true
+      l2_light_factor: 0.22
+  - room_id: f1_s1_inpatient_ward
+    room_type: ward
+    bounds_xy:
+    - - 7.0
+      - 0.0
+    - - 14.5
+      - 5.4
+    polygon:
+    - - 7.5
+      - 0.0
+    - - 13.5
+      - 0.0
+    - - 13.5
+      - 0.4909
+    - - 14.5
+      - 0.4909
+    - - 14.5
+      - 3.9273
+    - - 14.0
+      - 3.9273
+    - - 14.0
+      - 5.4
+    - - 7.0
+      - 5.4
+    - - 7.0
+      - 1.4727
+    - - 7.5
+      - 1.4727
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: inpatient_ward
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.54
+      is_irregular_polygon: true
+      l2_light_factor: 1.0
+  - room_id: f1_s2_pharmacy_lab
+    room_type: lab
+    bounds_xy:
+    - - 13.5
+      - 0.0
+    - - 21.0
+      - 5.4
+    polygon:
+    - - 13.5
+      - 0.0
+    - - 21.0
+      - 0.0
+    - - 21.0
+      - 5.4
+    - - 14.0
+      - 5.4
+    - - 14.0
+      - 3.9273
+    - - 14.5
+      - 3.9273
+    - - 14.5
+      - 0.4909
+    - - 13.5
+      - 0.4909
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: pharmacy_lab
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 36.33
+      is_irregular_polygon: true
+      l2_light_factor: 1.0
+  - room_id: f1_n0_nurse_station
+    room_type: office
+    bounds_xy:
+    - - 0.0
+      - 8.2
+    - - 7.0483
+      - 13.6
+    polygon:
+    - - 0.0
+      - 8.2
+    - - 7.0483
+      - 8.2
+    - - 7.0483
+      - 13.6
+    - - 0.0
+      - 13.6
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/terrazzo_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: nurse_station
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.06
+      is_irregular_polygon: false
+  - room_id: f1_n1_inpatient_ward
+    room_type: ward
+    bounds_xy:
+    - - 7.0483
+      - 8.2
+    - - 14.6
+      - 13.6
+    polygon:
+    - - 7.0483
+      - 8.2
+    - - 14.6
+      - 8.2
+    - - 14.6
+      - 13.6
+    - - 7.0483
+      - 13.6
+    floor_index: 1
+    elevation_z: 3.46
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: inpatient_ward
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 40.78
+      is_irregular_polygon: false
+  - room_id: corridor_f2
+    room_type: corridor
+    bounds_xy:
+    - - 0.0
+      - 5.4
+    - - 21.0
+      - 8.2
+    polygon: null
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: corridor
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      floor_program_label: 3F Inpatient Ward Suite
+      l2_light_factor: 0.25
+  - room_id: stair_f2
+    room_type: stairwell
+    bounds_xy:
+    - - 14.6
+      - 8.2
+    - - 18.8
+      - 13.6
+    polygon: null
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/concrete_tiles_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: stairwell
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      floor_cutout_xy:
+      - - 14.9
+        - 8.5
+      - - 18.5
+        - 13.3
+      l2_light_factor: 1.0
+  - room_id: f2_s0_inpatient_ward
+    room_type: ward
+    bounds_xy:
+    - - 0.0
+      - 0.0
+    - - 9.0
+      - 5.4
+    polygon:
+    - - 0.0
+      - 0.0
+    - - 9.0
+      - 0.0
+    - - 9.0
+      - 0.4909
+    - - 7.5
+      - 0.4909
+    - - 7.5
+      - 4.4182
+    - - 7.0
+      - 4.4182
+    - - 7.0
+      - 5.4
+    - - 0.0
+      - 5.4
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: inpatient_ward
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 40.75
+      is_irregular_polygon: true
+      l2_light_factor: 0.25
+  - room_id: f2_s1_nurse_station
+    room_type: office
+    bounds_xy:
+    - - 7.0
+      - 0.0
+    - - 14.0
+      - 5.4
+    polygon:
+    - - 9.0
+      - 0.0
+    - - 12.5
+      - 0.0
+    - - 12.5
+      - 0.4909
+    - - 14.0
+      - 0.4909
+    - - 14.0
+      - 5.4
+    - - 7.0
+      - 5.4
+    - - 7.0
+      - 4.4182
+    - - 7.5
+      - 4.4182
+    - - 7.5
+      - 0.4909
+    - - 9.0
+      - 0.4909
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/terrazzo_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: nurse_station
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 34.12
+      is_irregular_polygon: true
+  - room_id: f2_s2_inpatient_ward
+    room_type: ward
+    bounds_xy:
+    - - 12.5
+      - 0.0
+    - - 21.0
+      - 5.4
+    polygon:
+    - - 12.5
+      - 0.0
+    - - 21.0
+      - 0.0
+    - - 21.0
+      - 5.4
+    - - 14.0
+      - 5.4
+    - - 14.0
+      - 0.4909
+    - - 12.5
+      - 0.4909
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: inpatient_ward
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.54
+      is_irregular_polygon: true
+  - room_id: f2_n0_clinic_exam
+    room_type: clinic
+    bounds_xy:
+    - - 0.0
+      - 8.2
+    - - 7.0483
+      - 13.6
+    polygon:
+    - - 0.0
+      - 8.2
+    - - 7.0483
+      - 8.2
+    - - 7.0483
+      - 13.6
+    - - 0.0
+      - 13.6
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/laminate_floor_02
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: clinic_exam
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 38.06
+      is_irregular_polygon: false
+      l2_light_factor: 1.0
+  - room_id: f2_n1_pharmacy_lab
+    room_type: lab
+    bounds_xy:
+    - - 7.0483
+      - 8.2
+    - - 14.6
+      - 13.6
+    polygon:
+    - - 7.0483
+      - 8.2
+    - - 14.6
+      - 8.2
+    - - 14.6
+      - 13.6
+    - - 7.0483
+      - 13.6
+    floor_index: 2
+    elevation_z: 6.92
+    ceiling_height: 3.3
+    floor_material: polyhaven/interior_tiles
+    wall_material: polyhaven/painted_plaster_wall
+    style: hospital_clinical_white
+    density: normal
+    allowed_asset_sources: []
+    attributes:
+      role: pharmacy_lab
+      lighting:
+        ceiling: 6800
+        kelvin: 5600
+        task: 3000
+        sun: 3400
+        azimuth: -48
+      area_m2: 40.78
+      is_irregular_polygon: false
+      l2_light_factor: 1.0
+  openings:
+  - opening_id: open_corridor_f0_stair_f0
+    connects:
+    - corridor_f0
+    - stair_f0
+    center_xy:
+    - 16.7
+    - 8.2
+    width_m: 2.0
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: open
+  - opening_id: door_f0_s0_triage_lobby
+    connects:
+    - corridor_f0
+    - f0_s0_triage_lobby
+    center_xy:
+    - 3.75
+    - 5.4
+    width_m: 1.35
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 40.0
+    damping: 3.0
+    door_mode: open
+  - opening_id: door_f0_s1_emergency_bay
+    connects:
+    - corridor_f0
+    - f0_s1_emergency_bay
+    center_xy:
+    - 10.25
+    - 5.4
+    width_m: 1.35
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f0_s2_pharmacy_lab
+    connects:
+    - corridor_f0
+    - f0_s2_pharmacy_lab
+    center_xy:
+    - 17.0
+    - 5.4
+    width_m: 1.2
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f0_n0_nurse_station
+    connects:
+    - corridor_f0
+    - f0_n0_nurse_station
+    center_xy:
+    - 3.7759
+    - 8.2
+    width_m: 1.25
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f0_n1_clinic_exam
+    connects:
+    - corridor_f0
+    - f0_n1_clinic_exam
+    center_xy:
+    - 11.0758
+    - 8.2
+    width_m: 1.2
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: win_f0_00
+    connects:
+    - f0_s0_triage_lobby
+    - exterior
+    center_xy:
+    - 3.0
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f0_01
+    connects:
+    - f0_s1_emergency_bay
+    - exterior
+    center_xy:
+    - 13.5
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f0_02
+    connects:
+    - f0_s2_pharmacy_lab
+    - exterior
+    center_xy:
+    - 21.0
+    - 3.191
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f0_03
+    connects:
+    - f0_n0_nurse_station
+    - exterior
+    center_xy:
+    - 3.524
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f0_04
+    connects:
+    - f0_n1_clinic_exam
+    - exterior
+    center_xy:
+    - 10.824
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: open_corridor_f1_stair_f1
+    connects:
+    - corridor_f1
+    - stair_f1
+    center_xy:
+    - 16.7
+    - 8.2
+    width_m: 2.0
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 75.0
+    damping: 3.0
+    door_mode: open
+  - opening_id: door_f1_s0_clinic_exam
+    connects:
+    - corridor_f1
+    - f1_s0_clinic_exam
+    center_xy:
+    - 3.5
+    - 5.4
+    width_m: 1.2
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f1_s1_inpatient_ward
+    connects:
+    - corridor_f1
+    - f1_s1_inpatient_ward
+    center_xy:
+    - 10.5
+    - 5.4
+    width_m: 1.3
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f1_s2_pharmacy_lab
+    connects:
+    - corridor_f1
+    - f1_s2_pharmacy_lab
+    center_xy:
+    - 17.5
+    - 5.4
+    width_m: 1.15
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f1_n0_nurse_station
+    connects:
+    - corridor_f1
+    - f1_n0_nurse_station
+    center_xy:
+    - 3.5242
+    - 8.2
+    width_m: 1.25
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f1_n1_inpatient_ward
+    connects:
+    - corridor_f1
+    - f1_n1_inpatient_ward
+    center_xy:
+    - 10.8241
+    - 8.2
+    width_m: 1.3
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 35.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: win_f1_00
+    connects:
+    - f1_s0_clinic_exam
+    - exterior
+    center_xy:
+    - 3.75
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f1_01
+    connects:
+    - f1_s1_inpatient_ward
+    - exterior
+    center_xy:
+    - 10.5
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f1_02
+    connects:
+    - f1_s2_pharmacy_lab
+    - exterior
+    center_xy:
+    - 17.25
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f1_03
+    connects:
+    - f1_n0_nurse_station
+    - exterior
+    center_xy:
+    - 3.524
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f1_04
+    connects:
+    - f1_n1_inpatient_ward
+    - exterior
+    center_xy:
+    - 10.824
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: open_corridor_f2_stair_f2
+    connects:
+    - corridor_f2
+    - stair_f2
+    center_xy:
+    - 16.7
+    - 8.2
+    width_m: 2.0
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 50.0
+    damping: 3.0
+    door_mode: open
+  - opening_id: door_f2_s0_inpatient_ward
+    connects:
+    - corridor_f2
+    - f2_s0_inpatient_ward
+    center_xy:
+    - 3.5
+    - 5.4
+    width_m: 1.3
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 65.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f2_s1_nurse_station
+    connects:
+    - corridor_f2
+    - f2_s1_nurse_station
+    center_xy:
+    - 10.5
+    - 5.4
+    width_m: 1.25
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 65.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f2_s2_inpatient_ward
+    connects:
+    - corridor_f2
+    - f2_s2_inpatient_ward
+    center_xy:
+    - 17.5
+    - 5.4
+    width_m: 1.3
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 65.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f2_n0_clinic_exam
+    connects:
+    - corridor_f2
+    - f2_n0_clinic_exam
+    center_xy:
+    - 3.5242
+    - 8.2
+    width_m: 1.2
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 65.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: door_f2_n1_pharmacy_lab
+    connects:
+    - corridor_f2
+    - f2_n1_pharmacy_lab
+    center_xy:
+    - 10.8241
+    - 8.2
+    width_m: 1.15
+    height_m: 2.2
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 65.0
+    damping: 3.0
+    door_mode: ajar
+  - opening_id: win_f2_00
+    connects:
+    - f2_s0_inpatient_ward
+    - exterior
+    center_xy:
+    - 4.5
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f2_01
+    connects:
+    - f2_s1_nurse_station
+    - exterior
+    center_xy:
+    - 10.75
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f2_02
+    connects:
+    - f2_s2_inpatient_ward
+    - exterior
+    center_xy:
+    - 16.75
+    - 0.0
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f2_03
+    connects:
+    - f2_n0_clinic_exam
+    - exterior
+    center_xy:
+    - 3.524
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  - opening_id: win_f2_04
+    connects:
+    - f2_n1_pharmacy_lab
+    - exterior
+    center_xy:
+    - 10.824
+    - 13.6
+    width_m: 2.0
+    height_m: 1.45
+    automatic: false
+    hinge_side: left
+    initial_angle_deg: 0.0
+    damping: 3.0
+    door_mode: none
+  elevation_transitions:
+  - transition_id: stair_f0_to_f1
+    kind: stairs
+    from_room: stair_f0
+    to_room: stair_f1
+    start_xy:
+    - 15.55
+    - 8.5
+    end_xy:
+    - 17.85
+    - 8.5
+    width_m: 1.25
+    step_height_m: 0.2035
+    num_steps: 17
+    stair_shape: U_landing
+    floor_cutout_xy:
+    - - 14.9
+      - 8.5
+    - - 18.5
+      - 13.3
+    include_guardrails: true
+  - transition_id: stair_f1_to_f2
+    kind: stairs
+    from_room: stair_f1
+    to_room: stair_f2
+    start_xy:
+    - 15.55
+    - 8.5
+    end_xy:
+    - 17.85
+    - 8.5
+    width_m: 1.25
+    step_height_m: 0.2035
+    num_steps: 17
+    stair_shape: U_landing
+    floor_cutout_xy:
+    - - 14.9
+      - 8.5
+    - - 18.5
+      - 13.3
+    include_guardrails: true
+  elevators:
+  - elevator_id: elev_main
+    kind: hospital
+    shaft_bounds_xy:
+    - - 18.8
+      - 8.2
+    - - 21.0
+      - 10.6
+    door_side: S
+    door_width_m: 1.35
+    door_height_m: 2.15
+    floor_indices:
+    - 0
+    - 1
+    - 2
+    room_ids_by_floor:
+      '0': corridor_f0
+      '1': corridor_f1
+      '2': corridor_f2
+    initial_floor: 0
+    speed_mps: 1.5
+    fault_mode: normal
+    fault_floor: null
+props:
+- prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+  category: counter
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.8312
+  - 2.2282
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s0_triage_lobby_grp_triage_lobby_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: triage_lobby_group
+    support_top_z: 1.0
+    resource_type: triage_desk
+    home_room_id: f0_s0_triage_lobby
+    size_xyz:
+    - 1.9
+    - 0.68
+    - 1.0
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s0_triage_lobby_triage_lobby_group_lobby_wheelchair
+  category: wheelchair
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 18.472
+  - 4.158
+  - 0.002
+  - 1.5708
+  parent_prop_id: null
+  group_id: f0_s0_triage_lobby_grp_triage_lobby_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 14.0
+  attributes:
+    group_recipe: triage_lobby_group
+    support_top_z: 0.922
+    resource_type: wheelchair
+    home_room_id: f0_s0_triage_lobby
+    movable_by_actor: true
+    size_xyz:
+    - 0.68
+    - 0.86
+    - 0.92
+    material_hint: frost
+    procedural: true
+    l2_moved_by: routine_04_pharmacist
+    l2_moved_from_room: f0_s0_triage_lobby
+    l2_origin_pose_xyz_yaw:
+    - 4.7312
+    - 3.2282
+    - 0.002
+    - 3.9269908169872414
+- prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter_triage_pc
+  category: monitor
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.4812
+  - 2.2282
+  - 1.0
+  - 3.141592653589793
+  parent_prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+  group_id: f0_s0_triage_lobby_grp_triage_lobby_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: triage_pc
+    group_recipe: triage_lobby_group
+    size_xyz:
+    - 0.48
+    - 0.18
+    - 0.4
+    supported_by: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter_checkin_log
+  category: book
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.0312
+  - 2.1882
+  - 1.0
+  - 3.141592653589793
+  parent_prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+  group_id: f0_s0_triage_lobby_grp_triage_lobby_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: checkin_log
+    group_recipe: triage_lobby_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f0_s0_triage_lobby_seating_corner_addon_corner_sofa
+  category: couch
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.081
+  - 2.428
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s0_triage_lobby_grp_seating_corner_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: seating_corner_addon
+    support_top_z: 0.84
+    size_xyz:
+    - 1.45
+    - 0.78
+    - 0.84
+    material_hint: linen
+    procedural: true
+- prop_id: f0_s0_triage_lobby_seating_corner_addon_corner_table
+  category: table
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.081
+  - 3.228
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s0_triage_lobby_grp_seating_corner_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: seating_corner_addon
+    support_top_z: 0.48
+    size_xyz:
+    - 0.85
+    - 0.55
+    - 0.48
+    material_hint: oak
+    procedural: true
+- prop_id: f0_s1_emergency_bay_emergency_bay_group_er_bed
+  category: bed
+  room_id: f0_s1_emergency_bay
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.379
+  - 2.0872
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s1_emergency_bay_grp_emergency_bay_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: emergency_bay_group
+    support_top_z: 0.74
+    resource_type: emergency_bed
+    home_room_id: f0_s1_emergency_bay
+    size_xyz:
+    - 1.02
+    - 2.04
+    - 0.74
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+  category: crash_cart
+  room_id: corridor_f0
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 5.331
+  - 6.8
+  - 0.002
+  - 3.1416
+  parent_prop_id: null
+  group_id: f0_s1_emergency_bay_grp_emergency_bay_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 16.0
+  attributes:
+    group_recipe: emergency_bay_group
+    support_top_z: 0.962
+    resource_type: crash_cart
+    home_room_id: f0_s1_emergency_bay
+    movable_by_actor: true
+    size_xyz:
+    - 0.68
+    - 0.5
+    - 0.96
+    material_hint: frost
+    procedural: true
+    l2_moved_by: routine_03_orderly
+    l2_moved_from_room: f0_s1_emergency_bay
+    l2_origin_pose_xyz_yaw:
+    - 10.349
+    - 1.9872
+    - 0.002
+    - 6.283185307179586
+- prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_trauma_tray
+  category: tray
+  room_id: f0_s1_emergency_bay
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.189
+  - 1.9872
+  - 0.962
+  - 6.283185307179586
+  parent_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+  group_id: f0_s1_emergency_bay_grp_emergency_bay_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: trauma_tray
+    group_recipe: emergency_bay_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.04
+    supported_by: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_iv_bottle
+  category: bottle
+  room_id: f0_s1_emergency_bay
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.509
+  - 1.9872
+  - 0.962
+  - 6.283185307179586
+  parent_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+  group_id: f0_s1_emergency_bay_grp_emergency_bay_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: iv_bottle
+    group_recipe: emergency_bay_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f0_s1_emergency_bay_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f0_s1_emergency_bay
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.129
+  - 0.987
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s1_emergency_bay_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 1.8
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s1_emergency_bay_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f0_s1_emergency_bay
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.309
+  - 0.987
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s1_emergency_bay_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 0.76
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  category: counter
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.1723
+  - 2.658
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 0.96
+    resource_type: pharmacy_counter
+    home_room_id: f0_s2_pharmacy_lab
+    size_xyz:
+    - 1.95
+    - 0.68
+    - 0.96
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_pharma_chair
+  category: chair
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.9223
+  - 3.458
+  - 0.002
+  - 4.71238898038469
+  parent_prop_id: null
+  group_id: f0_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 0.862
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter_pharma_box
+  category: box
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.8223
+  - 2.658
+  - 0.96
+  - 3.141592653589793
+  parent_prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f0_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: pharma_box
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.16
+    supported_by: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter_reagent_bottle
+  category: bottle
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.3723
+  - 2.618
+  - 0.96
+  - 3.141592653589793
+  parent_prop_id: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f0_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: reagent_bottle
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.2
+    supported_by: f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 15.672
+  - 2.858
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s2_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 1.8
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f0_s2_pharmacy_lab_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f0_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 14.852
+  - 2.858
+  - 0.0
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f0_s2_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 0.76
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_station_counter
+  category: counter
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.6657
+  - 11.304
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 1.0
+    resource_type: nurse_desk
+    home_room_id: f0_n0_nurse_station
+    size_xyz:
+    - 2.1
+    - 0.68
+    - 1.0
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_nurse_chair
+  category: chair
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.3157
+  - 11.974
+  - 0.002
+  - -1.5707963267948966
+  parent_prop_id: null
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 0.882
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_shared_crash_cart
+  category: crash_cart
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 5.0857
+  - 10.954
+  - 0.002
+  - -1.5707963267948966
+  parent_prop_id: null
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 16.0
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 0.962
+    resource_type: crash_cart
+    home_room_id: f0_n0_nurse_station
+    movable_by_actor: true
+    size_xyz:
+    - 0.68
+    - 0.5
+    - 0.96
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_station_counter_nurse_terminal
+  category: monitor
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.0157
+  - 11.304
+  - 1.0
+  - 0.0
+  parent_prop_id: f0_n0_nurse_station_nurse_station_group_station_counter
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: nurse_terminal
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.48
+    - 0.18
+    - 0.4
+    supported_by: f0_n0_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_station_counter_shift_binder
+  category: book
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.4657
+  - 11.344
+  - 1.0
+  - 0.0
+  parent_prop_id: f0_n0_nurse_station_nurse_station_group_station_counter
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: shift_binder
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f0_n0_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_shared_crash_cart_emergency_med_kit
+  category: box
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 5.0857
+  - 11.114
+  - 0.962
+  - -1.5707963267948966
+  parent_prop_id: f0_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: emergency_med_kit
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.22
+    - 0.16
+    - 0.12
+    supported_by: f0_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n0_nurse_station_nurse_station_group_shared_crash_cart_saline_bottle
+  category: bottle
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 5.0857
+  - 10.794
+  - 0.962
+  - -1.5707963267948966
+  parent_prop_id: f0_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f0_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: saline_bottle
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f0_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f0_n0_nurse_station_workstation_addon_addon_desk
+  category: desk
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.666
+  - 10.604
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n0_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 0.75
+    size_xyz:
+    - 1.2
+    - 0.62
+    - 0.75
+    material_hint: oak
+    procedural: true
+- prop_id: f0_n0_nurse_station_workstation_addon_addon_chair
+  category: chair
+  room_id: f0_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.666
+  - 9.954
+  - 0.002
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f0_n0_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 0.862
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_exam_desk
+  category: desk
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.9571
+  - 11.2963
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 0.75
+    resource_type: exam_desk
+    home_room_id: f0_n1_clinic_exam
+    size_xyz:
+    - 1.36
+    - 0.68
+    - 0.75
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_doctor_chair
+  category: chair
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.9571
+  - 11.9663
+  - 0.002
+  - -1.5707963267948966
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 0.882
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_patient_chair
+  category: chair
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.5971
+  - 10.5863
+  - 0.002
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 0.862
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_exam_cabinet
+  category: cabinet
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.0071
+  - 11.2963
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 0.72
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.72
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_exam_desk_exam_pc
+  category: monitor
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.5971
+  - 11.3563
+  - 0.75
+  - 0.0
+  parent_prop_id: f0_n1_clinic_exam_exam_desk_group_exam_desk
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: exam_pc
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.46
+    - 0.18
+    - 0.38
+    supported_by: f0_n1_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_exam_desk_patient_chart
+  category: book
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.9571
+  - 11.3763
+  - 0.75
+  - 0.0
+  parent_prop_id: f0_n1_clinic_exam_exam_desk_group_exam_desk
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: patient_chart
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f0_n1_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f0_n1_clinic_exam_exam_desk_group_exam_cabinet_instrument_tray
+  category: tray
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.0071
+  - 11.2963
+  - 0.72
+  - 0.0
+  parent_prop_id: f0_n1_clinic_exam_exam_desk_group_exam_cabinet
+  group_id: f0_n1_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: instrument_tray
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.04
+    supported_by: f0_n1_clinic_exam_exam_desk_group_exam_cabinet
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f0_n1_clinic_exam_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.457
+  - 10.196
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 1.8
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f0_n1_clinic_exam_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f0_n1_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.277
+  - 10.196
+  - 0.0
+  - 0.0
+  parent_prop_id: null
+  group_id: f0_n1_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 0.76
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_exam_desk
+  category: desk
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5717
+  - 2.3125
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 4.21
+    resource_type: exam_desk
+    home_room_id: f1_s0_clinic_exam
+    size_xyz:
+    - 1.36
+    - 0.68
+    - 0.75
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_doctor_chair
+  category: chair
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5717
+  - 1.6425
+  - 3.462
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 4.342
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_patient_chair
+  category: chair
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.9317
+  - 3.0225
+  - 3.462
+  - 4.71238898038469
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 4.322
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_exam_cabinet
+  category: cabinet
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.5217
+  - 2.3125
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 4.18
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.72
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_exam_desk_exam_pc
+  category: monitor
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.9317
+  - 2.2525
+  - 4.21
+  - 3.141592653589793
+  parent_prop_id: f1_s0_clinic_exam_exam_desk_group_exam_desk
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: exam_pc
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.46
+    - 0.18
+    - 0.38
+    supported_by: f1_s0_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_exam_desk_patient_chart
+  category: book
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5717
+  - 2.2325
+  - 4.21
+  - 3.141592653589793
+  parent_prop_id: f1_s0_clinic_exam_exam_desk_group_exam_desk
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: patient_chart
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f1_s0_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f1_s0_clinic_exam_exam_desk_group_exam_cabinet_instrument_tray
+  category: tray
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.5217
+  - 2.3125
+  - 4.18
+  - 3.141592653589793
+  parent_prop_id: f1_s0_clinic_exam_exam_desk_group_exam_cabinet
+  group_id: f1_s0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: instrument_tray
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.04
+    supported_by: f1_s0_clinic_exam_exam_desk_group_exam_cabinet
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f1_s0_clinic_exam_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.072
+  - 3.412
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 5.26
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s0_clinic_exam_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f1_s0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.252
+  - 3.412
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s0_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 4.22
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_ward_bed_group_patient_bed
+  category: bed
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.7086
+  - 2.5813
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.2
+    resource_type: hospital_bed
+    home_room_id: f1_s1_inpatient_ward
+    size_xyz:
+    - 1.02
+    - 2.04
+    - 0.74
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_ward_bed_group_bedside_cab
+  category: cabinet
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.8486
+  - 2.1113
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.08
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.62
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_ward_bed_group_visitor_chair
+  category: chair
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.8286
+  - 3.1813
+  - 3.462
+  - 6.283185307179586
+  parent_prop_id: null
+  group_id: f1_s1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.322
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_ward_bed_group_bedside_cab_water_cup
+  category: cup
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.8486
+  - 2.1113
+  - 4.08
+  - 3.141592653589793
+  parent_prop_id: f1_s1_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f1_s1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: water_cup
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.11
+    supported_by: f1_s1_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_ward_bed_group_bedside_cab_med_bottle
+  category: bottle
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.9686
+  - 2.0313
+  - 4.08
+  - 3.141592653589793
+  parent_prop_id: f1_s1_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f1_s1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: med_bottle
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f1_s1_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.209
+  - 2.481
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s1_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 5.26
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s1_inpatient_ward_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f1_s1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 8.389
+  - 2.481
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s1_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 4.22
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  category: counter
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.6284
+  - 2.2566
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 4.42
+    resource_type: pharmacy_counter
+    home_room_id: f1_s2_pharmacy_lab
+    size_xyz:
+    - 1.95
+    - 0.68
+    - 0.96
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_pharma_chair
+  category: chair
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.3784
+  - 3.0566
+  - 3.462
+  - 4.71238898038469
+  parent_prop_id: null
+  group_id: f1_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 4.322
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter_pharma_box
+  category: box
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 18.2784
+  - 2.2566
+  - 4.42
+  - 3.141592653589793
+  parent_prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f1_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: pharma_box
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.16
+    supported_by: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter_reagent_bottle
+  category: bottle
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.8284
+  - 2.2166
+  - 4.42
+  - 3.141592653589793
+  parent_prop_id: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f1_s2_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: reagent_bottle
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.2
+    supported_by: f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.628
+  - 3.457
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s2_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 5.26
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f1_s2_pharmacy_lab_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f1_s2_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 15.808
+  - 3.457
+  - 3.46
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_s2_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 4.22
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_station_counter
+  category: counter
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5241
+  - 11.35
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 4.46
+    resource_type: nurse_desk
+    home_room_id: f1_n0_nurse_station
+    size_xyz:
+    - 2.1
+    - 0.68
+    - 1.0
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_nurse_chair
+  category: chair
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.1741
+  - 12.02
+  - 3.462
+  - -1.5707963267948966
+  parent_prop_id: null
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 4.342
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  category: crash_cart
+  room_id: stair_f1
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 15.565
+  - 12.65
+  - 3.462
+  - 3.1416
+  parent_prop_id: null
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 16.0
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 4.422
+    resource_type: crash_cart
+    home_room_id: f1_n0_nurse_station
+    movable_by_actor: true
+    size_xyz:
+    - 0.68
+    - 0.5
+    - 0.96
+    material_hint: frost
+    procedural: true
+    l2_moved_by: routine_01_nurse
+    l2_moved_from_room: f1_n0_nurse_station
+    l2_origin_pose_xyz_yaw:
+    - 4.9441
+    - 11.0
+    - 3.462
+    - -1.5707963267948966
+- prop_id: f1_n0_nurse_station_nurse_station_group_station_counter_nurse_terminal
+  category: monitor
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.8741
+  - 11.35
+  - 4.46
+  - 0.0
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_station_counter
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: nurse_terminal
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.48
+    - 0.18
+    - 0.4
+    supported_by: f1_n0_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_station_counter_shift_binder
+  category: book
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.3241
+  - 11.39
+  - 4.46
+  - 0.0
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_station_counter
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: shift_binder
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f1_n0_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart_emergency_med_kit
+  category: box
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.9441
+  - 11.16
+  - 4.422
+  - -1.5707963267948966
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: emergency_med_kit
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.22
+    - 0.16
+    - 0.12
+    supported_by: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart_saline_bottle
+  category: bottle
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.9441
+  - 10.84
+  - 4.422
+  - -1.5707963267948966
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f1_n0_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: saline_bottle
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f1_n0_nurse_station_workstation_addon_addon_desk
+  category: desk
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.524
+  - 10.65
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n0_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 4.21
+    size_xyz:
+    - 1.2
+    - 0.62
+    - 0.75
+    material_hint: oak
+    procedural: true
+- prop_id: f1_n0_nurse_station_workstation_addon_addon_chair
+  category: chair
+  room_id: f1_n0_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.524
+  - 10.0
+  - 3.462
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f1_n0_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 4.322
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_ward_bed_group_patient_bed
+  category: bed
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.8242
+  - 11.05
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.2
+    resource_type: hospital_bed
+    home_room_id: f1_n1_inpatient_ward
+    size_xyz:
+    - 1.02
+    - 2.04
+    - 0.74
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_ward_bed_group_bedside_cab
+  category: cabinet
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.6842
+  - 11.52
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.08
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.62
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_ward_bed_group_visitor_chair
+  category: chair
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.7042
+  - 10.45
+  - 3.462
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f1_n1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 4.322
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_ward_bed_group_bedside_cab_water_cup
+  category: cup
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.6842
+  - 11.52
+  - 4.08
+  - 0.0
+  parent_prop_id: f1_n1_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f1_n1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: water_cup
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.11
+    supported_by: f1_n1_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_ward_bed_group_bedside_cab_med_bottle
+  category: bottle
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.5642
+  - 11.6
+  - 4.08
+  - 0.0
+  parent_prop_id: f1_n1_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f1_n1_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: med_bottle
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f1_n1_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.324
+  - 11.15
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n1_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 5.26
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f1_n1_inpatient_ward_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f1_n1_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 13.144
+  - 11.15
+  - 3.46
+  - 0.0
+  parent_prop_id: null
+  group_id: f1_n1_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 4.22
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_ward_bed_group_patient_bed
+  category: bed
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.7892
+  - 2.479
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s0_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.66
+    resource_type: hospital_bed
+    home_room_id: f2_s0_inpatient_ward
+    size_xyz:
+    - 1.02
+    - 2.04
+    - 0.74
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_ward_bed_group_bedside_cab
+  category: cabinet
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.9292
+  - 2.009
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s0_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.54
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.62
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_ward_bed_group_visitor_chair
+  category: chair
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.9092
+  - 3.079
+  - 6.922
+  - 6.283185307179586
+  parent_prop_id: null
+  group_id: f2_s0_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.782
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_ward_bed_group_bedside_cab_water_cup
+  category: cup
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.9292
+  - 2.009
+  - 7.54
+  - 3.141592653589793
+  parent_prop_id: f2_s0_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f2_s0_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: water_cup
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.11
+    supported_by: f2_s0_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_ward_bed_group_bedside_cab_med_bottle
+  category: bottle
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.0492
+  - 1.929
+  - 7.54
+  - 3.141592653589793
+  parent_prop_id: f2_s0_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f2_s0_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: med_bottle
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f2_s0_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 2.289
+  - 2.379
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s0_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 8.72
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s0_inpatient_ward_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f2_s0_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 1.469
+  - 2.379
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s0_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 7.68
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_station_counter
+  category: counter
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.6996
+  - 2.3877
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 7.92
+    resource_type: nurse_desk
+    home_room_id: f2_s1_nurse_station
+    size_xyz:
+    - 2.1
+    - 0.68
+    - 1.0
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_nurse_chair
+  category: chair
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.0496
+  - 1.7177
+  - 6.922
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 7.802
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_shared_crash_cart
+  category: crash_cart
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.2796
+  - 2.7377
+  - 6.922
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 16.0
+  attributes:
+    group_recipe: nurse_station_group
+    support_top_z: 7.882
+    resource_type: crash_cart
+    home_room_id: f2_s1_nurse_station
+    movable_by_actor: true
+    size_xyz:
+    - 0.68
+    - 0.5
+    - 0.96
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_station_counter_nurse_terminal
+  category: monitor
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.3496
+  - 2.3877
+  - 7.92
+  - 3.141592653589793
+  parent_prop_id: f2_s1_nurse_station_nurse_station_group_station_counter
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: nurse_terminal
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.48
+    - 0.18
+    - 0.4
+    supported_by: f2_s1_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_station_counter_shift_binder
+  category: book
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.8996
+  - 2.3477
+  - 7.92
+  - 3.141592653589793
+  parent_prop_id: f2_s1_nurse_station_nurse_station_group_station_counter
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: shift_binder
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f2_s1_nurse_station_nurse_station_group_station_counter
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_shared_crash_cart_emergency_med_kit
+  category: box
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.2796
+  - 2.5777
+  - 7.882
+  - 1.5707963267948966
+  parent_prop_id: f2_s1_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: emergency_med_kit
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.22
+    - 0.16
+    - 0.12
+    supported_by: f2_s1_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s1_nurse_station_nurse_station_group_shared_crash_cart_saline_bottle
+  category: bottle
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 9.2796
+  - 2.8977
+  - 7.882
+  - 1.5707963267948966
+  parent_prop_id: f2_s1_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: f2_s1_nurse_station_grp_nurse_station_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: saline_bottle
+    group_recipe: nurse_station_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f2_s1_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f2_s1_nurse_station_workstation_addon_addon_desk
+  category: desk
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.7
+  - 3.088
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s1_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 7.67
+    size_xyz:
+    - 1.2
+    - 0.62
+    - 0.75
+    material_hint: oak
+    procedural: true
+- prop_id: f2_s1_nurse_station_workstation_addon_addon_chair
+  category: chair
+  room_id: f2_s1_nurse_station
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.7
+  - 3.738
+  - 6.922
+  - 4.71238898038469
+  parent_prop_id: null
+  group_id: f2_s1_nurse_station_grp_workstation_addon
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: workstation_addon
+    support_top_z: 7.782
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_ward_bed_group_patient_bed
+  category: bed
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 17.4188
+  - 2.5031
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s2_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.66
+    resource_type: hospital_bed
+    home_room_id: f2_s2_inpatient_ward
+    size_xyz:
+    - 1.02
+    - 2.04
+    - 0.74
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_ward_bed_group_bedside_cab
+  category: cabinet
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.5588
+  - 2.0331
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s2_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.54
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.62
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_ward_bed_group_visitor_chair
+  category: chair
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.5388
+  - 3.1031
+  - 6.922
+  - 6.283185307179586
+  parent_prop_id: null
+  group_id: f2_s2_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: ward_bed_group
+    support_top_z: 7.782
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_ward_bed_group_bedside_cab_water_cup
+  category: cup
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.5588
+  - 2.0331
+  - 7.54
+  - 3.141592653589793
+  parent_prop_id: f2_s2_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f2_s2_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: water_cup
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.11
+    supported_by: f2_s2_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_ward_bed_group_bedside_cab_med_bottle
+  category: bottle
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 16.6788
+  - 1.9531
+  - 7.54
+  - 3.141592653589793
+  parent_prop_id: f2_s2_inpatient_ward_ward_bed_group_bedside_cab
+  group_id: f2_s2_inpatient_ward_grp_ward_bed_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: med_bottle
+    group_recipe: ward_bed_group
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    supported_by: f2_s2_inpatient_ward_ward_bed_group_bedside_cab
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 15.919
+  - 2.403
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s2_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 8.72
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f2_s2_inpatient_ward_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f2_s2_inpatient_ward
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 15.099
+  - 2.403
+  - 6.92
+  - 3.141592653589793
+  parent_prop_id: null
+  group_id: f2_s2_inpatient_ward_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 7.68
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk
+  category: desk
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5241
+  - 11.25
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 7.67
+    resource_type: exam_desk
+    home_room_id: f2_n0_clinic_exam
+    size_xyz:
+    - 1.36
+    - 0.68
+    - 0.75
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_doctor_chair
+  category: chair
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5241
+  - 11.92
+  - 6.922
+  - -1.5707963267948966
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 7.802
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.88
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_patient_chair
+  category: chair
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.1641
+  - 10.54
+  - 6.922
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 7.782
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_exam_cabinet
+  category: cabinet
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.5741
+  - 11.25
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: exam_desk_group
+    support_top_z: 7.64
+    size_xyz:
+    - 0.48
+    - 0.48
+    - 0.72
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk_exam_pc
+  category: monitor
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.1641
+  - 11.31
+  - 7.67
+  - 0.0
+  parent_prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: exam_pc
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.46
+    - 0.18
+    - 0.38
+    supported_by: f2_n0_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk_patient_chart
+  category: book
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.5241
+  - 11.33
+  - 7.67
+  - 0.0
+  parent_prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: patient_chart
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    supported_by: f2_n0_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    material_hint: linen
+    procedural: true
+- prop_id: f2_n0_clinic_exam_exam_desk_group_exam_cabinet_instrument_tray
+  category: tray
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.5741
+  - 11.25
+  - 7.64
+  - 0.0
+  parent_prop_id: f2_n0_clinic_exam_exam_desk_group_exam_cabinet
+  group_id: f2_n0_clinic_exam_grp_exam_desk_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: instrument_tray
+    group_recipe: exam_desk_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.04
+    supported_by: f2_n0_clinic_exam_exam_desk_group_exam_cabinet
+    snap_to_support: true
+    material_hint: steel
+    procedural: true
+- prop_id: f2_n0_clinic_exam_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.024
+  - 10.15
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 8.72
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n0_clinic_exam_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 4.844
+  - 10.15
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n0_clinic_exam_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 7.68
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  category: counter
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.8242
+  - 11.35
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n1_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 7.88
+    resource_type: pharmacy_counter
+    home_room_id: f2_n1_pharmacy_lab
+    size_xyz:
+    - 1.95
+    - 0.68
+    - 0.96
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_pharma_chair
+  category: chair
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.0742
+  - 10.55
+  - 6.922
+  - 1.5707963267948966
+  parent_prop_id: null
+  group_id: f2_n1_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: dynamic_pushable
+  mass_kg: 5.5
+  attributes:
+    group_recipe: pharmacy_dispense_group
+    support_top_z: 7.782
+    size_xyz:
+    - 0.46
+    - 0.46
+    - 0.86
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter_pharma_box
+  category: box
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.1742
+  - 11.35
+  - 7.88
+  - 0.0
+  parent_prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f2_n1_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: pharma_box
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.28
+    - 0.2
+    - 0.16
+    supported_by: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter_reagent_bottle
+  category: bottle
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 10.6242
+  - 11.39
+  - 7.88
+  - 0.0
+  parent_prop_id: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+  group_id: f2_n1_pharmacy_lab_grp_pharmacy_dispense_group
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    receptacle_prior_tag: reagent_bottle
+    group_recipe: pharmacy_dispense_group
+    size_xyz:
+    - 0.09
+    - 0.09
+    - 0.2
+    supported_by: f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter
+    snap_to_support: true
+    material_hint: glass
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_storage_shelf_addon_addon_shelf
+  category: bookshelf
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 11.824
+  - 10.15
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n1_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 8.72
+    size_xyz:
+    - 0.45
+    - 1.35
+    - 1.8
+    material_hint: frost
+    procedural: true
+- prop_id: f2_n1_pharmacy_lab_storage_shelf_addon_addon_cabinet
+  category: cabinet
+  room_id: f2_n1_pharmacy_lab
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.644
+  - 10.15
+  - 6.92
+  - 0.0
+  parent_prop_id: null
+  group_id: f2_n1_pharmacy_lab_grp_storage_shelf_addon
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    group_recipe: storage_shelf_addon
+    support_top_z: 7.68
+    size_xyz:
+    - 0.52
+    - 0.52
+    - 0.76
+    material_hint: frost
+    procedural: true
+- prop_id: live_item_006_ward_chart
+  category: book
+  room_id: corridor_f0
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 14.406
+  - 6.8
+  - 4.422
+  - 0.0
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    material_hint: linen
+    procedural: true
+    supported_by: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    l2_placed_by: routine_00_doctor
+    l2_tag: ward_chart
+- prop_id: live_item_024_ward_chart
+  category: book
+  room_id: corridor_f2
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 18.8
+  - 6.8
+  - 4.422
+  - 0.0
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    material_hint: linen
+    procedural: true
+    supported_by: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    l2_placed_by: routine_00_doctor
+    l2_tag: ward_chart
+- prop_id: live_item_029_ward_chart
+  category: book
+  room_id: f2_n0_clinic_exam
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.9291
+  - 11.25
+  - 7.67
+  - 0.0
+  parent_prop_id: f2_n0_clinic_exam_exam_desk_group_exam_desk
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    material_hint: linen
+    procedural: true
+    supported_by: f2_n0_clinic_exam_exam_desk_group_exam_desk
+    snap_to_support: true
+    l2_placed_by: routine_00_doctor
+    l2_tag: ward_chart
+- prop_id: live_item_031_ward_chart
+  category: book
+  room_id: corridor_f2
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 12.124
+  - 6.8
+  - 4.422
+  - 0.0
+  parent_prop_id: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    material_hint: linen
+    procedural: true
+    supported_by: f1_n0_nurse_station_nurse_station_group_shared_crash_cart
+    snap_to_support: true
+    l2_placed_by: routine_00_doctor
+    l2_tag: ward_chart
+- prop_id: live_item_034_rx_folder
+  category: book
+  room_id: corridor_f0
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 5.331
+  - 6.8
+  - 0.962
+  - 0.0
+  parent_prop_id: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.24
+    - 0.3
+    - 0.03
+    material_hint: linen
+    procedural: true
+    supported_by: f0_s1_emergency_bay_emergency_bay_group_er_crash_cart
+    snap_to_support: true
+    l2_placed_by: routine_03_orderly
+    l2_tag: rx_folder
+- prop_id: live_item_035_dispensed_vial
+  category: bottle
+  room_id: f0_s0_triage_lobby
+  asset_id: null
+  placement: explicit
+  pose_xyz_yaw:
+  - 3.8312
+  - 2.2282
+  - 1.0
+  - 0.0
+  parent_prop_id: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+  group_id: null
+  allowed_sources: []
+  physics_mode: static
+  mass_kg: null
+  attributes:
+    size_xyz:
+    - 0.08
+    - 0.08
+    - 0.18
+    material_hint: glass
+    procedural: true
+    supported_by: f0_s0_triage_lobby_triage_lobby_group_triage_counter
+    snap_to_support: true
+    l2_placed_by: routine_02_patient
+    l2_tag: dispensed_vial
+actors:
+- actor_id: routine_00_doctor
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 1
+  elevation_z: 6.92
+  home_room_id: f1_s0_clinic_exam
+  avoid_robot: true
+  speed_mps: 1.092
+  waypoints_xy:
+  - - 19.9
+    - 7.346
+  waypoints_xyz:
+  - - 19.9
+    - 7.346
+    - 6.92
+  role: nurse_lead
+  routine:
+  - anchor_id: poi_f1_s0_clinic_exam
+    room_id: f1_s0_clinic_exam
+    floor_index: 1
+    xyz:
+    - 3.322
+    - 3.612
+    - 3.46
+    dwell_s: 3.71
+    activity: consult_doctor
+  - anchor_id: poi_f2_s0_inpatient_ward
+    room_id: f2_s0_inpatient_ward
+    floor_index: 2
+    xyz:
+    - 3.789
+    - 3.879
+    - 6.92
+    dwell_s: 3.04
+    activity: ward_round
+  - anchor_id: poi_f2_s1_nurse_station
+    room_id: f2_s1_nurse_station
+    floor_index: 2
+    xyz:
+    - 10.7
+    - 3.638
+    - 6.92
+    dwell_s: 3.78
+    activity: update_chart
+  - anchor_id: poi_f2_n0_clinic_exam
+    room_id: f2_n0_clinic_exam
+    floor_index: 2
+    xyz:
+    - 3.774
+    - 9.95
+    - 6.92
+    dwell_s: 4.3
+    activity: consult_doctor
+  dwell_by_wp:
+    '0': 3.71
+    '12': 3.04
+    '18': 3.78
+    '24': 4.3
+    '36': 3.71
+  activity_by_wp:
+    '0': consult_doctor
+    '12': ward_round
+    '18': update_chart
+    '24': consult_doctor
+    '36': consult_doctor
+- actor_id: routine_01_nurse
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 0
+  elevation_z: 4.288893091073237
+  home_room_id: f0_n0_nurse_station
+  avoid_robot: true
+  speed_mps: 1.135
+  waypoints_xy:
+  - - 15.565
+    - 10.5665
+  waypoints_xyz:
+  - - 15.565
+    - 10.5665
+    - 4.2889
+  role: nurse_shift
+  routine:
+  - anchor_id: poi_f0_n0_nurse_station
+    room_id: f0_n0_nurse_station
+    floor_index: 0
+    xyz:
+    - 3.666
+    - 10.054
+    - 0.0
+    dwell_s: 3.62
+    activity: update_chart
+  - anchor_id: poi_f2_s2_inpatient_ward
+    room_id: f2_s2_inpatient_ward
+    floor_index: 2
+    xyz:
+    - 17.419
+    - 3.903
+    - 6.92
+    dwell_s: 3.68
+    activity: ward_round
+  - anchor_id: poi_f2_n1_pharmacy_lab
+    room_id: f2_n1_pharmacy_lab
+    floor_index: 2
+    xyz:
+    - 10.824
+    - 9.85
+    - 6.92
+    dwell_s: 2.74
+    activity: dispense_medicine
+  - anchor_id: poi_f0_s1_emergency_bay
+    room_id: f0_s1_emergency_bay
+    floor_index: 0
+    xyz:
+    - 10.979
+    - 3.487
+    - 0.0
+    dwell_s: 3.56
+    activity: treat_patient
+  dwell_by_wp:
+    '0': 3.62
+    '22': 3.68
+    '28': 2.74
+    '50': 3.56
+    '56': 3.62
+  activity_by_wp:
+    '0': update_chart
+    '22': ward_round
+    '28': dispense_medicine
+    '50': treat_patient
+    '56': update_chart
+- actor_id: routine_02_patient
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 0
+  elevation_z: 0.0
+  home_room_id: f0_s0_triage_lobby
+  avoid_robot: true
+  speed_mps: 0.863
+  waypoints_xy:
+  - - 3.75
+    - 4.95
+  waypoints_xyz:
+  - - 3.75
+    - 4.95
+    - 0.0
+  role: pharmacist
+  routine:
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    floor_index: 0
+    xyz:
+    - 3.831
+    - 3.728
+    - 0.0
+    dwell_s: 4.03
+    activity: check_in_triage
+  - anchor_id: poi_f0_n1_clinic_exam
+    room_id: f0_n1_clinic_exam
+    floor_index: 0
+    xyz:
+    - 11.207
+    - 9.996
+    - 0.0
+    dwell_s: 3.57
+    activity: consult_doctor
+  - anchor_id: poi_f1_s2_pharmacy_lab
+    room_id: f1_s2_pharmacy_lab
+    floor_index: 1
+    xyz:
+    - 17.628
+    - 3.757
+    - 3.46
+    dwell_s: 2.56
+    activity: dispense_medicine
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    floor_index: 0
+    xyz:
+    - 3.831
+    - 3.728
+    - 0.0
+    dwell_s: 3.03
+    activity: check_in_triage
+  dwell_by_wp:
+    '0': 4.03
+    '6': 3.57
+    '18': 2.56
+    '30': 4.03
+  activity_by_wp:
+    '0': check_in_triage
+    '6': consult_doctor
+    '18': dispense_medicine
+    '30': check_in_triage
+- actor_id: routine_03_orderly
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 0
+  elevation_z: 0.0
+  home_room_id: f0_s1_emergency_bay
+  avoid_robot: true
+  speed_mps: 1.099
+  waypoints_xy:
+  - - 3.75
+    - 6.2505
+  waypoints_xyz:
+  - - 3.75
+    - 6.2505
+    - 0.0
+  role: doctor
+  routine:
+  - anchor_id: poi_f0_s1_emergency_bay
+    room_id: f0_s1_emergency_bay
+    floor_index: 0
+    xyz:
+    - 10.979
+    - 3.487
+    - 0.0
+    dwell_s: 4.39
+    activity: treat_patient
+  - anchor_id: poi_f1_s2_pharmacy_lab
+    room_id: f1_s2_pharmacy_lab
+    floor_index: 1
+    xyz:
+    - 17.628
+    - 3.757
+    - 3.46
+    dwell_s: 4.43
+    activity: dispense_medicine
+  - anchor_id: poi_f1_s1_inpatient_ward
+    room_id: f1_s1_inpatient_ward
+    floor_index: 1
+    xyz:
+    - 10.709
+    - 3.981
+    - 3.46
+    dwell_s: 2.34
+    activity: ward_round
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    floor_index: 0
+    xyz:
+    - 3.831
+    - 3.728
+    - 0.0
+    dwell_s: 3.65
+    activity: check_in_triage
+  dwell_by_wp:
+    '0': 4.39
+    '16': 4.43
+    '22': 2.34
+    '38': 3.65
+    '44': 4.39
+  activity_by_wp:
+    '0': treat_patient
+    '16': dispense_medicine
+    '22': ward_round
+    '38': check_in_triage
+    '44': treat_patient
+- actor_id: routine_04_pharmacist
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 1
+  elevation_z: 0.0
+  home_room_id: f1_s2_pharmacy_lab
+  avoid_robot: true
+  speed_mps: 1.016
+  waypoints_xy:
+  - - 17.0
+    - 6.8
+  waypoints_xyz:
+  - - 17.0
+    - 6.8
+    - 0.0
+  role: orderly
+  routine:
+  - anchor_id: poi_f1_s2_pharmacy_lab
+    room_id: f1_s2_pharmacy_lab
+    floor_index: 1
+    xyz:
+    - 17.628
+    - 3.757
+    - 3.46
+    dwell_s: 3.91
+    activity: dispense_medicine
+  - anchor_id: poi_f1_n0_nurse_station
+    room_id: f1_n0_nurse_station
+    floor_index: 1
+    xyz:
+    - 3.524
+    - 10.1
+    - 3.46
+    dwell_s: 4.19
+    activity: update_chart
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    floor_index: 0
+    xyz:
+    - 3.831
+    - 3.728
+    - 0.0
+    dwell_s: 2.79
+    activity: check_in_triage
+  - anchor_id: poi_f0_s2_pharmacy_lab
+    room_id: f0_s2_pharmacy_lab
+    floor_index: 0
+    xyz:
+    - 17.172
+    - 4.158
+    - 0.0
+    dwell_s: 2.73
+    activity: dispense_medicine
+  dwell_by_wp:
+    '0': 3.91
+    '6': 4.19
+    '18': 2.79
+    '24': 2.73
+    '36': 3.91
+  activity_by_wp:
+    '0': dispense_medicine
+    '6': update_chart
+    '18': check_in_triage
+    '24': dispense_medicine
+    '36': dispense_medicine
+- actor_id: routine_05_visitor
+  source: isaac_people
+  asset_id: null
+  behavior: social_orca
+  animation: walk
+  floor_index: 0
+  elevation_z: 5.1899999999999995
+  home_room_id: f0_s2_pharmacy_lab
+  avoid_robot: true
+  speed_mps: 0.9
+  waypoints_xy:
+  - - 17.835
+    - 12.65
+  waypoints_xyz:
+  - - 17.835
+    - 12.65
+    - 5.19
+  role: cleaner
+  routine:
+  - anchor_id: poi_f0_s2_pharmacy_lab
+    room_id: f0_s2_pharmacy_lab
+    floor_index: 0
+    xyz:
+    - 17.172
+    - 4.158
+    - 0.0
+    dwell_s: 2.23
+    activity: dispense_medicine
+  - anchor_id: poi_f2_s0_inpatient_ward
+    room_id: f2_s0_inpatient_ward
+    floor_index: 2
+    xyz:
+    - 3.789
+    - 3.879
+    - 6.92
+    dwell_s: 4.1
+    activity: ward_round
+  - anchor_id: poi_f1_n0_nurse_station
+    room_id: f1_n0_nurse_station
+    floor_index: 1
+    xyz:
+    - 3.524
+    - 10.1
+    - 3.46
+    dwell_s: 3.7
+    activity: update_chart
+  - anchor_id: poi_f0_s0_triage_lobby
+    room_id: f0_s0_triage_lobby
+    floor_index: 0
+    xyz:
+    - 3.831
+    - 3.728
+    - 0.0
+    dwell_s: 3.23
+    activity: check_in_triage
+  dwell_by_wp:
+    '0': 2.23
+    '22': 4.1
+    '38': 3.7
+    '54': 3.23
+    '60': 2.23
+  activity_by_wp:
+    '0': dispense_medicine
+    '22': ward_round
+    '38': update_chart
+    '54': check_in_triage
+    '60': dispense_medicine
+disturbances:
+  lighting:
+    hdri_asset: polyhaven/paul_lobe_haus_2k.exr
+    sun_azimuth_deg: -48.0
+    sun_elevation_deg: 24.0
+    sun_intensity: 3400.0
+    exposure_ev: 0.0
+    flicker_rooms: []
+  smoke_dust: []
+  occlusions: []
+  physics_forces:
+  - event_id: live_spill_36_f0_s0_triage_lobby
+    kind: friction_patch
+    trigger_time_s: null
+    force_n:
+    - 0.0
+    - 0.0
+    - 0.0
+    torque_nm:
+    - 0.0
+    - 0.0
+    - 0.0
+    body: null
+    point: null
+    frame: body
+    profile: constant
+    duration_s: 0.25
+    bounds_xy:
+    - - 3.05
+      - 4.25
+    - - 4.45
+      - 5.65
+    bounds_z: null
+    floor_index: 0
+    room_id: f0_s0_triage_lobby
+    friction_static: 0.22
+    friction_dynamic: 0.18
+  spatial_fields: []

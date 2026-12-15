@@ -1,0 +1,957 @@
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from pxr import UsdGeom, UsdShade
+
+from sillage.assets.registry import AssetRegistry
+from sillage.specs.manifest import (
+    RoomTopologyNode,
+)
+from sillage.specs.structure import rectangles
+from sillage.specs.world_spec import (
+    WorldSpec,
+)
+
+from .geometry import spans, wall_segments
+from .joints import hinge
+from .primitives import (
+    FLOOR_THICKNESS,
+    WALL_THICKNESS,
+    _create_box_mesh,
+    _define_emissive_material,
+    _define_pbr_material,
+    _define_physics_material,
+    _emit_slab_with_cutout,
+    _emit_slab_with_cutouts,
+    _new_stage,
+)
+
+
+def _build_architecture_layer(
+    spec: WorldSpec,
+    registry: AssetRegistry,
+    out_path: Path,
+) -> tuple[
+    list[RoomTopologyNode], tuple[float, float, float], tuple[float, float, float]
+]:
+    stage = _new_stage(out_path)
+    UsdGeom.Xform.Define(stage, "/World/Architecture")
+    UsdGeom.Xform.Define(stage, "/World/Materials")
+
+    floor_phys_mat = _define_physics_material(
+        stage,
+        "/World/Materials/FloorHighFrictionPhys",
+        static_friction=spec.structure.default_floor_friction_static,
+        dynamic_friction=spec.structure.default_floor_friction_dynamic,
+        restitution=0.0,
+    )
+    wall_phys_mat = _define_physics_material(
+        stage,
+        "/World/Materials/WallPhys",
+        static_friction=0.8,
+        dynamic_friction=0.7,
+        restitution=0.0,
+    )
+    door_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorWood", (0.46, 0.30, 0.18), roughness=0.55
+    )
+    trim_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/WindowTrim",
+        (0.20, 0.22, 0.25),
+        roughness=0.35,
+        metallic=0.6,
+    )
+    rail_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/GuardrailMetal",
+        (0.52, 0.55, 0.58),
+        roughness=0.30,
+        metallic=0.8,
+    )
+    baseboard_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/BaseboardTrim",
+        (0.26, 0.24, 0.22),
+        roughness=0.48,
+        metallic=0.05,
+    )
+    handle_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/DoorHandleMetal",
+        (0.75, 0.76, 0.78),
+        roughness=0.22,
+        metallic=0.92,
+    )
+    led_mat = _define_emissive_material(
+        stage, "/World/Materials/CeilingLED", (1.0, 0.98, 0.93)
+    )
+    stair_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/StairConcrete",
+        (0.55, 0.56, 0.58),
+        roughness=0.75,
+        pbr_entry=registry.find_pbr("concrete"),
+        uv_scale=(1.0, 1.0),
+    )
+    glass_rail_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/AtriumGlass",
+        (0.76, 0.86, 0.92),
+        roughness=0.08,
+        metallic=0.10,
+    )
+    glass_shader = stage.GetPrimAtPath("/World/Materials/AtriumGlass/PreviewSurface")
+    if glass_shader.IsValid():
+        from pxr import Sdf
+
+        glass_shader.CreateAttribute("inputs:opacity", Sdf.ValueTypeNames.Float).Set(0.32)
+    elevator_steel_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/ElevatorSteel",
+        (0.66, 0.68, 0.72),
+        roughness=0.26,
+        metallic=0.85,
+    )
+    elevator_cabin_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/ElevatorCabin",
+        (0.82, 0.80, 0.76),
+        roughness=0.45,
+        metallic=0.15,
+    )
+    breach_concrete_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/BreachConcrete",
+        (0.42, 0.41, 0.40),
+        roughness=0.92,
+        pbr_entry=registry.find_pbr("concrete"),
+        uv_scale=(1.0, 1.0),
+    )
+
+    def _norm_cutout_entry(entry) -> dict:
+        if isinstance(entry, dict):
+            b = entry["bounds_xy"]
+            return {
+                "bounds_xy": ((float(b[0][0]), float(b[0][1])), (float(b[1][0]), float(b[1][1]))),
+                "kind": str(entry.get("kind", "generic")),
+                "guardrail": bool(entry.get("guardrail", entry.get("kind") == "atrium_void")),
+            }
+        return {
+            "bounds_xy": ((float(entry[0][0]), float(entry[0][1])), (float(entry[1][0]), float(entry[1][1]))),
+            "kind": "generic",
+            "guardrail": False,
+        }
+
+    # Pre-index floor/ceiling cutouts by room_id (stairs, atria, cross-floor breaches, elevators)
+    ceil_cutouts: dict[str, list[dict]] = {}
+    floor_cutouts: dict[str, list[dict]] = {}
+    for tr in spec.structure.elevation_transitions:
+        if tr.floor_cutout_xy is not None:
+            ceil_cutouts.setdefault(tr.from_room, []).append(
+                {"bounds_xy": tr.floor_cutout_xy, "kind": "stairwell", "guardrail": False}
+            )
+            floor_cutouts.setdefault(tr.to_room, []).append(
+                {"bounds_xy": tr.floor_cutout_xy, "kind": "stairwell", "guardrail": False}
+            )
+    for room in spec.structure.rooms:
+        for raw_c in room.attributes.get("floor_cutouts", []):
+            floor_cutouts.setdefault(room.room_id, []).append(_norm_cutout_entry(raw_c))
+        for raw_c in room.attributes.get("ceiling_cutouts", []):
+            ceil_cutouts.setdefault(room.room_id, []).append(_norm_cutout_entry(raw_c))
+        dmg = room.attributes.get("damage", {})
+        if dmg.get("ceiling_hole"):
+            ceil_cutouts.setdefault(room.room_id, []).append(
+                {"bounds_xy": dmg["ceiling_hole"], "kind": "breach_hole", "guardrail": False}
+            )
+        if dmg.get("floor_hole"):
+            floor_cutouts.setdefault(room.room_id, []).append(
+                {"bounds_xy": dmg["floor_hole"], "kind": "breach_hole", "guardrail": False}
+            )
+
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    min_x = min_y = min_z = float("inf")
+    max_x = max_y = max_z = float("-inf")
+
+    for r_idx, room in enumerate(spec.structure.rooms):
+        (x0, y0), (x1, y1) = room.bounds_xy
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        sx, sy = x1 - x0, y1 - y0
+        z_floor = room.elevation_z
+        z_ceil = z_floor + room.ceiling_height
+
+        min_x, max_x = min(min_x, x0), max(max_x, x1)
+        min_y, max_y = min(min_y, y0), max(max_y, y1)
+        min_z, max_z = min(min_z, z_floor - FLOOR_THICKNESS), max(max_z, z_ceil + 0.1)
+
+        room_prim_root = f"/World/Architecture/Room_{room.room_id}"
+        UsdGeom.Xform.Define(stage, room_prim_root)
+        stage.GetPrimAtPath(room_prim_root).SetCustomDataByKey(
+            "floor_index", int(room.floor_index)
+        )
+
+        f_mat = _define_pbr_material(
+            stage,
+            f"/World/Materials/Floor_{room.room_id}",
+            color_rgb=(0.62, 0.56, 0.48)
+            if "wood" in room.floor_material
+            else (0.68, 0.68, 0.67),
+            roughness=0.55,
+            pbr_entry=registry.find_pbr(room.floor_material),
+        )
+        _define_pbr_material(
+            stage,
+            f"/World/Materials/Wall_{room.room_id}",
+            color_rgb=(0.86, 0.84, 0.80),
+            roughness=0.80,
+            pbr_entry=registry.find_pbr(room.wall_material),
+        )
+        c_mat = _define_pbr_material(
+            stage,
+            f"/World/Materials/Ceil_{room.room_id}",
+            color_rgb=(0.92, 0.92, 0.90),
+            roughness=0.88,
+        )
+
+        room_f_cuts = floor_cutouts.get(room.room_id, [])
+        room_c_cuts = ceil_cutouts.get(room.room_id, [])
+        f_cut_rects = [c["bounds_xy"] for c in room_f_cuts]
+        c_cut_rects = [c["bounds_xy"] for c in room_c_cuts]
+
+        parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
+        if room.polygon:
+            for base in ("Floor", "Ceiling"):
+                UsdGeom.Xform.Define(stage, f"{room_prim_root}/{base}")
+        for part, bounds in enumerate(parts):
+            suffix = f"/Part_{part}" if room.polygon else ""
+            # Floor slab (top surface strictly at z_floor; cleanly split around arbitrary cutouts)
+            _emit_slab_with_cutouts(
+                stage,
+                f"{room_prim_root}/Floor{suffix}",
+                bounds_xy=bounds,
+                z_center=z_floor - FLOOR_THICKNESS / 2.0,
+                thickness=FLOOR_THICKNESS,
+                cutouts_xy=f_cut_rects,
+                visual_mat=f_mat,
+                phys_mat=floor_phys_mat,
+                collider=True,
+                uv_tile_m=2.0,
+            )
+            # Ceiling slab (visual only so overhead cameras can optionally hide it cleanly)
+            _emit_slab_with_cutouts(
+                stage,
+                f"{room_prim_root}/Ceiling{suffix}",
+                bounds_xy=bounds,
+                z_center=z_ceil + 0.05,
+                thickness=0.10,
+                cutouts_xy=c_cut_rects,
+                visual_mat=c_mat,
+                phys_mat=None,
+                collider=False,
+            )
+
+        # Emit atrium guardrails or rough concrete breach rims around room floor cutouts
+        for c_idx, c_info in enumerate(room_f_cuts):
+            (qx0, qy0), (qx1, qy1) = c_info["bounds_xy"]
+            qw, qd = qx1 - qx0, qy1 - qy0
+            if qw < 0.25 or qd < 0.25:
+                continue
+            if c_info.get("guardrail"):
+                g_root = f"{room_prim_root}/AtriumGuardrail_{c_idx}"
+                UsdGeom.Xform.Define(stage, g_root)
+                rh = 1.10
+                rt = 0.05
+                sides = [
+                    ("South", (0.5 * (qx0 + qx1), qy0 - rt * 0.5), (qw + rt * 2, rt), qy0 > y0 + 0.12),
+                    ("North", (0.5 * (qx0 + qx1), qy1 + rt * 0.5), (qw + rt * 2, rt), qy1 < y1 - 0.12),
+                    ("West", (qx0 - rt * 0.5, 0.5 * (qy0 + qy1)), (rt, qd), qx0 > x0 + 0.12),
+                    ("East", (qx1 + rt * 0.5, 0.5 * (qy0 + qy1)), (rt, qd), qx1 < x1 - 0.12),
+                ]
+                for stag, (gx, gy), (gsx, gsy), emit_side in sides:
+                    if not emit_side:
+                        continue
+                    # Top handrail (solid collider)
+                    _create_box_mesh(
+                        stage,
+                        f"{g_root}/Handrail_{stag}",
+                        center=(gx, gy, z_floor + rh - 0.03),
+                        size=(gsx, gsy, 0.06),
+                        visual_mat=rail_mat,
+                        collider=True,
+                    )
+                    # Bottom curb
+                    _create_box_mesh(
+                        stage,
+                        f"{g_root}/Curb_{stag}",
+                        center=(gx, gy, z_floor + 0.05),
+                        size=(gsx, gsy, 0.10),
+                        visual_mat=rail_mat,
+                        collider=True,
+                    )
+                    # Glass infill panel (visual + collider barrier)
+                    _create_box_mesh(
+                        stage,
+                        f"{g_root}/Glass_{stag}",
+                        center=(gx, gy, z_floor + 0.56),
+                        size=(max(gsx - 0.02, 0.02), max(gsy - 0.02, 0.02), rh - 0.18),
+                        visual_mat=glass_rail_mat,
+                        collider=True,
+                    )
+                for pidx, (px, py) in enumerate(
+                    ((qx0, qy0), (qx1, qy0), (qx0, qy1), (qx1, qy1))
+                ):
+                    _create_box_mesh(
+                        stage,
+                        f"{g_root}/Post_{pidx}",
+                        center=(px, py, z_floor + rh * 0.5),
+                        size=(0.07, 0.07, rh),
+                        visual_mat=rail_mat,
+                        collider=False,
+                    )
+            elif c_info.get("kind") == "breach_hole":
+                b_root = f"{room_prim_root}/BreachRim_{c_idx}"
+                UsdGeom.Xform.Define(stage, b_root)
+                rim_blocks = [
+                    ("S", 0.5 * (qx0 + qx1), qy0 - 0.06, qw + 0.12, 0.12),
+                    ("N", 0.5 * (qx0 + qx1), qy1 + 0.06, qw + 0.12, 0.12),
+                    ("W", qx0 - 0.06, 0.5 * (qy0 + qy1), 0.12, qd),
+                    ("E", qx1 + 0.06, 0.5 * (qy0 + qy1), 0.12, qd),
+                ]
+                for tag, bx, by, bsx, bsy in rim_blocks:
+                    _create_box_mesh(
+                        stage,
+                        f"{b_root}/{tag}",
+                        center=(bx, by, z_floor - FLOOR_THICKNESS * 0.45),
+                        size=(bsx, bsy, FLOOR_THICKNESS * 1.15),
+                        visual_mat=breach_concrete_mat,
+                        collider=False,
+                    )
+
+        if room.polygon:
+            (a, b), (u, v) = max(
+                parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
+            )
+            cx, cy = (a + u) / 2, (b + v) / 2
+        # Visible sleek ceiling LED light fixture + recessed bezel anchored right below ceiling
+        center_in_ceil_cut = any(
+            (r[0][0] - 0.2 <= cx <= r[1][0] + 0.2 and r[0][1] - 0.2 <= cy <= r[1][1] + 0.2)
+            for r in c_cut_rects
+        )
+        if not center_in_ceil_cut:
+            fx_w = min(1.6, sx * 0.36)
+            fx_d = min(0.55, sy * 0.25)
+            _create_box_mesh(
+                stage,
+                f"{room_prim_root}/CeilingFixtureBezel",
+                center=(cx, cy, z_ceil - 0.015),
+                size=(fx_w + 0.08, fx_d + 0.08, 0.03),
+                visual_mat=trim_mat,
+                collider=False,
+            )
+            _create_box_mesh(
+                stage,
+                f"{room_prim_root}/CeilingFixture",
+                center=(cx, cy, z_ceil - 0.032),
+                size=(fx_w, fx_d, 0.025),
+                visual_mat=led_mat,
+                collider=False,
+            )
+
+    for i, (rid, k, f, a, b, z, h) in enumerate(wall_segments(spec.structure)):
+        mid = (a + b) / 2
+        center = (f, mid, (z + h) / 2) if k else (mid, f, (z + h) / 2)
+        size = (WALL_THICKNESS, b - a, h - z) if k else (b - a, WALL_THICKNESS, h - z)
+        _create_box_mesh(
+            stage,
+            f"/World/Architecture/Room_{rid}/Wall_{i}",
+            center=center,
+            size=size,
+            visual_mat=UsdShade.Material.Get(stage, f"/World/Materials/Wall_{rid}"),
+            phys_mat=wall_phys_mat,
+            collider=True,
+            uv_tile_m=2.0,
+        )
+        # Visual-only architectural baseboard along floor-level wall segments (zero collider impact)
+        room_z0 = rooms_by_id[rid].elevation_z if rid in rooms_by_id else 0.0
+        if abs(z - room_z0) < 0.02 and (b - a) >= 0.35 and (h - z) >= 0.5:
+            bb_h = 0.09
+            bb_t = WALL_THICKNESS + 0.024
+            bb_center = (f, mid, z + bb_h * 0.5) if k else (mid, f, z + bb_h * 0.5)
+            bb_size = (bb_t, b - a, bb_h) if k else (b - a, bb_t, bb_h)
+            _create_box_mesh(
+                stage,
+                f"/World/Architecture/Room_{rid}/Baseboard_{i}",
+                center=bb_center,
+                size=bb_size,
+                visual_mat=baseboard_mat,
+                collider=False,
+            )
+
+    # Physical ajar / closed-pushable doors inside openings (auto-detects N/S vs E/W wall orientation)
+    for op in spec.structure.openings:
+        if op.door_mode in ("none", "open"):
+            continue
+        r0 = next((rooms_by_id[k] for k in op.connects if k in rooms_by_id), None)
+        z_base = r0.elevation_z if r0 else 0.0
+        dx, dy = op.center_xy
+        # Detect whether opening sits on a horizontal wall (y = const) or vertical wall (x = const)
+        is_horiz_wall = False
+        if r0 is not None:
+            is_horiz_wall = any(
+                k == 0 and abs(dy - f) < 0.001 and a <= dx <= b
+                for k, f, a, b in spans(r0)
+            )
+
+        door_w = op.width_m * 0.85
+        door_h = min(op.height_m - 0.04, 2.12)
+        door_t = 0.05
+        if op.door_mode == "ajar":
+            swing_deg = (
+                op.initial_angle_deg
+                if abs(op.initial_angle_deg) > 1e-3
+                else 86.0
+            )
+            swing_rad = math.radians(max(-88.0, min(88.0, swing_deg)))
+            if not is_horiz_wall:
+                hinge_x = dx
+                hinge_y = dy - op.width_m / 2.0 + 0.03
+                leaf_cx = hinge_x + (door_w / 2.0) * math.sin(swing_rad)
+                leaf_cy = hinge_y + (door_w / 2.0) * math.cos(swing_rad)
+                size = (door_t, door_w, door_h)
+                yaw = -swing_rad
+            else:
+                hinge_x = dx - op.width_m / 2.0 + 0.03
+                hinge_y = dy
+                leaf_cx = hinge_x + (door_w / 2.0) * math.cos(swing_rad)
+                leaf_cy = hinge_y + (door_w / 2.0) * math.sin(swing_rad)
+                size = (door_w, door_t, door_h)
+                yaw = swing_rad
+            _create_box_mesh(
+                stage,
+                f"/World/Architecture/Door_{op.opening_id}",
+                center=(leaf_cx, leaf_cy, z_base + door_h / 2.0 + 0.01),
+                size=size,
+                yaw_rad=yaw,
+                visual_mat=door_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+        elif op.door_mode == "closed_pushable":
+            size = (
+                (door_w, door_t, door_h) if is_horiz_wall else (door_t, door_w, door_h)
+            )
+            _create_box_mesh(
+                stage,
+                f"/World/Architecture/Door_{op.opening_id}",
+                center=(dx, dy, z_base + door_h / 2.0 + 0.02),
+                size=size,
+                visual_mat=door_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+                dynamic_mass_kg=4.5,
+            )
+            # Visual-only metallic door handle on latch side (child of Door prim so it swings with the leaf)
+            h_off = (door_w * 0.38, 0.0, -0.05) if is_horiz_wall else (0.0, door_w * 0.38, -0.05)
+            h_sz = (0.12, door_t + 0.09, 0.03) if is_horiz_wall else (door_t + 0.09, 0.12, 0.03)
+            _create_box_mesh(
+                stage,
+                f"/World/Architecture/Door_{op.opening_id}/Handle",
+                center=h_off,
+                size=h_sz,
+                visual_mat=handle_mat,
+                collider=False,
+            )
+            anchor_prim = (
+                stage.GetPrimAtPath(f"/World/Architecture/Room_{r0.room_id}/Floor")
+                if r0 is not None
+                else None
+            )
+            hinge(
+                stage,
+                stage.GetPrimAtPath(f"/World/Architecture/Door_{op.opening_id}"),
+                op,
+                is_horiz_wall,
+                anchor_prim=anchor_prim,
+            )
+
+    # Architectural window frames (sill + header + jambs + central mullion) & interior door jamb trim
+    for op in spec.structure.openings:
+        r0 = next((rooms_by_id[k] for k in op.connects if k in rooms_by_id), None)
+        if r0 is None:
+            continue
+        dx, dy = op.center_xy
+        is_horiz_wall = any(
+            k == 0 and abs(dy - f) < 0.001 and a <= dx <= b for k, f, a, b in spans(r0)
+        )
+        is_window = "window" in op.opening_id.lower() or "exterior" in op.connects
+        z_bot = r0.elevation_z + (0.85 if is_window else 0.0)
+        z_top = z_bot + op.height_m
+        f_root = f"/World/Architecture/Room_{r0.room_id}/Frame_{op.opening_id}"
+        UsdGeom.Xform.Define(stage, f_root)
+        ft = 0.06  # trim thickness
+        fd = WALL_THICKNESS + 0.04
+
+        def _trim_bar(
+            tag: str, cx: float, cy: float, cz: float, span: float, h: float
+        ) -> None:
+            sz = (span, fd, h) if is_horiz_wall else (fd, span, h)
+            _create_box_mesh(
+                stage,
+                f"{f_root}/{tag}",
+                center=(cx, cy, cz),
+                size=sz,
+                visual_mat=trim_mat,
+                collider=False,
+            )
+
+        # Header & optional sill + central mullion
+        _trim_bar("Header", dx, dy, z_top - ft * 0.5, op.width_m + ft, ft)
+        if is_window:
+            _trim_bar("Sill", dx, dy, z_bot + ft * 0.5, op.width_m + ft * 1.4, ft * 1.1)
+            _trim_bar("MullionV", dx, dy, (z_bot + z_top) * 0.5, ft * 0.65, op.height_m)
+            _trim_bar(
+                "MullionH", dx, dy, z_bot + op.height_m * 0.55, op.width_m, ft * 0.55
+            )
+        # Left & right vertical jambs
+        for sign, tag in ((-1.0, "JambA"), (1.0, "JambB")):
+            jx = dx + sign * (op.width_m * 0.5 - ft * 0.4) if is_horiz_wall else dx
+            jy = dy if is_horiz_wall else dy + sign * (op.width_m * 0.5 - ft * 0.4)
+            _trim_bar(tag, jx, jy, (z_bot + z_top) * 0.5, ft, op.height_m)
+
+    # Physical stairs & ramps (exact step heights for S10 v8 20cm climbing; supports straight & multi-story U_landing)
+    for tr in spec.structure.elevation_transitions:
+        r_from = rooms_by_id[tr.from_room]
+        r_to = rooms_by_id[tr.to_room]
+        z_low = r_from.elevation_z
+        z_high = r_to.elevation_z
+        dz = z_high - z_low
+        n_steps = max(1, tr.num_steps)
+        step_dz = dz / n_steps
+
+        tr_root = f"/World/Architecture/Transition_{tr.transition_id}"
+        UsdGeom.Xform.Define(stage, tr_root)
+
+        if tr.stair_shape == "L_landing":
+            from .geometry import l_flights
+
+            x, y, u, v, w, a, b, n = l_flights(tr)
+            for i in range(n_steps):
+                height = (i + 1) * step_dz + FLOOR_THICKNESS
+                if i < n:
+                    pos = (x + w / 2, y + (i + 0.5) * a / n)
+                    size = (w, a / n)
+                else:
+                    pos = (x + w + (i - n + 0.5) * b / (n_steps - n), v - w / 2)
+                    size = (b / (n_steps - n), w)
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Step_{i:02d}",
+                    center=(*pos, z_low - FLOOR_THICKNESS + height / 2),
+                    size=(*size, height),
+                    visual_mat=stair_mat,
+                    phys_mat=floor_phys_mat,
+                    collider=True,
+                )
+            _create_box_mesh(
+                stage,
+                tr_root + "/Landing",
+                center=(x + w / 2, v - w / 2, z_low + n * step_dz - 0.08),
+                size=(w, w, 0.16),
+                visual_mat=stair_mat,
+                phys_mat=floor_phys_mat,
+                collider=True,
+            )
+            if tr.include_guardrails:
+                next_up = any(
+                    other is not tr
+                    and other.from_room == tr.to_room
+                    and other.stair_shape == tr.stair_shape
+                    for other in spec.structure.elevation_transitions
+                )
+                for side, pos, size in [
+                    ("West", (x - 0.04, (y + v) / 2), (0.06, v - y)),
+                    ("North", ((x + u) / 2, v + 0.04), (u - x, 0.06)),
+                    *(
+                        []
+                        if next_up
+                        else [("South", ((x + u) / 2, y - 0.04), (u - x, 0.06))]
+                    ),
+                    ("East", (u + 0.04, (y + v - w) / 2), (0.06, v - y - w)),
+                ]:
+                    _create_box_mesh(
+                        stage,
+                        tr_root + "/Rail_" + side,
+                        center=(*pos, z_high + 0.51),
+                        size=(*size, 1.02),
+                        visual_mat=rail_mat,
+                        collider=True,
+                    )
+        elif tr.stair_shape == "U_landing" and tr.floor_cutout_xy is not None:
+            # Two-flight U-shaped staircase with mid-landing & upper-floor safety guardrails
+            (cx0, cy0), (cx1, cy1) = tr.floor_cutout_xy
+            cw_tot = cx1 - cx0
+            ch_tot = cy1 - cy0
+            flight_w = max(1.05, min(tr.width_m, (cw_tot - 0.16) * 0.5))
+            landing_d = min(1.30, ch_tot * 0.30)
+            run_len = max(1.40, ch_tot - landing_d)
+            n_half = max(1, n_steps // 2)
+            n_second = max(1, n_steps - n_half)
+            tread1 = run_len / n_half
+            tread2 = run_len / n_second
+            x_f1 = cx0 + flight_w * 0.5 + 0.04
+            x_f2 = cx1 - flight_w * 0.5 - 0.04
+            z_mid = z_low + n_half * step_dz
+
+            # Flight 1 (+Y rising from z_low to z_mid); use angled soffit on upper flights so headroom underneath stays clear
+            has_lower_flight = tr.from_room in floor_cutouts
+            for i in range(n_half):
+                step_top = z_low + (i + 1) * step_dz
+                step_h = (
+                    0.28
+                    if has_lower_flight
+                    else max(0.08, step_top - (z_low - FLOOR_THICKNESS))
+                )
+                sy = cy0 + (i + 0.5) * tread1
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Flight1_Step_{i:02d}",
+                    center=(x_f1, sy, step_top - step_h * 0.5),
+                    size=(flight_w, tread1 + 0.02, step_h),
+                    visual_mat=stair_mat,
+                    phys_mat=floor_phys_mat,
+                    collider=True,
+                    uv_tile_m=1.0,
+                )
+            # Mid-landing platform at north end of stairwell
+            _create_box_mesh(
+                stage,
+                f"{tr_root}/MidLanding",
+                center=(
+                    (cx0 + cx1) * 0.5,
+                    cy1 - landing_d * 0.5,
+                    z_mid - FLOOR_THICKNESS * 0.5,
+                ),
+                size=(cw_tot, landing_d, FLOOR_THICKNESS),
+                visual_mat=stair_mat,
+                phys_mat=floor_phys_mat,
+                collider=True,
+                uv_tile_m=1.5,
+            )
+            # Flight 2 (-Y rising from z_mid to z_high back onto upper floor south edge)
+            for j in range(n_second):
+                step_top = z_mid + (j + 1) * step_dz
+                sy = (cy1 - landing_d) - (j + 0.5) * tread2
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Flight2_Step_{j:02d}",
+                    center=(x_f2, sy, step_top - 0.14),
+                    size=(flight_w, tread2 + 0.02, 0.28),
+                    visual_mat=stair_mat,
+                    phys_mat=floor_phys_mat,
+                    collider=True,
+                    uv_tile_m=1.0,
+                )
+            # Upper-floor safety guardrails around open stairwell edges (West, North, East; leaving Flight2 exit open)
+            if tr.include_guardrails:
+                rh = 1.02
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Rail_West",
+                    center=(cx0 - 0.04, (cy0 + cy1) * 0.5, z_high + rh * 0.5),
+                    size=(0.06, ch_tot, rh),
+                    visual_mat=rail_mat,
+                    collider=True,
+                )
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Rail_East",
+                    center=(cx1 + 0.04, (cy0 + cy1) * 0.5, z_high + rh * 0.5),
+                    size=(0.06, ch_tot, rh),
+                    visual_mat=rail_mat,
+                    collider=True,
+                )
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Rail_North",
+                    center=((cx0 + cx1) * 0.5, cy1 + 0.04, z_high + rh * 0.5),
+                    size=(cw_tot, 0.06, rh),
+                    visual_mat=rail_mat,
+                    collider=True,
+                )
+                has_next_flight = any(
+                    other is not tr
+                    and other.from_room == tr.to_room
+                    and other.stair_shape == "U_landing"
+                    for other in spec.structure.elevation_transitions
+                )
+                if not has_next_flight:
+                    _create_box_mesh(
+                        stage,
+                        f"{tr_root}/Rail_SouthLeft",
+                        center=(x_f1, cy0 - 0.04, z_high + rh * 0.5),
+                        size=(flight_w + 0.10, 0.06, rh),
+                        visual_mat=rail_mat,
+                        collider=True,
+                    )
+        else:
+            sx0, sy0 = tr.start_xy
+            sx1, sy1 = tr.end_xy
+            vx, vy = sx1 - sx0, sy1 - sy0
+            total_len = max(math.hypot(vx, vy), 0.3)
+            yaw = math.atan2(vy, vx)
+            ux, uy = vx / total_len, vy / total_len
+            if tr.kind == "ramp":
+                pitch = -math.atan2(dz, total_len)
+                ramp = _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Ramp",
+                    center=(
+                        (sx0 + sx1) / 2,
+                        (sy0 + sy1) / 2,
+                        (z_low + z_high) / 2 - 0.05 / math.cos(pitch),
+                    ),
+                    size=(math.hypot(total_len, dz), tr.width_m, 0.1),
+                    yaw_rad=yaw,
+                    visual_mat=stair_mat,
+                    phys_mat=floor_phys_mat,
+                )
+                UsdGeom.Xformable(ramp).AddRotateYOp().Set(math.degrees(pitch))
+                continue
+            tread_len = total_len / n_steps
+            for i in range(n_steps):
+                step_top = z_low + (i + 1) * step_dz
+                step_h = max(0.05, step_top - (z_low - FLOOR_THICKNESS))
+                frac_center = (i + 0.5) / n_steps
+                cx = sx0 + ux * total_len * frac_center
+                cy = sy0 + uy * total_len * frac_center
+                _create_box_mesh(
+                    stage,
+                    f"{tr_root}/Step_{i:02d}",
+                    center=(cx, cy, step_top - step_h / 2.0),
+                    size=(tread_len + 0.02, tr.width_m, step_h),
+                    yaw_rad=yaw,
+                    visual_mat=stair_mat,
+                    phys_mat=floor_phys_mat,
+                    collider=True,
+                    uv_tile_m=1.0,
+                )
+
+    # Vertical elevator shafts, bi-parting hall doors, and movable cabins
+    floor_elev_map: dict[int, tuple[float, float]] = {}
+    for r in spec.structure.rooms:
+        floor_elev_map.setdefault(r.floor_index, (r.elevation_z, r.ceiling_height))
+    for ev in getattr(spec.structure, "elevators", ()):
+        (ex0, ey0), (ex1, ey1) = ev.shaft_bounds_xy
+        ew, ed = ex1 - ex0, ey1 - ey0
+        ecx, ecy = 0.5 * (ex0 + ex1), 0.5 * (ey0 + ey1)
+        ev_floors = sorted(ev.floor_indices)
+        z_bottom = floor_elev_map.get(ev_floors[0], (0.0, 3.2))[0]
+        top_z0, top_h = floor_elev_map.get(ev_floors[-1], (z_bottom, 3.2))
+        z_top = top_z0 + top_h + 0.10
+        shaft_h = z_top - z_bottom
+
+        ev_root = f"/World/Architecture/Elevator_{ev.elevator_id}"
+        UsdGeom.Xform.Define(stage, ev_root)
+        wt = WALL_THICKNESS
+
+        # 3 solid shaft walls (back + 2 sides); front wall built per-floor with door aperture
+        side_defs = {
+            "S": (ecx, ey0 + wt * 0.5, ew, wt),
+            "N": (ecx, ey1 - wt * 0.5, ew, wt),
+            "W": (ex0 + wt * 0.5, ecy, wt, ed),
+            "E": (ex1 - wt * 0.5, ecy, wt, ed),
+        }
+        for s_key, (wx, wy, wsx, wsy) in side_defs.items():
+            if s_key == ev.door_side:
+                continue
+            _create_box_mesh(
+                stage,
+                f"{ev_root}/ShaftWall_{s_key}",
+                center=(wx, wy, z_bottom + shaft_h * 0.5),
+                size=(wsx, wsy, shaft_h),
+                visual_mat=stair_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+        # Shaft pit floor & roof cap
+        _create_box_mesh(
+            stage,
+            f"{ev_root}/ShaftPit",
+            center=(ecx, ecy, z_bottom - FLOOR_THICKNESS * 0.75),
+            size=(ew, ed, FLOOR_THICKNESS),
+            visual_mat=stair_mat,
+            phys_mat=floor_phys_mat,
+            collider=True,
+        )
+        _create_box_mesh(
+            stage,
+            f"{ev_root}/ShaftRoof",
+            center=(ecx, ecy, z_top + 0.06),
+            size=(ew, ed, 0.12),
+            visual_mat=stair_mat,
+            collider=False,
+        )
+
+        # Front shaft fascia + bi-parting hall doors per served floor
+        is_horiz = ev.door_side in ("S", "N")
+        fx_wall, fy_wall, f_span = (
+            (ecx, ey0 + wt * 0.5, ew)
+            if ev.door_side == "S"
+            else (ecx, ey1 - wt * 0.5, ew)
+            if ev.door_side == "N"
+            else (ex0 + wt * 0.5, ecy, ed)
+            if ev.door_side == "W"
+            else (ex1 - wt * 0.5, ecy, ed)
+        )
+        dw = min(ev.door_width_m, f_span - 0.24)
+        dh = ev.door_height_m
+        side_w = max(0.06, (f_span - dw) * 0.5)
+        for fl in ev_floors:
+            fz, fh = floor_elev_map.get(fl, (fl * 3.2, 3.2))
+            # Header above door
+            hdr_h = max(0.10, fh - dh)
+            hdr_sz = (f_span, wt, hdr_h) if is_horiz else (wt, f_span, hdr_h)
+            _create_box_mesh(
+                stage,
+                f"{ev_root}/FrontHeader_F{fl}",
+                center=(fx_wall, fy_wall, fz + dh + hdr_h * 0.5),
+                size=hdr_sz,
+                visual_mat=elevator_steel_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+            # Left & right fascia jambs
+            for sgn, jtag in ((-1.0, "L"), (1.0, "R")):
+                off = sgn * (dw * 0.5 + side_w * 0.5)
+                jc = (fx_wall + off, fy_wall, fz + dh * 0.5) if is_horiz else (fx_wall, fy_wall + off, fz + dh * 0.5)
+                jsz = (side_w, wt, dh) if is_horiz else (wt, side_w, dh)
+                _create_box_mesh(
+                    stage,
+                    f"{ev_root}/FrontJamb_F{fl}_{jtag}",
+                    center=jc,
+                    size=jsz,
+                    visual_mat=elevator_steel_mat,
+                    phys_mat=wall_phys_mat,
+                    collider=True,
+                )
+            # Bi-parting hall doors (jammed_half_open shifts leaves partially apart on fault_floor)
+            leaf_w = dw * 0.495
+            jammed = ev.fault_mode == "jammed_half_open" and (
+                ev.fault_floor is None or ev.fault_floor == fl
+            )
+            open_frac = 0.42 if jammed else 0.0
+            for sgn, dtag in ((-1.0, "Left"), (1.0, "Right")):
+                base_off = sgn * (leaf_w * 0.5 + open_frac * leaf_w)
+                dc = (
+                    (fx_wall + base_off, fy_wall, fz + dh * 0.5)
+                    if is_horiz
+                    else (fx_wall, fy_wall + base_off, fz + dh * 0.5)
+                )
+                dsz = (leaf_w, 0.04, dh - 0.02) if is_horiz else (0.04, leaf_w, dh - 0.02)
+                _create_box_mesh(
+                    stage,
+                    f"{ev_root}/HallDoor_F{fl}_{dtag}",
+                    center=dc,
+                    size=dsz,
+                    yaw_rad=(0.06 * sgn if jammed else 0.0),
+                    visual_mat=elevator_steel_mat,
+                    phys_mat=wall_phys_mat,
+                    collider=True,
+                )
+
+        # Movable elevator cabin Xform positioned at initial_floor (or mid-shaft if stalled)
+        car_z = floor_elev_map.get(ev.initial_floor, (z_bottom, 3.2))[0]
+        if ev.fault_mode == "stalled_between_floors" and len(ev_floors) >= 2:
+            z0 = floor_elev_map.get(ev_floors[0], (0.0, 3.2))[0]
+            z1 = floor_elev_map.get(ev_floors[1], (3.2, 3.2))[0]
+            car_z = 0.5 * (z0 + z1)
+        car_root = f"{ev_root}/Car"
+        car_xf = UsdGeom.Xform.Define(stage, car_root)
+        from pxr import Gf
+
+        car_xf.AddTranslateOp().Set(Gf.Vec3d(ecx, ecy, car_z))
+        cw = max(1.0, ew - wt * 2.0 - 0.14)
+        cd = max(1.0, ed - wt * 2.0 - 0.14)
+        ch = min(2.35, dh + 0.15)
+        _create_box_mesh(
+            stage,
+            f"{car_root}/Floor",
+            center=(0.0, 0.0, -0.05),
+            size=(cw, cd, 0.10),
+            visual_mat=elevator_cabin_mat,
+            phys_mat=floor_phys_mat,
+            collider=True,
+        )
+        _create_box_mesh(
+            stage,
+            f"{car_root}/Ceiling",
+            center=(0.0, 0.0, ch + 0.04),
+            size=(cw, cd, 0.08),
+            visual_mat=elevator_cabin_mat,
+            collider=False,
+        )
+        _create_box_mesh(
+            stage,
+            f"{car_root}/LED",
+            center=(0.0, 0.0, ch - 0.015),
+            size=(cw * 0.55, cd * 0.55, 0.02),
+            visual_mat=led_mat,
+            collider=False,
+        )
+        car_sides = {
+            "S": (0.0, -cd * 0.5, cw, 0.04),
+            "N": (0.0, cd * 0.5, cw, 0.04),
+            "W": (-cw * 0.5, 0.0, 0.04, cd),
+            "E": (cw * 0.5, 0.0, 0.04, cd),
+        }
+        for s_key, (lx, ly, lsx, lsy) in car_sides.items():
+            if s_key == ev.door_side:
+                continue
+            _create_box_mesh(
+                stage,
+                f"{car_root}/Wall_{s_key}",
+                center=(lx, ly, ch * 0.5),
+                size=(lsx, lsy, ch),
+                visual_mat=elevator_cabin_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+
+    # Room topology & safe spawn points
+    adjacency: dict[str, set[str]] = {r.room_id: set() for r in spec.structure.rooms}
+    for op in spec.structure.openings:
+        a, b = op.connects
+        if a in adjacency and b in adjacency:
+            adjacency[a].add(b)
+            adjacency[b].add(a)
+    for tr in spec.structure.elevation_transitions:
+        if tr.from_room in adjacency and tr.to_room in adjacency:
+            adjacency[tr.from_room].add(tr.to_room)
+            adjacency[tr.to_room].add(tr.from_room)
+    for ev in getattr(spec.structure, "elevators", ()):
+        if ev.fault_mode == "normal":
+            rlist = [rid for rid in ev.room_ids_by_floor.values() if rid in adjacency]
+            for i in range(len(rlist)):
+                for j in range(i + 1, len(rlist)):
+                    adjacency[rlist[i]].add(rlist[j])
+                    adjacency[rlist[j]].add(rlist[i])
+
+    topo_nodes: list[RoomTopologyNode] = []
+    for room in spec.structure.rooms:
+        (x0, y0), (x1, y1) = room.bounds_xy
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        topo_nodes.append(
+            RoomTopologyNode(
+                room_id=room.room_id,
+                room_type=room.room_type,
+                neighbors=sorted(adjacency[room.room_id]),
+                safe_spawn_xyz=[
+                    (round(cx, 3), round(cy, 3), round(room.elevation_z, 3))
+                ],
+            )
+        )
+
+    stage.GetRootLayer().Save()
+    return topo_nodes, (min_x, min_y, min_z), (max_x, max_y, max_z)

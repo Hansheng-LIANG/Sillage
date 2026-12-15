@@ -1,0 +1,112 @@
+{
+  "description": "Unified environment-intrinsic 3D spatial disturbance field bound to a floor & architectural unit.",
+  "properties": {
+    "field_id": {
+      "title": "Field Id",
+      "type": "string"
+    },
+    "channel": {
+      "enum": [
+        "wind_force",
+        "surface_friction",
+        "smoke_diffusion",
+        "window_glare",
+        "room_flicker"
+      ],
+      "title": "Channel",
+      "type": "string"
+    },
+    "floor_index": {
+      "default": 0,
+      "title": "Floor Index",
+      "type": "integer"
+    },
+    "host_unit_id": {
+      "title": "Host Unit Id",
+      "type": "string"
+    },
+    "bounds_xyz": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        }
+      ],
+      "title": "Bounds Xyz",
+      "type": "array"
+    },
+    "gate_opening_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Gate Opening Ids",
+      "type": "array"
+    },
+    "active_window_s": {
+      "anyOf": [
+        {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Active Window S"
+    },
+    "params": {
+      "additionalProperties": true,
+      "title": "Params",
+      "type": "object"
+    }
+  },
+  "required": [
+    "field_id",
+    "channel",
+    "host_unit_id",
+    "bounds_xyz"
+  ],
+  "title": "SpatialFieldSpec",
+  "type": "object",
+  "$id": "https://sillage.dev/schemas/v1.0/SpatialFieldSpec.schema.json"
+}

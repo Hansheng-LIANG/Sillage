@@ -1,0 +1,451 @@
+{
+  "continuous_from_L2": [
+    {
+      "occupant_id": "routine_00_doctor",
+      "role": "nurse_lead",
+      "source": "continuous_from_L2",
+      "l2_activity": "walk",
+      "room_id": "corridor_f2",
+      "floor_index": 2,
+      "xyz": [
+        19.9,
+        7.346,
+        6.92
+      ],
+      "yaw_rad": 1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    },
+    {
+      "occupant_id": "routine_01_nurse",
+      "role": "nurse_shift",
+      "source": "continuous_from_L2",
+      "l2_activity": "walk",
+      "room_id": "stair_f1",
+      "floor_index": 1,
+      "xyz": [
+        15.565,
+        10.5665,
+        3.46
+      ],
+      "yaw_rad": -1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    },
+    {
+      "occupant_id": "routine_02_patient",
+      "role": "pharmacist",
+      "source": "continuous_from_L2",
+      "l2_activity": "stop",
+      "room_id": "f0_s0_triage_lobby",
+      "floor_index": 0,
+      "xyz": [
+        3.75,
+        4.95,
+        0.0
+      ],
+      "yaw_rad": -1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    },
+    {
+      "occupant_id": "routine_03_orderly",
+      "role": "doctor",
+      "source": "continuous_from_L2",
+      "l2_activity": "walk",
+      "room_id": "corridor_f0",
+      "floor_index": 0,
+      "xyz": [
+        3.75,
+        6.2505,
+        0.0
+      ],
+      "yaw_rad": -1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    },
+    {
+      "occupant_id": "routine_04_pharmacist",
+      "role": "orderly",
+      "source": "continuous_from_L2",
+      "l2_activity": "pause",
+      "room_id": "corridor_f0",
+      "floor_index": 0,
+      "xyz": [
+        17.0,
+        6.8,
+        0.0
+      ],
+      "yaw_rad": 1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    },
+    {
+      "occupant_id": "routine_05_visitor",
+      "role": "cleaner",
+      "source": "continuous_from_L2",
+      "l2_activity": "pause",
+      "room_id": "stair_f1",
+      "floor_index": 1,
+      "xyz": [
+        17.835,
+        12.65,
+        3.46
+      ],
+      "yaw_rad": 1.5708,
+      "posture": "standing",
+      "l3_clearance_tier": "clear",
+      "free_headroom_m": 1.75,
+      "nearby_obstructions": [],
+      "status": "clear_mobile"
+    }
+  ],
+  "variants": [
+    {
+      "variant_id": "L4_variant_01",
+      "parent_L3_world_id": "v2_hospital_clinic_s8101_L2_snapshot_L3_natural_d7",
+      "source": "frozen_variant_L4",
+      "seed": 8501,
+      "survivor_count": 5,
+      "all_clearances_verified": true,
+      "void_pocket_survivors": 2,
+      "floors_covered": [
+        0,
+        1
+      ],
+      "survivors": [
+        {
+          "occupant_id": "L4_variant_01_surv_00",
+          "role": "patient",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            12.45,
+            6.35,
+            3.46
+          ],
+          "yaw_rad": 0.406,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_01_surv_01",
+          "role": "nurse",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            14.45,
+            6.85,
+            3.46
+          ],
+          "yaw_rad": 0.3945,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_01_surv_02",
+          "role": "doctor",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            15.45,
+            7.35,
+            3.46
+          ],
+          "yaw_rad": 1.3721,
+          "posture": "crouching",
+          "required_headroom_m": 1.05,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_01_surv_03",
+          "role": "visitor",
+          "source": "frozen_variant_L4",
+          "room_id": "f0_n1_clinic_exam",
+          "floor_index": 0,
+          "xyz": [
+            13.498,
+            13.15,
+            0.0
+          ],
+          "yaw_rad": -0.0007,
+          "posture": "standing",
+          "required_headroom_m": 1.72,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_01_surv_04",
+          "role": "orderly",
+          "source": "frozen_variant_L4",
+          "room_id": "f0_s0_triage_lobby",
+          "floor_index": 0,
+          "xyz": [
+            6.95,
+            2.45,
+            0.0
+          ],
+          "yaw_rad": -0.4717,
+          "posture": "seated",
+          "required_headroom_m": 0.9,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        }
+      ]
+    },
+    {
+      "variant_id": "L4_variant_02",
+      "parent_L3_world_id": "v2_hospital_clinic_s8101_L2_snapshot_L3_natural_d7",
+      "source": "frozen_variant_L4",
+      "seed": 8502,
+      "survivor_count": 5,
+      "all_clearances_verified": true,
+      "void_pocket_survivors": 2,
+      "floors_covered": [
+        0,
+        1,
+        2
+      ],
+      "survivors": [
+        {
+          "occupant_id": "L4_variant_02_surv_00",
+          "role": "patient",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            12.45,
+            6.35,
+            3.46
+          ],
+          "yaw_rad": 2.7265,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_02_surv_01",
+          "role": "nurse",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            18.45,
+            6.35,
+            3.46
+          ],
+          "yaw_rad": -2.9147,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_02_surv_02",
+          "role": "doctor",
+          "source": "frozen_variant_L4",
+          "room_id": "f1_s0_clinic_exam",
+          "floor_index": 1,
+          "xyz": [
+            0.45,
+            1.45,
+            3.46
+          ],
+          "yaw_rad": 3.1103,
+          "posture": "standing",
+          "required_headroom_m": 1.72,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_02_surv_03",
+          "role": "visitor",
+          "source": "frozen_variant_L4",
+          "room_id": "f0_n0_nurse_station",
+          "floor_index": 0,
+          "xyz": [
+            5.95,
+            9.15,
+            0.0
+          ],
+          "yaw_rad": -0.4026,
+          "posture": "standing",
+          "required_headroom_m": 1.72,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_02_surv_04",
+          "role": "orderly",
+          "source": "frozen_variant_L4",
+          "room_id": "f2_n0_clinic_exam",
+          "floor_index": 2,
+          "xyz": [
+            6.45,
+            10.65,
+            6.92
+          ],
+          "yaw_rad": 1.8052,
+          "posture": "seated",
+          "required_headroom_m": 0.9,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        }
+      ]
+    },
+    {
+      "variant_id": "L4_variant_03",
+      "parent_L3_world_id": "v2_hospital_clinic_s8101_L2_snapshot_L3_natural_d7",
+      "source": "frozen_variant_L4",
+      "seed": 8503,
+      "survivor_count": 5,
+      "all_clearances_verified": true,
+      "void_pocket_survivors": 2,
+      "floors_covered": [
+        1,
+        2
+      ],
+      "survivors": [
+        {
+          "occupant_id": "L4_variant_03_surv_00",
+          "role": "patient",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            18.95,
+            6.85,
+            3.46
+          ],
+          "yaw_rad": 2.5788,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_03_surv_01",
+          "role": "nurse",
+          "source": "frozen_variant_L4",
+          "room_id": "corridor_f1",
+          "floor_index": 1,
+          "xyz": [
+            12.45,
+            6.35,
+            3.46
+          ],
+          "yaw_rad": 1.8624,
+          "posture": "supine_sheltered",
+          "required_headroom_m": 0.46,
+          "free_headroom_m": 0.962,
+          "l3_clearance_tier": "low_clearance",
+          "in_void_pocket": true,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_03_surv_02",
+          "role": "doctor",
+          "source": "frozen_variant_L4",
+          "room_id": "f2_s1_nurse_station",
+          "floor_index": 2,
+          "xyz": [
+            9.45,
+            0.95,
+            6.92
+          ],
+          "yaw_rad": -1.1255,
+          "posture": "seated",
+          "required_headroom_m": 0.9,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_03_surv_03",
+          "role": "visitor",
+          "source": "frozen_variant_L4",
+          "room_id": "f1_s0_clinic_exam",
+          "floor_index": 1,
+          "xyz": [
+            4.45,
+            0.45,
+            3.46
+          ],
+          "yaw_rad": -0.6611,
+          "posture": "crouching",
+          "required_headroom_m": 1.05,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        },
+        {
+          "occupant_id": "L4_variant_03_surv_04",
+          "role": "orderly",
+          "source": "frozen_variant_L4",
+          "room_id": "f2_s1_nurse_station",
+          "floor_index": 2,
+          "xyz": [
+            12.95,
+            0.95,
+            6.92
+          ],
+          "yaw_rad": -1.1329,
+          "posture": "crouching",
+          "required_headroom_m": 1.05,
+          "free_headroom_m": 1.75,
+          "l3_clearance_tier": "clear",
+          "in_void_pocket": false,
+          "clearance_verified": true
+        }
+      ]
+    }
+  ]
+}

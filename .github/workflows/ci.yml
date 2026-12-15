@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-tier0-and-tier1:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Sillage (Tier 0 + Tier 1 OpenUSD + dev)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: ruff check src/sillage/cli.py src/sillage/config.py src/sillage/worldgen/modular/building_v2.py tests/test_m8.py tests/test_cli.py examples/
+
+      - name: Run full test suite (Tier 0 + Tier 1)
+        run: pytest -q
+
+      - name: Verify CLI end-to-end & Schema v1.0 consistency
+        run: |
+          sillage themes
+          sillage plan --theme hospital_clinic --out /tmp/ci_plan.json
+          sillage build --theme hospital_clinic --procedural-only --out /tmp/ci_L1
+          sillage run --spec /tmp/ci_L1 --duration 60 --snapshot-at 30 --procedural-only --out /tmp/ci_live
+          sillage branch --l2 /tmp/ci_live/L2_snapshot --l1 /tmp/ci_L1 --procedural-only --out /tmp/ci_L3
+          sillage inspect --world /tmp/ci_L3
+          sillage inspect --diff /tmp/ci_L1 /tmp/ci_live/L2_snapshot /tmp/ci_L3
+          sillage schema export --out /tmp/ci_schemas
+          diff -ru schemas/v1.0 /tmp/ci_schemas

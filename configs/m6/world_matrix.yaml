@@ -1,0 +1,353 @@
+# M6 Horizontal Expansion World Matrix: 36 Unique Multi-Floor Worlds
+# 6 Building Themes x 6 Distinct Architectural Configurations = 36 Unique Fingerprints
+# Covers all 6 topologies (double_loaded, L_corridor, single_loaded, atrium_loop, T_junction, courtyard_u),
+# all 12 style palettes, and both vertical cores (stairs_only, stairs_and_elevator).
+
+matrix:
+  # =========================================================================
+  # Theme 1: Office / Research Lab (6)
+  # =========================================================================
+  - world_id: m6_office_01_f3_atrium_elev
+    theme: office_lab
+    style_id: tech_office_bright
+    topology: atrium_loop
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6101
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_office_02_f3_tjunc_elev
+    theme: office_lab
+    style_id: institute_lab_clinical
+    topology: T_junction
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6102
+    states: [cluttered]
+
+  - world_id: m6_office_03_f2_courtyard
+    theme: office_lab
+    style_id: tech_office_bright
+    topology: courtyard_u
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6103
+    states: [cluttered]
+
+  - world_id: m6_office_04_f2_double_elev
+    theme: office_lab
+    style_id: institute_lab_clinical
+    topology: double_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6104
+    states: [cluttered]
+
+  - world_id: m6_office_05_f2_lcorr
+    theme: office_lab
+    style_id: tech_office_bright
+    topology: L_corridor
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6105
+    states: [cluttered]
+
+  - world_id: m6_office_06_f1_single
+    theme: office_lab
+    style_id: institute_lab_clinical
+    topology: single_loaded
+    vertical_core: stairs_only
+    num_floors: 1
+    seed: 6106
+    states: [cluttered]
+
+  # =========================================================================
+  # Theme 2: University Dormitory / Apartment (6)
+  # =========================================================================
+  - world_id: m6_dorm_01_f3_courtyard_elev
+    theme: dorm_apartment
+    style_id: campus_dorm_modern
+    topology: courtyard_u
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6201
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_dorm_02_f3_double_elev
+    theme: dorm_apartment
+    style_id: urban_apt_warm
+    topology: double_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6202
+    states: [cluttered]
+
+  - world_id: m6_dorm_03_f2_tjunc
+    theme: dorm_apartment
+    style_id: campus_dorm_modern
+    topology: T_junction
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6203
+    states: [cluttered]
+
+  - world_id: m6_dorm_04_f2_atrium
+    theme: dorm_apartment
+    style_id: urban_apt_warm
+    topology: atrium_loop
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6204
+    states: [cluttered]
+
+  - world_id: m6_dorm_05_f2_lcorr_elev
+    theme: dorm_apartment
+    style_id: campus_dorm_modern
+    topology: L_corridor
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6205
+    states: [cluttered]
+
+  - world_id: m6_dorm_06_f1_single
+    theme: dorm_apartment
+    style_id: urban_apt_warm
+    topology: single_loaded
+    vertical_core: stairs_only
+    num_floors: 1
+    seed: 6206
+    states: [cluttered]
+
+  # =========================================================================
+  # Theme 3: Hospital / Clinic (6)
+  # =========================================================================
+  - world_id: m6_hosp_01_f3_tjunc_elev
+    theme: hospital_clinic
+    style_id: hospital_clinical_white
+    topology: T_junction
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6301
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_hosp_02_f3_double_elev
+    theme: hospital_clinic
+    style_id: clinic_warm_oak
+    topology: double_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6302
+    states: [cluttered]
+
+  - world_id: m6_hosp_03_f2_atrium_elev
+    theme: hospital_clinic
+    style_id: hospital_clinical_white
+    topology: atrium_loop
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6303
+    states: [cluttered]
+
+  - world_id: m6_hosp_04_f2_courtyard
+    theme: hospital_clinic
+    style_id: clinic_warm_oak
+    topology: courtyard_u
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6304
+    states: [cluttered]
+
+  - world_id: m6_hosp_05_f2_lcorr
+    theme: hospital_clinic
+    style_id: hospital_clinical_white
+    topology: L_corridor
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6305
+    states: [cluttered]
+
+  - world_id: m6_hosp_06_f1_single
+    theme: hospital_clinic
+    style_id: clinic_warm_oak
+    topology: single_loaded
+    vertical_core: stairs_only
+    num_floors: 1
+    seed: 6306
+    states: [cluttered]
+
+  # =========================================================================
+  # Theme 4: Warehouse / Light Industrial (6)
+  # =========================================================================
+  - world_id: m6_wh_01_f3_tjunc_freight
+    theme: warehouse_factory
+    style_id: industrial_steel_grey
+    topology: T_junction
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6401
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_wh_02_f2_single_freight
+    theme: warehouse_factory
+    style_id: logistics_safety_yellow
+    topology: single_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6402
+    states: [cluttered]
+
+  - world_id: m6_wh_03_f2_double_freight
+    theme: warehouse_factory
+    style_id: industrial_steel_grey
+    topology: double_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6403
+    states: [cluttered]
+
+  - world_id: m6_wh_04_f2_lcorr
+    theme: warehouse_factory
+    style_id: logistics_safety_yellow
+    topology: L_corridor
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6404
+    states: [cluttered]
+
+  - world_id: m6_wh_05_f2_courtyard
+    theme: warehouse_factory
+    style_id: industrial_steel_grey
+    topology: courtyard_u
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6405
+    states: [cluttered]
+
+  - world_id: m6_wh_06_f2_atrium
+    theme: warehouse_factory
+    style_id: logistics_safety_yellow
+    topology: atrium_loop
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6406
+    states: [cluttered]
+
+  # =========================================================================
+  # Theme 5: Retail Mall (6)
+  # =========================================================================
+  - world_id: m6_mall_01_f3_atrium_elev
+    theme: retail_mall
+    style_id: mall_modern_bright
+    topology: atrium_loop
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6501
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_mall_02_f3_atrium_warm
+    theme: retail_mall
+    style_id: boutique_warm_stone
+    topology: atrium_loop
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6502
+    states: [cluttered]
+
+  - world_id: m6_mall_03_f2_tjunc_elev
+    theme: retail_mall
+    style_id: mall_modern_bright
+    topology: T_junction
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6503
+    states: [cluttered]
+
+  - world_id: m6_mall_04_f2_courtyard
+    theme: retail_mall
+    style_id: boutique_warm_stone
+    topology: courtyard_u
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6504
+    states: [cluttered]
+
+  - world_id: m6_mall_05_f2_lcorr
+    theme: retail_mall
+    style_id: mall_modern_bright
+    topology: L_corridor
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6505
+    states: [cluttered]
+
+  - world_id: m6_mall_06_f1_double
+    theme: retail_mall
+    style_id: boutique_warm_stone
+    topology: double_loaded
+    vertical_core: stairs_only
+    num_floors: 1
+    seed: 6506
+    states: [cluttered]
+
+  # =========================================================================
+  # Theme 6: Hotel / Residence (6)
+  # =========================================================================
+  - world_id: m6_hotel_01_f3_courtyard_elev
+    theme: hotel_residence
+    style_id: hotel_luxury_warm
+    topology: courtyard_u
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6601
+    flagship: true
+    states: [normal, cluttered]
+
+  - world_id: m6_hotel_02_f3_double_elev
+    theme: hotel_residence
+    style_id: apartment_nordic_clean
+    topology: double_loaded
+    vertical_core: stairs_and_elevator
+    num_floors: 3
+    seed: 6602
+    states: [cluttered]
+
+  - world_id: m6_hotel_03_f2_atrium_elev
+    theme: hotel_residence
+    style_id: hotel_luxury_warm
+    topology: atrium_loop
+    vertical_core: stairs_and_elevator
+    num_floors: 2
+    seed: 6603
+    states: [cluttered]
+
+  - world_id: m6_hotel_04_f2_tjunc
+    theme: hotel_residence
+    style_id: apartment_nordic_clean
+    topology: T_junction
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6604
+    states: [cluttered]
+
+  - world_id: m6_hotel_05_f2_lcorr
+    theme: hotel_residence
+    style_id: hotel_luxury_warm
+    topology: L_corridor
+    vertical_core: stairs_only
+    num_floors: 2
+    seed: 6605
+    states: [cluttered]
+
+  - world_id: m6_hotel_06_f1_single
+    theme: hotel_residence
+    style_id: apartment_nordic_clean
+    topology: single_loaded
+    vertical_core: stairs_only
+    num_floors: 1
+    seed: 6606
+    states: [cluttered]

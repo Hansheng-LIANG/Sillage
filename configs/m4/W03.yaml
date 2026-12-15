@@ -1,0 +1,419 @@
+id: W03
+seed: 430
+template: real_office_l_corridor
+style: office
+light: {ceiling: 5800, kelvin: 4800, task: 2600, sun: 3800, azimuth: -55}
+hdri: polyhaven/paul_lobe_haus_2k.exr
+default_floor: grey_cartago_03
+floors:
+  reception: terrazzo_tiles
+  boardroom: wood_floor
+  exec_office: wood_floor
+  break_lounge: interior_tiles
+widths:
+  d_corr_board: 1.08
+  d_corr_exec: 1.05
+  d_corr_team: 1.08
+doors:
+  d_corr_board: closed_pushable
+  d_corr_exec: closed_pushable
+  d_corr_team: closed_pushable
+probe_door: d_corr_board
+chair_impulses_Ns:
+  workstations_seat1: [-6, 0, 0]
+  workstations_seat2: [-6, 0, 0]
+  workstations_seat3: [6, 0, 0]
+  workstations_seat4: [6, 0, 0]
+  boardroom_seat1: [-6, 0, 0]
+  boardroom_seat2: [-6, 0, 0]
+  boardroom_seat3: [-6, 0, 0]
+  boardroom_seat4: [7.5, 0, 0]
+  boardroom_seat5: [6, 0, 0]
+  boardroom_seat6: [6, 0, 0]
+  exec_seat: [0, 6, 0]
+  print_team_proj_seat1: [0, -6.2, 0]
+  print_team_proj_seat2: [0, -6, 0]
+spawn_room: reception
+spawn: [3.2, 1.6, 0]
+yaw: 15
+windows:
+  - [reception, [2.8, 0.0], 2.8, 1.85]
+  - [corridor_l, [9.5, 0.0], 3.2, 1.85]
+  - [open_office, [0.0, 8.2], 3.4, 1.85]
+  - [open_office, [3.0, 11.4], 3.0, 1.85]
+  - [exec_office, [8.8, 11.4], 3.0, 1.85]
+  - [break_lounge, [16.5, 0.0], 2.6, 1.85]
+  - [break_lounge, [19.0, 2.8], 2.6, 1.85]
+  - [team_room, [19.0, 7.8], 2.4, 1.85]
+
+groups:
+  reception:
+    room: reception
+    origin: [1.35, 3.25, 0]
+    items:
+      desk: [counter, [0, 0, 0], [0.76, 2.20, 0.96], {material: oak}]
+      top: [worktop, [0, 0, 0.96], [0.82, 2.24, 0.045], {material: frost}]
+      monitor: [monitor, [0.02, 0.25, 1.005], [0.20, 0.54, 0.42], {support: top, rotation: 0}]
+      phone: [telephone, [0.05, -0.55, 1.005], [0.22, 0.20, 0.14], {support: top}]
+      vase: [plant, [0.10, 0.85, 1.005], [0.22, 0.22, 0.34], {support: top}]
+      logo_wall:
+        - sign
+        - [-1.25, 0.0, 1.68]
+        - [0.014, 1.95, 0.72]
+        - material: frost
+          sign:
+            title: "星 辰 具 身 科 技"
+            color: "#173c56"
+            paper: "#eef3f6"
+            lines: ["EMBODIED  INTELLIGENCE  LAB", "A  栋  8  层  研  发  中  心"]
+      badge_body: [cabinet, [4.54, -0.78, 1.18], [0.04, 0.11, 0.18], {material: steel}]
+      badge_led: [lamp, [4.515, -0.78, 1.32], [0.012, 0.07, 0.018], {material: led}]
+      badge_sign:
+        - sign
+        - [4.55, -0.78, 1.46]
+        - [0.008, 0.24, 0.14]
+        - material: frost
+          sign: {title: "请刷工牌", color: "#1d5b79", lines: ["员工门禁"]}
+      sofa: [couch, [4.05, 0.30, 0], [1.75, 0.82, 0.88], {rotation: -90}]
+      ctable: [coffee_table, [2.95, 0.30, 0.38], [0.58, 1.10, 0.048], {material: oak}]
+      cleg_n: [leg, [2.95, 0.67, 0], [0.46, 0.05, 0.38], {material: steel}]
+      cleg_s: [leg, [2.95, -0.07, 0], [0.46, 0.05, 0.38], {material: steel}]
+      palm: [plant, [-0.88, 1.36, 0], [0.46, 0.46, 1.50]]
+    used:
+      parcel: [box, [-0.35, -1.65, 0], [0.42, 0.34, 0.30], {rotation: 12}]
+      cup: [cup, [0.12, -0.18, 1.005], [0.10, 0.10, 0.12], {support: top}]
+      folder: [book, [0.06, -0.90, 1.005], [0.24, 0.30, 0.032], {support: top, rotation: -12}]
+      mag: [book, [2.95, 0.45, 0.428], [0.23, 0.30, 0.032], {support: ctable, rotation: 8}]
+      bag: [backpack, [3.35, -0.78, 0], [0.38, 0.30, 0.48], {rotation: 26}]
+
+  corridor_signs:
+    room: corridor_l
+    origin: [11.6, 2.4, 0]
+    items:
+      dir_board:
+        - sign
+        - [0.085, 2.20, 1.56]
+        - [0.012, 1.18, 0.72]
+        - material: frost
+          sign:
+            title: "8F  区域导视"
+            color: "#1b4965"
+            paper: "#f2f5f7"
+            lines: ["←  开放办公区  ·  大会议室", "↑  经理室  ·  项目打印室", "→  茶水休息区"]
+      boardroom_sign:
+        - sign
+        - [-1.95, -0.085, 1.54]
+        - [0.46, 0.008, 0.18]
+        - material: frost
+          sign: {title: "801  大会议室", color: "#1d5b79"}
+      badge_board: [cabinet, [-1.95, -0.095, 1.24], [0.10, 0.035, 0.16], {material: steel}]
+      badge_board_led: [lamp, [-1.95, -0.118, 1.35], [0.06, 0.01, 0.015], {material: led}]
+      lounge_sign:
+        - sign
+        - [2.315, 1.65, 1.54]
+        - [0.008, 0.46, 0.18]
+        - material: frost
+          sign: {title: "茶水休息区", color: "#2b6e58"}
+      exec_sign:
+        - sign
+        - [0.085, 5.45, 1.54]
+        - [0.008, 0.46, 0.18]
+        - material: frost
+          sign: {title: "802  经理室", color: "#3d4c66"}
+      team_sign:
+        - sign
+        - [2.315, 4.65, 1.54]
+        - [0.008, 0.46, 0.18]
+        - material: frost
+          sign: {title: "803  项目打印室", color: "#7a4d2b"}
+      corridor_plant: [plant, [1.85, 7.10, 0], [0.46, 0.46, 1.38]]
+      corridor_bin: [trashcan, [0.35, 7.15, 0], [0.30, 0.30, 0.52]]
+      corr_led1: [task_light, [-2.60, -1.20, 3.12], [1.10, 0.24, 0.04], {material: led}]
+      corr_led2: [task_light, [1.20, 1.80, 3.12], [0.24, 1.10, 0.04], {material: led}]
+    used:
+      delivery: [box, [1.95, -1.95, 0], [0.44, 0.36, 0.34], {rotation: -10}]
+
+  open_wall:
+    room: open_office
+    origin: [3.0, 8.2, 0]
+    items:
+      bookshelf_n: [bookshelf, [2.22, 2.88, 0], [1.28, 0.38, 1.85], {rotation: 180}]
+      file_cab: [cabinet, [2.64, 0.78, 0], [0.46, 1.48, 1.05], {material: oak}]
+      cab_plant: [plant, [2.64, 1.18, 1.05], [0.26, 0.26, 0.42], {support: file_cab}]
+      cab_files: [book, [2.64, 0.45, 1.05], [0.24, 0.30, 0.04], {support: file_cab}]
+      office_clock:
+        - clock
+        - [2.90, 0.78, 1.92]
+        - [0.025, 0.38, 0.38]
+        - material: frost
+          sign: {title: "10 : 10", color: "#1d3557", paper: "#f8fafc", lines: ["研发部  ·  北京时间"]}
+      office_poster:
+        - sign
+        - [2.91, -0.35, 1.62]
+        - [0.008, 0.88, 0.62]
+        - material: frost
+          sign:
+            title: "研发部  ·  工程规范"
+            color: "#1d5b79"
+            paper: "#f4f7f9"
+            lines: ["离开工位请锁定屏幕", "实验与仿真数据统一归档", "周五  15:00  技术分享"]
+      open_bin: [trashcan, [-2.58, -2.75, 0], [0.30, 0.30, 0.48]]
+      open_plant: [plant, [-2.45, 2.65, 0], [0.50, 0.50, 1.48]]
+    used:
+      supply_box: [box, [-2.48, -2.15, 0], [0.40, 0.34, 0.30], {rotation: 18}]
+      open_bag: [backpack, [2.52, -0.35, 0], [0.38, 0.30, 0.48], {rotation: -18}]
+
+  workstations:
+    room: open_office
+    origin: [2.85, 8.65, 0]
+    items:
+      top: [desk, [0, 0, 0.715], [1.46, 2.64, 0.045], {material: oak}]
+      leg_nw: [cabinet, [-0.52, 1.04, 0], [0.38, 0.46, 0.715], {material: frost}]
+      leg_sw: [cabinet, [-0.52, -1.04, 0], [0.38, 0.46, 0.715], {material: frost}]
+      leg_ne: [cabinet, [0.52, 1.04, 0], [0.38, 0.46, 0.715], {material: frost}]
+      leg_se: [cabinet, [0.52, -1.04, 0], [0.38, 0.46, 0.715], {material: frost}]
+      screen_mid: [panel, [0, 0, 0.760], [0.036, 2.56, 0.42], {material: linen, support: top}]
+      screen_cap: [panel, [0, 0, 1.180], [0.044, 2.56, 0.022], {material: steel, support: screen_mid}]
+      screen_w: [panel, [-0.36, 0, 0.760], [0.68, 0.036, 0.38], {material: linen, support: top}]
+      screen_e: [panel, [0.36, 0, 0.760], [0.68, 0.036, 0.38], {material: linen, support: top}]
+      mon1: [monitor, [-0.22, 0.66, 0.760], [0.18, 0.56, 0.44], {support: top, rotation: 0}]
+      key1: [keyboard, [-0.48, 0.66, 0.760], [0.16, 0.44, 0.032], {support: top, rotation: 180}]
+      mouse1: [mouse, [-0.48, 0.34, 0.760], [0.11, 0.07, 0.038], {support: top}]
+      mon2: [monitor, [-0.22, -0.66, 0.760], [0.18, 0.56, 0.44], {support: top, rotation: 0, selection: 2}]
+      key2: [keyboard, [-0.48, -0.66, 0.760], [0.16, 0.44, 0.032], {support: top, rotation: 180, selection: 2}]
+      mouse2: [mouse, [-0.48, -0.98, 0.760], [0.11, 0.07, 0.038], {support: top}]
+      mon3: [monitor, [0.22, 0.66, 0.760], [0.18, 0.56, 0.44], {support: top, rotation: 180, selection: 1}]
+      key3: [keyboard, [0.48, 0.66, 0.760], [0.16, 0.44, 0.032], {support: top, rotation: 0, selection: 1}]
+      mouse3: [mouse, [0.48, 0.34, 0.760], [0.11, 0.07, 0.038], {support: top}]
+      mon4: [monitor, [0.22, -0.66, 0.760], [0.18, 0.56, 0.44], {support: top, rotation: 180, selection: 4}]
+      key4: [keyboard, [0.48, -0.66, 0.760], [0.16, 0.44, 0.032], {support: top, rotation: 0, selection: 4}]
+      mouse4: [mouse, [0.48, -0.98, 0.760], [0.11, 0.07, 0.038], {support: top}]
+      seat1: [chair, [-1.02, 0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-1.02, -0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [1.02, 0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [1.02, -0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.18, 0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 12}]
+      seat4: [chair, [1.19, -0.66, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: -168}]
+      mug1: [cup, [-0.525, 1.04, 0.760], [0.10, 0.10, 0.12], {support: top}]
+      mug2: [cup, [0.525, 1.04, 0.760], [0.10, 0.10, 0.12], {support: top, selection: 4}]
+      notebook: [book, [-0.525, -0.28, 0.760], [0.19, 0.24, 0.030], {support: top, rotation: 10}]
+      drink: [bottle, [0.525, -0.28, 0.760], [0.085, 0.085, 0.22], {support: top}]
+
+  boardroom_wall:
+    room: boardroom
+    origin: [8.8, 4.8, 0]
+    items:
+      screen_frame: [cabinet, [0, 2.30, 1.08], [2.16, 0.04, 1.24], {material: steel}]
+      screen_slide:
+        - sign
+        - [0, 2.275, 1.12]
+        - [2.04, 0.01, 1.12]
+        - material: frost
+          sign:
+            title: "M4  室内世界架构评审"
+            color: "#153a54"
+            paper: "#eef4f8"
+            lines: ["01  标杆场景与生活痕迹", "02  工位与会议桌跨场景复用", "03  物理交互与接触对验证", "04  灾后演化与三维地形查询"]
+      proj_rod: [post, [0, -0.25, 2.86], [0.04, 0.04, 0.34], {material: steel}]
+      proj_body: [cabinet, [0, -0.25, 2.72], [0.38, 0.32, 0.14], {material: frost}]
+      proj_lens: [lamp, [0, -0.08, 2.77], [0.09, 0.02, 0.07], {material: steel}]
+      wb_frame: [cabinet, [2.71, 0.10, 1.02], [0.03, 2.28, 1.18], {material: steel}]
+      whiteboard:
+        - sign
+        - [2.69, 0.10, 1.05]
+        - [0.01, 2.18, 1.10]
+        - material: frost
+          sign:
+            title: "Sprint  12  ·  白板待办"
+            color: "#215a6d"
+            paper: "#fafcfd"
+            lines: ["[✓]  W01 寝室与 W02 住宅双态", "[→]  W03 办公工位与会议桌复用", "[ ]  W04 科研实验室资产入库", "[ ]  D1-D6 灾后地形与探针"]
+      wb_tray: [cabinet, [2.64, 0.10, 0.99], [0.10, 1.40, 0.03], {material: steel}]
+      corner_plant: [plant, [2.25, 1.85, 0], [0.46, 0.46, 1.42]]
+      credenza: [cabinet, [-2.42, -1.65, 0], [0.44, 1.35, 0.78], {material: oak}]
+      water_tray: [tray, [-2.42, -1.65, 0.78], [0.34, 0.46, 0.04], {support: credenza}]
+
+  boardroom:
+    room: boardroom
+    origin: [8.85, 4.90, 0]
+    items:
+      top: [table, [0, 0, 0.704], [1.16, 2.34, 0.056], {material: oak}]
+      leg_n: [pedestal, [0, 0.72, 0], [0.46, 0.18, 0.704], {material: steel}]
+      leg_s: [pedestal, [0, -0.72, 0], [0.46, 0.18, 0.704], {material: steel}]
+      speakerphone: [telephone, [0, 0, 0.760], [0.24, 0.24, 0.075], {support: top}]
+      seat1: [chair, [-0.89, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.89, 0.00, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [-0.89, -0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 0}]
+      seat4: [chair, [0.89, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+      seat5: [chair, [0.89, 0.00, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+      seat6: [chair, [0.89, -0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.05, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 10}]
+      seat4: [chair, [1.06, 0.78, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: 172}]
+      seat5: [chair, [1.02, -0.02, 0.002], [0.50, 0.50, 0.92], {mass: 5.5, rotation: -172}]
+      laptop1: [laptop, [-0.34, 0.78, 0.760], [0.38, 0.30, 0.26], {support: top, rotation: 90}]
+      laptop2: [laptop, [0.34, 0.00, 0.760], [0.38, 0.30, 0.26], {support: top, rotation: -90}]
+      cup1: [cup, [-0.34, 0.00, 0.760], [0.10, 0.10, 0.12], {support: top}]
+      cup2: [cup, [0.34, 0.78, 0.760], [0.10, 0.10, 0.12], {support: top, selection: 3}]
+      bottle1: [bottle, [-0.34, -0.78, 0.760], [0.085, 0.085, 0.22], {support: top}]
+      notes: [book, [0.34, -0.78, 0.760], [0.22, 0.29, 0.032], {support: top, rotation: 8}]
+
+  exec:
+    room: exec_office
+    origin: [8.40, 9.65, 0]
+    items:
+      desk: [desk, [0, 0, 0.72], [1.90, 0.86, 0.05], {material: oak}]
+      ped_l: [cabinet, [-0.72, 0, 0], [0.42, 0.74, 0.72], {material: oak}]
+      ped_r: [cabinet, [0.72, 0, 0], [0.42, 0.74, 0.72], {material: oak}]
+      laptop: [laptop, [-0.15, -0.05, 0.770], [0.38, 0.30, 0.26], {support: desk, rotation: 180}]
+      lamp: [lamp, [0.68, 0.18, 0.770], [0.24, 0.24, 0.42], {support: desk}]
+      phone: [telephone, [-0.68, 0.12, 0.770], [0.22, 0.20, 0.14], {support: desk}]
+      seat: [chair, [0, 0.76, 0.002], [0.50, 0.50, 0.92], {mass: 6, rotation: -90}]
+      bookshelf: [bookshelf, [-2.08, -0.35, 0], [0.42, 1.85, 1.95], {rotation: 0}]
+      guest_sofa: [couch, [-0.30, -1.88, 0], [1.75, 0.82, 0.85], {rotation: 0}]
+      tea_table: [coffee_table, [-0.30, -1.05, 0], [0.95, 0.52, 0.44], {material: oak}]
+      art: [picture, [-0.30, -2.33, 1.48], [1.35, 0.06, 0.80]]
+      plant: [plant, [2.55, 1.15, 0], [0.48, 0.48, 1.48]]
+    used:
+      seat: [chair, [0.12, 0.90, 0.002], [0.50, 0.50, 0.92], {mass: 6, rotation: -74}]
+      cup: [cup, [0.35, -0.15, 0.770], [0.10, 0.10, 0.12], {support: desk}]
+      book: [book, [-0.54, -0.22, 0.770], [0.22, 0.29, 0.035], {support: desk, rotation: 15}]
+      tea: [cup, [-0.15, -1.05, 0.44], [0.10, 0.10, 0.12], {support: tea_table, selection: 2}]
+
+  pantry:
+    room: break_lounge
+    origin: [16.50, 5.15, 0]
+    items:
+      counter: [counter, [-0.25, 0, 0], [2.60, 0.66, 0.86], {material: oak}]
+      worktop: [worktop, [-0.25, 0, 0.86], [2.64, 0.68, 0.045], {material: frost}]
+      sink: [sink, [0.45, 0, 0.905], [0.62, 0.48, 0.16], {support: worktop}]
+      tap: [faucet, [0.45, 0.275, 0.905], [0.036, 0.036, 0.36], {material: mirror, support: worktop}]
+      coffee: [coffeemaker, [-0.45, 0.04, 0.905], [0.32, 0.34, 0.38], {support: worktop}]
+      micro: [microwave, [-1.15, 0.04, 0.905], [0.52, 0.38, 0.32], {support: worktop, rotation: 180, selection: 2}]
+      upper_cab: [cabinet, [-0.55, 0.16, 1.68], [1.95, 0.32, 0.78], {material: frost}]
+      fridge: [refrigerator, [1.55, -0.02, 0], [0.693, 0.718, 1.827], {material: frost}]
+      fridge_door_top: [panel, [1.55, -0.39, 0.78], [0.66, 0.02, 0.98], {material: linen}]
+      fridge_door_bot: [panel, [1.55, -0.39, 0.06], [0.66, 0.02, 0.68], {material: linen}]
+      fridge_h1: [handle, [1.28, -0.415, 0.92], [0.03, 0.03, 0.32], {material: steel}]
+      fridge_h2: [handle, [1.28, -0.415, 0.42], [0.03, 0.03, 0.24], {material: steel}]
+      disp_body: [cabinet, [-1.92, -0.02, 0], [0.38, 0.38, 1.02], {material: frost}]
+      disp_panel: [panel, [-1.92, -0.215, 0.66], [0.30, 0.015, 0.26], {material: steel}]
+      disp_jug: [bottle, [-1.92, -0.02, 1.02], [0.28, 0.28, 0.48], {material: glass, support: disp_body}]
+      disp_sign:
+        - sign
+        - [-1.92, 0.32, 1.68]
+        - [0.42, 0.008, 0.24]
+        - material: frost
+          sign: {title: "直饮水区", color: "#206884", lines: ["小心热水烫伤"]}
+      bin: [trashcan, [-2.12, -0.82, 0], [0.32, 0.32, 0.56]]
+      sofa: [couch, [0.45, -4.32, 0], [2.15, 0.88, 0.88], {rotation: 0}]
+      table: [coffee_table, [0.45, -3.15, 0.38], [1.22, 0.66, 0.05], {material: oak}]
+      tleg_l: [leg, [0.00, -3.15, 0], [0.05, 0.52, 0.38], {material: steel}]
+      tleg_r: [leg, [0.90, -3.15, 0], [0.05, 0.52, 0.38], {material: steel}]
+      armchair: [sofachair, [1.82, -3.15, 0], [0.76, 0.76, 0.84], {rotation: -90}]
+      lounge_plant: [plant, [-1.85, -4.45, 0], [0.50, 0.50, 1.48]]
+      cup_c: [cup, [-0.08, -0.10, 0.905], [0.10, 0.10, 0.12], {support: worktop}]
+    used:
+      mug_t1: [cup, [0.22, -3.08, 0.430], [0.10, 0.10, 0.12], {support: table, selection: 2}]
+      mug_t2: [cup, [0.72, -3.22, 0.430], [0.10, 0.10, 0.12], {support: table, selection: 5}]
+      plate: [plate, [0.48, -3.02, 0.430], [0.21, 0.21, 0.036], {support: table}]
+      bottle: [bottle, [0.88, 0.14, 0.905], [0.085, 0.085, 0.22], {support: worktop}]
+      bowl: [bowl, [0.92, -0.14, 0.905], [0.18, 0.18, 0.075], {support: worktop}]
+
+  print_team:
+    room: team_room
+    origin: [16.50, 7.80, 0]
+    items:
+      copier_base: [cabinet, [-0.85, -1.72, 0], [0.76, 0.68, 0.92], {material: frost}]
+      copier_top: [panel, [-0.85, -1.72, 0.92], [0.74, 0.64, 0.09], {material: steel, support: copier_base}]
+      copier_ui:
+        - sign
+        - [-0.85, -1.375, 0.86]
+        - [0.32, 0.012, 0.14]
+        - material: frost
+          sign: {title: "A3  多功能打印", color: "#234a66", lines: ["刷工牌取件"]}
+      paper_stack1: [box, [-0.15, -1.78, 0], [0.42, 0.32, 0.28], {material: cardboard}]
+      supply_cab: [cabinet, [0.95, -1.80, 0], [1.45, 0.46, 1.05], {material: oak}]
+      paper_tray: [tray, [0.75, -1.80, 1.05], [0.34, 0.28, 0.06], {support: supply_cab}]
+      print_sign:
+        - sign
+        - [-0.85, -2.07, 1.56]
+        - [0.92, 0.008, 0.54]
+        - material: frost
+          sign:
+            title: "打印复印区"
+            color: "#5e432c"
+            paper: "#f6f4ec"
+            lines: ["双面打印  ·  节约用纸", "卡纸请联系行政 IT"]
+      proj_table: [desk, [0.35, 1.05, 0.72], [1.80, 0.85, 0.05], {material: oak}]
+      pleg_l: [leg, [-0.45, 1.05, 0], [0.06, 0.72, 0.72], {material: steel}]
+      pleg_r: [leg, [1.15, 1.05, 0], [0.06, 0.72, 0.72], {material: steel}]
+      laptop: [laptop, [0.05, 1.05, 0.770], [0.38, 0.30, 0.26], {support: proj_table}]
+      proj_seat1: [chair, [0.05, 0.30, 0.002], [0.46, 0.46, 0.86], {mass: 5.5, rotation: 90}]
+      proj_seat2: [chair, [0.85, 0.30, 0.002], [0.46, 0.46, 0.86], {mass: 5.5, rotation: 90}]
+      team_wb:
+        - sign
+        - [0.35, 2.08, 1.46]
+        - [1.75, 0.012, 0.96]
+        - material: frost
+          sign:
+            title: "项目排期看板"
+            color: "#2a6049"
+            paper: "#f8fbf9"
+            lines: ["W03  办公场景双态对照", "规则复用  ·  工位与会议桌", "S10  闭环与接触对核验"]
+      team_bin: [trashcan, [-1.55, -1.80, 0], [0.30, 0.30, 0.48]]
+    used:
+      proj_seat1: [chair, [-0.04, 0.14, 0.002], [0.46, 0.46, 0.86], {mass: 5.5, rotation: 86}]
+      paper_stack2: [book, [1.22, -1.78, 1.05], [0.22, 0.30, 0.04], {support: supply_cab, rotation: -12}]
+      mug: [cup, [0.80, 1.15, 0.770], [0.10, 0.10, 0.12], {support: proj_table, selection: 3}]
+      pen: [pen, [0.48, 0.98, 0.770], [0.025, 0.16, 0.028], {support: proj_table, rotation: 40}]
+
+views:
+  entrance: [[4.95, 1.05, 1.54], [1.45, 3.35, 1.18]]
+  corridor: [[6.45, 1.20, 1.54], [12.90, 1.20, 1.18]]
+  open_office: [[1.15, 5.75, 1.54], [3.55, 8.95, 1.02]]
+  workstation: [[1.05, 9.75, 1.38], [3.35, 8.35, 0.92]]
+  boardroom: [[6.65, 3.35, 1.54], [9.65, 5.75, 1.08]]
+  whiteboard: [[7.25, 5.10, 1.52], [11.45, 4.90, 1.48]]
+  exec_office: [[10.95, 8.55, 1.54], [8.10, 9.65, 1.08]]
+  lounge: [[14.55, 2.75, 1.54], [17.45, 4.45, 1.05]]
+  pantry: [[14.65, 2.55, 1.48], [15.85, 5.15, 1.12]]
+  print_room: [[14.65, 7.95, 1.54], [16.95, 6.75, 1.08]]
+  aisle: [[3.20, 1.60, 0.48], [3.00, 6.40, 0.48]]
+  overhead: [[9.50, 5.70, 21.50], [9.50, 5.71, 0.0]]
+
+walk:
+  - [3.20, 1.60, 85]
+  - [3.00, 4.95, 78]
+  - [4.85, 6.10, 10]
+  - [6.85, 6.10, -25]
+  - [8.80, 2.85, -80]
+  - [9.20, 1.25, 0]
+  - [12.80, 1.25, 25]
+  - [15.40, 2.80, 20]
+
+reuse:
+  rule: around_tables
+  targets:
+    - group: workstations
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [mug1, mug2, notebook, drink]
+      gap: 0.06
+      passage: 0.70
+      wall_clearance: 0.90
+      south_clearance: 1.85
+      door_clearance: 0.85
+      setting_offset: 0.16
+      setting_dy: 0.38
+    - group: boardroom
+      rows: [[seat1, seat2, seat3], [seat4, seat5, seat6]]
+      settings: [laptop1, laptop2, cup1, cup2, bottle1, notes]
+      gap: 0.06
+      passage: 1.25
+      wall_clearance: 0.90
+      south_clearance: 1.20
+      door_clearance: 0.85
+      setting_offset: 0.05
+  goal: [6.75, 6.10]
+  views: [open_office, boardroom, entrance]

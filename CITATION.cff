@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Sillage: Living Multi-Floor OpenUSD Worlds & Causal Pre/Post-Disaster Data Infrastructure"
+message: "If you use Sillage in your research or engineering projects, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "LIANG"
+    given-names: "Hansheng"
+    affiliation: "Beijing Institute of Technology"
+license: "Apache-2.0"
+version: "0.1.0"
+date-released: "2026-12-15"
+keywords:
+  - embodied AI
+  - robotics simulation
+  - OpenUSD
+  - Isaac Sim
+  - procedural multi-floor buildings
+  - autonomous living environments
+  - causal post-disaster simulation

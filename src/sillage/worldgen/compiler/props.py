@@ -1,0 +1,690 @@
+from __future__ import annotations
+
+import hashlib
+import math
+import random
+from pathlib import Path
+
+from pxr import Gf, UsdGeom, UsdPhysics
+
+from sillage.assets.collision_builder import ensure_collision
+from sillage.assets.registry import AssetRegistry
+from sillage.specs.manifest import (
+    ObjectGroundTruth,
+)
+from sillage.specs.world_spec import (
+    PropSpec,
+    RoomSpec,
+    WorldSpec,
+)
+
+from .primitives import (
+    WALL_THICKNESS,
+    _create_box_mesh,
+    _define_pbr_material,
+    _define_physics_material,
+    _define_emissive_material,
+    _inspect_referenced_usd,
+    _new_stage,
+)
+
+
+def _compute_prop_pose(
+    prop: PropSpec,
+    room: RoomSpec,
+    size_xyz: tuple[float, float, float],
+    rng: random.Random,
+    placed_xy: list[tuple[float, float, float]],
+    keepout_xy: list[tuple[float, float, float]],
+) -> tuple[float, float, float, float]:
+    """Deterministic collision- and doorway-clearance-aware placement inside room."""
+    (x0, y0), (x1, y1) = room.bounds_xy
+    sx, sy, _ = size_xyz
+    rad = max(sx, sy) * 0.5 + 0.14
+
+    if prop.placement == "explicit" and prop.pose_xyz_yaw is not None:
+        return prop.pose_xyz_yaw
+
+    z = room.elevation_z
+
+    def _is_clear(px: float, py: float) -> bool:
+        if any(
+            math.hypot(px - ox, py - oy) < (rad + orad) for ox, oy, orad in placed_xy
+        ):
+            return False
+        if any(
+            math.hypot(px - kx, py - ky) < (rad + krad) for kx, ky, krad in keepout_xy
+        ):
+            return False
+        return True
+
+    if prop.placement == "blocking_corridor_partial" or room.room_type == "corridor":
+        dx_span = x1 - x0
+        dy_span = y1 - y0
+        wall_pad = WALL_THICKNESS + 0.10
+        if dx_span >= dy_span:
+            px = x0 + dx_span * rng.uniform(0.35, 0.68)
+            py = rng.choice([y0 + sy * 0.5 + wall_pad, y1 - sy * 0.5 - wall_pad])
+            py = max(y0 + 0.25, min(y1 - 0.25, py))
+            yaw = 0.0 if py < (y0 + y1) * 0.5 else math.pi
+        else:
+            px = rng.choice([x0 + sx * 0.5 + wall_pad, x1 - sx * 0.5 - wall_pad])
+            px = max(x0 + 0.25, min(x1 - 0.25, px))
+            py = y0 + dy_span * rng.uniform(0.35, 0.68)
+            yaw = math.pi / 2.0 if px < (x0 + x1) * 0.5 else -math.pi / 2.0
+        return (px, py, z, yaw)
+
+    if prop.placement == "against_wall":
+        wall_pad = WALL_THICKNESS + 0.12
+        candidates: list[tuple[float, float, float]] = []
+        for frac in (0.25, 0.50, 0.75):
+            if (x1 - x0) > sx + 0.6:
+                candidates.append(
+                    (x0 + (x1 - x0) * frac, y1 - sy * 0.5 - wall_pad, -math.pi / 2.0)
+                )
+                candidates.append(
+                    (x0 + (x1 - x0) * frac, y0 + sy * 0.5 + wall_pad, math.pi / 2.0)
+                )
+        for frac in (0.25, 0.50, 0.75):
+            if (y1 - y0) > sx + 0.6:
+                candidates.append(
+                    (x1 - sy * 0.5 - wall_pad, y0 + (y1 - y0) * frac, math.pi)
+                )
+                candidates.append(
+                    (x0 + sy * 0.5 + wall_pad, y0 + (y1 - y0) * frac, 0.0)
+                )
+        rng.shuffle(candidates)
+        for px, py, yaw in candidates:
+            if (
+                (x0 + 0.25 <= px <= x1 - 0.25)
+                and (y0 + 0.25 <= py <= y1 - 0.25)
+                and _is_clear(px, py)
+            ):
+                return (px, py, z, yaw)
+
+    margin_x = min((x1 - x0) * 0.35, sx * 0.5 + 0.40)
+    margin_y = min((y1 - y0) * 0.35, sy * 0.5 + 0.40)
+    for _ in range(40):
+        px = rng.uniform(x0 + margin_x, max(x0 + margin_x + 0.05, x1 - margin_x))
+        py = rng.uniform(y0 + margin_y, max(y0 + margin_y + 0.05, y1 - margin_y))
+        if _is_clear(px, py):
+            return (px, py, z, rng.uniform(-math.pi, math.pi))
+    return (x0 + margin_x, y1 - margin_y, z, 0.0)
+
+
+def _prop_rng(seed: int, prop_id: str) -> random.Random:
+    digest = hashlib.sha256(f"{seed}:{prop_id}".encode("utf-8")).digest()
+    return random.Random(int.from_bytes(digest[:8], "big"))
+
+
+def _toposort_props(props: list[PropSpec]) -> list[PropSpec]:
+    by_id = {p.prop_id: p for p in props}
+    visited: set[str] = set()
+    active: set[str] = set()
+    ordered: list[PropSpec] = []
+
+    def visit(p: PropSpec) -> None:
+        if p.prop_id in visited:
+            return
+        if p.prop_id in active:
+            raise ValueError(f"Cyclic on_surface support involving {p.prop_id}")
+        active.add(p.prop_id)
+        sup_id = p.parent_prop_id or p.attributes.get("supported_by")
+        if sup_id and str(sup_id) in by_id:
+            visit(by_id[str(sup_id)])
+        active.remove(p.prop_id)
+        visited.add(p.prop_id)
+        ordered.append(p)
+
+    for p in props:
+        if p.placement != "on_surface" and not p.attributes.get("supported_by"):
+            visit(p)
+    for p in props:
+        visit(p)
+    return ordered
+
+
+def _read_asset_support_top_z(
+    usd_path: str | None,
+    fit_scale: float,
+    bmin: tuple[float, float, float],
+    pz: float,
+    default_top_z: float,
+) -> float:
+    """Read sibling `asset_meta.json` support_surfaces top Z if available (fixes Hunyuan3D counters/tables)."""
+    if not usd_path:
+        return default_top_z
+    meta_path = Path(usd_path).parent / "asset_meta.json"
+    if not meta_path.exists():
+        return default_top_z
+    try:
+        import json as _json
+
+        meta = _json.loads(meta_path.read_text(encoding="utf-8"))
+        surfaces = meta.get("support_surfaces") or []
+        best_z = None
+        for surf in surfaces:
+            z_val = surf.get("z_m") if isinstance(surf, dict) else None
+            if z_val is None and isinstance(surf, dict):
+                z_val = surf.get("z")
+            if z_val is not None:
+                cand = pz + (float(z_val) - bmin[2]) * fit_scale
+                if best_z is None or cand > best_z:
+                    best_z = cand
+        if best_z is not None and best_z > pz + 0.05:
+            return round(best_z, 4)
+    except Exception:
+        return default_top_z
+    return default_top_z
+
+
+def _build_props_layer(
+    spec: WorldSpec,
+    registry: AssetRegistry,
+    out_path: Path,
+    rng: random.Random,
+) -> list[ObjectGroundTruth]:
+    stage = _new_stage(out_path)
+    UsdGeom.Xform.Define(stage, "/World/Props")
+    UsdGeom.Xform.Define(stage, "/World/Props/Materials")
+
+    prop_phys_mat = _define_physics_material(
+        stage,
+        "/World/Props/Materials/PropPhys",
+        static_friction=0.7,
+        dynamic_friction=0.6,
+        restitution=0.05,
+    )
+    box_mat = _define_pbr_material(
+        stage,
+        "/World/Props/Materials/Cardboard",
+        color_rgb=(0.62, 0.47, 0.30),
+        roughness=0.85,
+    )
+    fallback_mat = _define_pbr_material(
+        stage,
+        "/World/Props/Materials/FallbackGray",
+        color_rgb=(0.45, 0.48, 0.52),
+        roughness=0.6,
+    )
+    rubble_mat = _define_pbr_material(
+        stage,
+        "/World/Props/Materials/ConcreteRubble",
+        color_rgb=(0.56, 0.54, 0.50),
+        roughness=0.92,
+        pbr_entry=registry.find_pbr("concrete"),
+        uv_scale=(2.0, 2.0),
+    )
+    wood_plank_mat = _define_pbr_material(
+        stage,
+        "/World/Props/Materials/WoodPlank",
+        color_rgb=(0.52, 0.39, 0.26),
+        roughness=0.82,
+        pbr_entry=registry.find_pbr("wood"),
+        uv_scale=(1.5, 1.5),
+    )
+    gypsum_mat = _define_pbr_material(
+        stage,
+        "/World/Props/Materials/GypsumPanel",
+        color_rgb=(0.76, 0.74, 0.70),
+        roughness=0.88,
+        pbr_entry=registry.find_pbr("plaster"),
+        uv_scale=(1.5, 1.5),
+    )
+    hint_mats = {
+        "concrete_rubble": rubble_mat,
+        "wood_plank": wood_plank_mat,
+        "gypsum_board": gypsum_mat,
+        "cardboard": box_mat,
+    }
+
+    hints = {p.attributes.get("material_hint") for p in spec.props}
+    if "oak" in hints:
+        hint_mats["oak"] = _define_pbr_material(
+            stage,
+            "/World/Props/Materials/Oak",
+            (0.6, 0.38, 0.19),
+            pbr_entry=registry.find_pbr("polyhaven/oak_veneer_01"),
+        )
+    if "led" in hints:
+        hint_mats["led"] = _define_emissive_material(
+            stage, "/World/Props/Materials/LED", (2, 1.94, 1.78)
+        )
+    for key, color, rough, metal, opacity in [
+        ("steel", (0.10, 0.15, 0.18), 0.35, 0.58, 1),
+        ("denim", (0.13, 0.29, 0.51), 0.91, 0, 1),
+        ("sage", (0.31, 0.48, 0.35), 0.91, 0, 1),
+        ("cocoa", (0.56, 0.32, 0.25), 0.91, 0, 1),
+        ("linen", (0.62, 0.71, 0.82), 0.88, 0, 1),
+        ("frost", (0.78, 0.81, 0.79), 0.5, 0, 1),
+        ("glass", (0.78, 0.93, 0.98), 0.05, 0.05, 0.18),
+        ("mirror", (0.84, 0.89, 0.91), 0.04, 1, 1),
+    ]:
+        if key in hints:
+            hint_mats[key] = _define_pbr_material(
+                stage, "/World/Props/Materials/" + key, color, rough, metal, opacity
+            )
+
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    keepout_by_floor: dict[int, list[tuple[float, float, float]]] = {}
+    for op in spec.structure.openings:
+        r0 = next((rooms_by_id[k] for k in op.connects if k in rooms_by_id), None)
+        fl = r0.floor_index if r0 is not None else 0
+        keepout_by_floor.setdefault(fl, []).append(
+            (op.center_xy[0], op.center_xy[1], max(1.05, op.width_m * 0.85))
+        )
+    for tr in spec.structure.elevation_transitions:
+        rf = rooms_by_id.get(tr.from_room)
+        rt = rooms_by_id.get(tr.to_room)
+        fl_from = rf.floor_index if rf is not None else 0
+        fl_to = rt.floor_index if rt is not None else fl_from
+        keepout_by_floor.setdefault(fl_from, []).append(
+            (tr.start_xy[0], tr.start_xy[1], 1.15)
+        )
+        keepout_by_floor.setdefault(fl_to, []).append(
+            (tr.end_xy[0], tr.end_xy[1], 1.15)
+        )
+        if tr.floor_cutout_xy is not None:
+            (cx0, cy0), (cx1, cy1) = tr.floor_cutout_xy
+            rad = math.hypot(cx1 - cx0, cy1 - cy0) * 0.5 + 0.35
+            keepout_by_floor.setdefault(fl_to, []).append(
+                ((cx0 + cx1) * 0.5, (cy0 + cy1) * 0.5, rad)
+            )
+    if spec.structure.rooms:
+        r_first = spec.structure.rooms[0]
+        (rx0, ry0), (rx1, ry1) = r_first.bounds_xy
+        keepout_by_floor.setdefault(r_first.floor_index, []).append(
+            (rx0 + (rx1 - rx0) * 0.32, (ry0 + ry1) * 0.50, 1.10)
+        )
+
+    placed_by_floor: dict[int, list[tuple[float, float, float]]] = {}
+    gt_objects: list[ObjectGroundTruth] = []
+    # Track compiled props so multi-level `on_surface` tabletop items sit cleanly on parent aabb_max[2]
+    compiled_parents: dict[
+        str,
+        tuple[
+            float,
+            float,
+            float,
+            float,
+            tuple[float, float, float],
+            tuple[float, float, float],
+        ],
+    ] = {}
+    compiled_support_z: dict[str, float] = {}
+
+    for prop in _toposort_props(spec.props):
+        room = rooms_by_id[prop.room_id]
+        keepout_xy = keepout_by_floor.setdefault(room.floor_index, [])
+        placed_xy = placed_by_floor.setdefault(room.floor_index, [])
+        prop_rng = _prop_rng(spec.meta.seed, prop.prop_id)
+        prim_path = f"/World/Props/{prop.prop_id}"
+        allowed_src = prop.allowed_sources or room.allowed_asset_sources or None
+        entry = registry.find_prop(
+            prop.category,
+            asset_id=prop.asset_id,
+            rng=prop_rng,
+            allowed_sources=allowed_src,
+        )
+
+        if "fit_scale" in prop.attributes and (
+            not entry or entry.asset_id != prop.asset_id
+        ):
+            raise ValueError(f"Missing measured asset for {prop.prop_id}")
+        if "auto_resolve" in spec.meta.tags:
+            from sillage.assets.profiles import select
+
+            entry = select(registry, prop, entry, allowed_src, spec.meta.seed)
+        is_surface = (
+            prop.placement == "on_surface" and prop.parent_prop_id in compiled_parents
+        )
+        if prop.placement == "on_surface" and not is_surface:
+            raise ValueError(f"Unresolved support for {prop.prop_id}")
+
+        # For dynamic pushable cardboard boxes, prefer a clean crisp physical rigid box so S10 can
+        # reliably push/collide with predictable inertia rather than complex multi-part static meshes.
+        use_box_primitive = (
+            entry is None
+            or prop.attributes.get("procedural")
+            or (
+                prop.category == "cardboard_box"
+                and prop.physics_mode == "dynamic_pushable"
+            )
+        )
+
+        if use_box_primitive:
+            default_sizes = {
+                "cardboard_box": (0.42, 0.38, 0.36),
+                "sofa": (2.0, 0.85, 0.80),
+                "office_chair": (0.60, 0.60, 0.95),
+            }
+            sx, sy, sz = prop.attributes.get(
+                "size_xyz", default_sizes.get(prop.category, (0.55, 0.55, 0.55))
+            )
+            if is_surface:
+                p_x, p_y, _, yaw, p_bmin, upper = compiled_parents[prop.parent_prop_id]  # type: ignore[index]
+                slot = int(prop.attributes.get("surface_slot", 0))
+                slot_offsets = [
+                    (0.0, 0.0),
+                    (-0.26, 0.06),
+                    (0.26, -0.05),
+                    (-0.16, -0.12),
+                    (0.20, 0.12),
+                ]
+                ox_rel, oy_rel = slot_offsets[slot % len(slot_offsets)]
+                p_span_x = max(0.32, upper[0] - p_bmin[0])
+                p_span_y = max(0.32, upper[1] - p_bmin[1])
+                ox_local = max(-p_span_x * 0.28, min(p_span_x * 0.28, ox_rel))
+                oy_local = max(-p_span_y * 0.24, min(p_span_y * 0.24, oy_rel))
+                c_y, s_y = math.cos(yaw), math.sin(yaw)
+                px = p_x + ox_local * c_y - oy_local * s_y
+                py = p_y + ox_local * s_y + oy_local * c_y
+                pz = upper[2]
+            else:
+                px, py, pz, yaw = _compute_prop_pose(
+                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy
+                )
+                sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
+                if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
+                    pz = compiled_support_z[str(sup_key)]
+            mass = prop.mass_kg if prop.physics_mode == "dynamic_pushable" else None
+            if prop.physics_mode == "dynamic_pushable" and mass is None:
+                mass = 3.0
+            if prop.attributes.get("component_furniture"):
+                from sillage.assets.collision_builder import parts
+
+                if mass is not None:
+                    raise ValueError("Component furniture requires a fixed base")
+                group = UsdGeom.Xform.Define(stage, prim_path)
+                group.AddTranslateOp().Set(Gf.Vec3d(px, py, pz))
+                group.AddRotateZOp().Set(math.degrees(yaw))
+                for part, (center, size) in enumerate(
+                    parts(prop.category, (sx, sy, sz))
+                ):
+                    _create_box_mesh(
+                        stage,
+                        prim_path + f"/part_{part}",
+                        center=center,
+                        size=size,
+                        visual_mat=fallback_mat,
+                        phys_mat=prop_phys_mat,
+                        collider=True,
+                    )
+            else:
+                mat_hint = prop.attributes.get("material_hint")
+                chosen_mat = hint_mats.get(
+                    mat_hint,
+                    rubble_mat
+                    if prop.category == "rubble"
+                    else box_mat
+                    if prop.category == "cardboard_box"
+                    else fallback_mat,
+                )
+                if "sign" in prop.attributes:
+                    from .signage import sign_material
+
+                    chosen_mat = sign_material(
+                        stage, out_path.parent, prop, (sx, sy, sz)
+                    )
+                tilt = prop.attributes.get("tilt_deg")
+                z_center = pz + sz / 2.0 + 0.002
+                if tilt:
+                    z_center = pz + max(sx, sy, sz) * 0.5 + 0.02
+                mesh = _create_box_mesh(
+                    stage,
+                    prim_path,
+                    center=(px, py, z_center),
+                    size=(sx, sy, sz),
+                    yaw_rad=yaw,
+                    visual_mat=chosen_mat,
+                    uv_tile_m=1.0 if "sign" in prop.attributes else 1.5,
+                    phys_mat=prop_phys_mat,
+                    collider=not prop.attributes.get("visual_only", False),
+                    dynamic_mass_kg=mass,
+                )
+                if tilt:
+                    xf_m = UsdGeom.Xformable(mesh)
+                    if abs(float(tilt[0])) > 1e-3:
+                        xf_m.AddRotateXOp().Set(float(tilt[0]))
+                    if abs(float(tilt[1])) > 1e-3:
+                        xf_m.AddRotateYOp().Set(float(tilt[1]))
+                if prop.attributes.get("baked_matrix"):
+                    UsdGeom.Xformable(mesh).MakeMatrixXform().Set(
+                        Gf.Matrix4d(*prop.attributes["baked_matrix"])
+                    )
+            aabb_min = (px - sx / 2.0, py - sy / 2.0, pz)
+            aabb_max = (px + sx / 2.0, py + sy / 2.0, pz + sz)
+            if prop.attributes.get("slide_m"):
+                from .joints import drawer
+
+                if mass is None:
+                    raise ValueError("Slider requires a rigid body")
+                anchor_prim = (
+                    stage.GetPrimAtPath(f"/World/Props/{prop.parent_prop_id}")
+                    if prop.parent_prop_id
+                    else None
+                )
+                drawer(
+                    stage,
+                    prim_path,
+                    prop.attributes["slide_m"],
+                    anchor_prim=anchor_prim,
+                )
+            if prop.attributes.get("suspended"):
+                if mass is None:
+                    raise ValueError("Release requires a rigid body")
+                UsdPhysics.RigidBodyAPI(
+                    stage.GetPrimAtPath(prim_path)
+                ).CreateKinematicEnabledAttr(True)
+            used_asset_id = f"procedural/{prop.category}"
+        else:
+            assert entry is not None
+            # GRScenes assets declare upAxis='Y' in USD metadata but their geometry is natively Z-up (+Z = height).
+            convert_y_up = not entry.source.startswith("grscenes")
+            mpu, up_axis, bmin, bmax = _inspect_referenced_usd(
+                entry.usd_path, convert_y_up_to_z=convert_y_up
+            )
+            raw_sx = max(0.06, bmax[0] - bmin[0])
+            raw_sy = max(0.06, bmax[1] - bmin[1])
+            raw_sz = max(0.06, bmax[2] - bmin[2])
+
+            if "fit_scale" in prop.attributes:
+                fit_scale = float(prop.attributes["fit_scale"])
+                if not 0 < fit_scale < math.inf or prop.placement != "explicit":
+                    raise ValueError(prop.prop_id)
+                # Use exact measured geometry for books, keyboards and other thin objects.
+                raw_sx, raw_sy, raw_sz = [hi - lo for lo, hi in zip(bmin, bmax)]
+                sx, sy, sz = [q * fit_scale for q in (raw_sx, raw_sy, raw_sz)]
+                px, py, pz, yaw = prop.pose_xyz_yaw
+                sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
+                if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
+                    pz = compiled_support_z[str(sup_key)]
+            elif is_surface:
+                p_x, p_y, _, p_yaw, p_bmin, p_bmax = compiled_parents[
+                    prop.parent_prop_id
+                ]  # type: ignore[index]
+                max_tabletop_map = {
+                    "tv": 0.88,
+                    "monitor": 0.50,
+                    "laptop": 0.36,
+                    "keyboard": 0.42,
+                    "lamp": 0.36,
+                    "klt_bin": 0.48,
+                    "storage_box": 0.46,
+                    "plate": 0.26,
+                    "book": 0.26,
+                    "cup": 0.14,
+                    "bottle": 0.22,
+                }
+                max_tabletop = max_tabletop_map.get(prop.category, 0.30)
+                fit_scale = min(1.0, max_tabletop / max(raw_sx, raw_sy, raw_sz))
+                sx, sy, sz = raw_sx * fit_scale, raw_sy * fit_scale, raw_sz * fit_scale
+                slot = int(prop.attributes.get("surface_slot", 0))
+                slot_offsets = [
+                    (0.0, 0.0),
+                    (-0.26, 0.06),
+                    (0.26, -0.05),
+                    (-0.16, -0.12),
+                    (0.20, 0.12),
+                ]
+                ox_rel, oy_rel = slot_offsets[slot % len(slot_offsets)]
+                p_span_x = max(0.32, p_bmax[0] - p_bmin[0])
+                p_span_y = max(0.32, p_bmax[1] - p_bmin[1])
+                ox_local = max(-p_span_x * 0.28, min(p_span_x * 0.28, ox_rel))
+                oy_local = max(-p_span_y * 0.24, min(p_span_y * 0.24, oy_rel))
+                c_y, s_y = math.cos(p_yaw), math.sin(p_yaw)
+                px = p_x + ox_local * c_y - oy_local * s_y
+                py = p_y + ox_local * s_y + oy_local * c_y
+                pz = p_bmax[2]
+                yaw = p_yaw
+            else:
+                # Keep oversized commercial furniture within reasonable proportion of the target room
+                (rx0, ry0), (rx1, ry1) = room.bounds_xy
+                room_min_span = min(rx1 - rx0, ry1 - ry0)
+                max_footprint = max(raw_sx, raw_sy)
+                max_ratio = 0.32 if room.room_type == "corridor" else 0.44
+                fit_scale = 1.0
+                if max_footprint > room_min_span * max_ratio:
+                    fit_scale = max(0.35, (room_min_span * max_ratio) / max_footprint)
+                if raw_sz * fit_scale > room.ceiling_height * 0.80:
+                    fit_scale = min(fit_scale, (room.ceiling_height * 0.80) / raw_sz)
+
+                sx = max(0.15, raw_sx * fit_scale)
+                sy = max(0.15, raw_sy * fit_scale)
+                sz = max(0.15, raw_sz * fit_scale)
+                px, py, pz, yaw = _compute_prop_pose(
+                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy
+                )
+
+                if (
+                    prop.category == "conference_table"
+                    and raw_sx > raw_sy
+                    and "auto_resolve" in spec.meta.tags
+                ):
+                    yaw += math.pi / 2
+                # Hard stability guard: auto-align elongated wall furniture flush with its nearest wall
+                # and strictly clamp world footprint inside the room interior so zero props poke through walls!
+                c_a, s_a = abs(math.cos(yaw)), abs(math.sin(yaw))
+                world_hx = 0.5 * (sx * c_a + sy * s_a)
+                world_hy = 0.5 * (sx * s_a + sy * c_a)
+                if room.room_type != "corridor" and max(sx, sy) > min(sx, sy) * 1.25:
+                    near_ew = min(abs(px - rx0), abs(px - rx1)) < 1.15
+                    near_ns = min(abs(py - ry0), abs(py - ry1)) < 1.15
+                    if near_ew and not near_ns and world_hx > world_hy:
+                        yaw += math.pi * 0.5
+                        world_hx, world_hy = world_hy, world_hx
+                    elif near_ns and not near_ew and world_hy > world_hx:
+                        yaw += math.pi * 0.5
+                        world_hx, world_hy = world_hy, world_hx
+
+                wall_clear = WALL_THICKNESS * 0.5 + 0.08
+                min_px = rx0 + world_hx + wall_clear
+                max_px = rx1 - world_hx - wall_clear
+                min_py = ry0 + world_hy + wall_clear
+                max_py = ry1 - world_hy - wall_clear
+                if min_px <= max_px:
+                    px = max(min_px, min(max_px, px))
+                else:
+                    px = (rx0 + rx1) * 0.5
+                if min_py <= max_py:
+                    py = max(min_py, min(max_py, py))
+                else:
+                    py = (ry0 + ry1) * 0.5
+
+            # Ground-snap so lowest vertex sits cleanly on room floor or parent surface
+            cx_local = ((bmin[0] + bmax[0]) / 2.0) * fit_scale
+            cy_local = ((bmin[1] + bmax[1]) / 2.0) * fit_scale
+            z_offset = -bmin[2] * fit_scale + 0.004
+
+            tilt = prop.attributes.get("tilt_deg")
+            xf = UsdGeom.Xform.Define(stage, prim_path)
+            if prop.attributes.get("baked_matrix"):
+                xf.MakeMatrixXform().Set(Gf.Matrix4d(*prop.attributes["baked_matrix"]))
+            else:
+                z_spawn = pz + (max(sx, sy, sz) * 0.25 if tilt else 0.0)
+                xf.AddTranslateOp().Set(Gf.Vec3d(px, py, z_spawn))
+                xf.AddRotateZOp().Set(math.degrees(yaw))
+                if tilt:
+                    if abs(float(tilt[0])) > 1e-3:
+                        xf.AddRotateXOp().Set(float(tilt[0]))
+                    if abs(float(tilt[1])) > 1e-3:
+                        xf.AddRotateYOp().Set(float(tilt[1]))
+
+            norm_xf = UsdGeom.Xform.Define(stage, f"{prim_path}/Normalize")
+            norm_xf.AddTranslateOp().Set(Gf.Vec3d(-cx_local, -cy_local, z_offset))
+            needs_y_to_z = convert_y_up and (str(up_axis).upper() == "Y")
+            if needs_y_to_z:
+                norm_xf.AddRotateXOp().Set(90.0)
+            total_scale = mpu * fit_scale
+            if abs(total_scale - 1.0) > 1e-4:
+                norm_xf.AddScaleOp().Set(
+                    Gf.Vec3f(total_scale, total_scale, total_scale)
+                )
+            ref_prim = stage.DefinePrim(f"{prim_path}/Normalize/Asset")
+            ref_prim.GetReferences().AddReference(entry.usd_path)
+
+            # For dynamic external USD assets, attach a clean bounding-box collision proxy
+            # so PhysX dynamic rigid bodies never fall through floors (triangle meshes are static-only).
+            if prop.physics_mode == "dynamic_pushable":
+                UsdPhysics.RigidBodyAPI.Apply(xf.GetPrim())
+                UsdPhysics.MassAPI.Apply(xf.GetPrim()).CreateMassAttr(
+                    float(prop.mass_kg or 6.0)
+                )
+            ensure_collision(
+                stage,
+                xf.GetPrim(),
+                prop,
+                (raw_sx * fit_scale, raw_sy * fit_scale, raw_sz * fit_scale),
+                prop_phys_mat,
+            )
+
+            aabb_min = (px - sx / 2.0, py - sy / 2.0, pz)
+            aabb_max = (px + sx / 2.0, py + sy / 2.0, pz + sz)
+            used_asset_id = entry.asset_id
+
+        if not is_surface:
+            placed_xy.append(
+                (
+                    px,
+                    py,
+                    max(aabb_max[0] - aabb_min[0], aabb_max[1] - aabb_min[1]) * 0.5,
+                )
+            )
+        compiled_parents[prop.prop_id] = (px, py, pz, yaw, aabb_min, aabb_max)
+        if not use_box_primitive and entry is not None:
+            compiled_support_z[prop.prop_id] = _read_asset_support_top_z(
+                entry.usd_path, fit_scale, bmin, pz, aabb_max[2]
+            )
+        else:
+            compiled_support_z[prop.prop_id] = float(
+                prop.attributes.get("support_top_z", aabb_max[2])
+            )
+        half_yaw = yaw / 2.0
+        gt_objects.append(
+            ObjectGroundTruth(
+                object_id=prop.prop_id,
+                prim_path=prim_path,
+                asset_id=used_asset_id,
+                category=prop.category,
+                room_id=prop.room_id,
+                pose_xyz=(round(px, 4), round(py, 4), round(pz, 4)),
+                quat_wxyz=(
+                    round(math.cos(half_yaw), 5),
+                    0.0,
+                    0.0,
+                    round(math.sin(half_yaw), 5),
+                ),
+                canonical_front_w=(
+                    round(math.cos(yaw), 5),
+                    round(math.sin(yaw), 5),
+                    0.0,
+                ),
+                aabb_min=tuple(round(v, 4) for v in aabb_min),
+                aabb_max=tuple(round(v, 4) for v in aabb_max),
+                physics_mode=prop.physics_mode,
+                attributes=dict(prop.attributes),
+            )
+        )
+
+    stage.GetRootLayer().Save()
+    return gt_objects

@@ -1,0 +1,118 @@
+meta:
+  world_id: "indoor_demo_0001"
+  schema_version: "0.1.0"
+  seed: 42
+  domain: "indoor"
+  theme: "mixed_office_residential"
+  tags: ["m1_mvp", "corridor_and_stairs", "s10_compatible"]
+
+structure:
+  min_clearance_m: 0.90
+  default_floor_friction_static: 2.0
+  default_floor_friction_dynamic: 2.0
+  rooms:
+    - room_id: "living_hall"
+      room_type: "living_room"
+      bounds_xy: [[0.0, 0.0], [6.0, 5.0]]
+      elevation_z: 0.0
+      ceiling_height: 3.0
+      floor_material: "polyhaven/wood_floor"
+      wall_material: "polyhaven/painted_plaster_wall"
+    - room_id: "narrow_corridor"
+      room_type: "corridor"
+      bounds_xy: [[6.0, 1.6], [12.0, 3.2]]
+      elevation_z: 0.0
+      ceiling_height: 2.8
+      floor_material: "polyhaven/concrete_floor_01"
+      wall_material: "polyhaven/beige_wall_001"
+    - room_id: "upper_office"
+      room_type: "office"
+      bounds_xy: [[12.0, 0.0], [18.0, 5.5]]
+      elevation_z: 0.40
+      ceiling_height: 3.0
+      floor_material: "polyhaven/marble_01"
+      wall_material: "polyhaven/painted_plaster_wall"
+  openings:
+    - opening_id: "door_hall_to_corridor"
+      connects: ["living_hall", "narrow_corridor"]
+      center_xy: [6.0, 2.4]
+      width_m: 1.10
+      height_m: 2.20
+      door_mode: "ajar"
+    - opening_id: "window_corridor_end"
+      connects: ["upper_office", "exterior"]
+      center_xy: [18.0, 2.4]
+      width_m: 2.40
+      height_m: 2.00
+      door_mode: "none"
+  elevation_transitions:
+    - transition_id: "stairs_to_office"
+      kind: "stairs"
+      from_room: "narrow_corridor"
+      to_room: "upper_office"
+      start_xy: [11.2, 2.4]
+      end_xy: [12.0, 2.4]
+      width_m: 1.40
+      step_height_m: 0.20
+      num_steps: 2
+
+props:
+  - prop_id: "sofa_main"
+    category: "sofa"
+    room_id: "living_hall"
+    placement: "against_wall"
+    physics_mode: "static"
+    attributes: {color: "gray", seating_capacity: 3}
+  - prop_id: "pushable_box_01"
+    category: "cardboard_box"
+    room_id: "narrow_corridor"
+    placement: "blocking_corridor_partial"
+    physics_mode: "dynamic_pushable"
+    mass_kg: 2.5
+    attributes: {color: "brown", pushable: true}
+  - prop_id: "office_chair_01"
+    category: "office_chair"
+    room_id: "upper_office"
+    placement: "center_room"
+    physics_mode: "dynamic_pushable"
+    mass_kg: 8.0
+    attributes: {color: "black", wheeled: true}
+
+actors:
+  - actor_id: "bystander_01"
+    source: "isaac_people"
+    behavior: "cross_path"
+    speed_mps: 1.1
+    waypoints_xy: [[3.0, 0.8], [3.0, 4.2]]
+
+disturbances:
+  lighting:
+    hdri_asset: "polyhaven/spruit_sunrise_2k.exr"
+    sun_azimuth_deg: 180.0
+    sun_elevation_deg: 12.0
+    sun_intensity: 3500.0
+    exposure_ev: 0.0
+    flicker_rooms: []
+  smoke_dust:
+    - zone_id: "corridor_smoke"
+      vdb_asset: "openvdb/smoke2.vdb"
+      center_xyz: [9.0, 2.4, 1.0]
+      scale_xyz: [2.5, 1.6, 1.8]
+      density: 0.45
+      depth_beta: 0.35
+  occlusions:
+    - occlusion_id: "doorway_curtain"
+      kind: "hanging_curtain"
+      anchor_xyz: [6.0, 2.4, 2.2]
+      coverage_ratio: 0.35
+  physics_forces:
+    - event_id: "lateral_push_corridor"
+      kind: "base_impulse"
+      trigger_time_s: 8.0
+      force_n: [0.0, 45.0, 0.0]
+      duration_s: 0.25
+    - event_id: "wet_tile_patch"
+      kind: "friction_patch"
+      bounds_xy: [[7.5, 1.7], [10.0, 3.1]]
+      friction_static: 0.35
+      friction_dynamic: 0.25

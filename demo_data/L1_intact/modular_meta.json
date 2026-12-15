@@ -1,0 +1,1349 @@
+{
+  "world_id": "v2_hospital_clinic_s8101",
+  "theme": "hospital_clinic",
+  "shell": {
+    "shell_id": "v2_hospital_clinic_s8101_shell",
+    "footprint_length_m": 21.0,
+    "footprint_depth_m": 13.6,
+    "num_floors": 3,
+    "ceiling_height_m": 3.3,
+    "has_elevator": true,
+    "has_atrium": false,
+    "corridor_width_m": 2.8
+  },
+  "program_plan": {
+    "shell_id": "v2_hospital_clinic_s8101_shell",
+    "inferred_theme": "hospital_clinic",
+    "style_id": "hospital_clinical_white",
+    "mode": "reverse_inferred",
+    "candidate_scores": {
+      "hospital_clinic": {
+        "score": 1.14,
+        "reasons": [
+          "corridor_width=2.8m",
+          "dual_vertical_core=True",
+          "floor_area=285.6m2"
+        ]
+      },
+      "office_lab": {
+        "score": 0.82,
+        "reasons": [
+          "floor_area=285.6m2",
+          "corridor_width=2.8m",
+          "daylight=1.0"
+        ]
+      },
+      "warehouse_factory": {
+        "score": 0.4,
+        "reasons": [
+          "ceiling_height=3.2m",
+          "floors=3",
+          "floor_area=285.6m2"
+        ]
+      },
+      "retail_mall": {
+        "score": 0.64,
+        "reasons": [
+          "has_atrium=False",
+          "corridor_width=2.8m"
+        ]
+      },
+      "hotel_residence": {
+        "score": 0.9,
+        "reasons": [
+          "floors=3",
+          "corridor_width=2.8m",
+          "daylight=1.0"
+        ]
+      },
+      "dorm_apartment": {
+        "score": 0.42,
+        "reasons": [
+          "floor_area=285.6m2",
+          "elevator=True",
+          "corridor_width=2.8m"
+        ]
+      }
+    },
+    "design_notes": [
+      "Mode=reverse_inferred, shell_area=285.6m2/floor x 3F, daylight=1.0",
+      "Selected theme=hospital_clinic (score=1.14)"
+    ],
+    "floors": [
+      {
+        "floor_index": 0,
+        "label": "1F Outpatient & Emergency",
+        "slots": [
+          {
+            "role": "triage_lobby",
+            "room_type": "lobby",
+            "area_ratio": 0.34,
+            "min_width_m": 4.0,
+            "door_width_m": 1.35,
+            "zone": "public",
+            "wing": "south"
+          },
+          {
+            "role": "emergency_bay",
+            "room_type": "clinic",
+            "area_ratio": 0.34,
+            "min_width_m": 4.0,
+            "door_width_m": 1.35,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "pharmacy_lab",
+            "room_type": "lab",
+            "area_ratio": 0.32,
+            "min_width_m": 3.8,
+            "door_width_m": 1.2,
+            "zone": "logistics",
+            "wing": "south"
+          },
+          {
+            "role": "nurse_station",
+            "room_type": "office",
+            "area_ratio": 0.5,
+            "min_width_m": 4.0,
+            "door_width_m": 1.25,
+            "zone": "clinical",
+            "wing": "north"
+          },
+          {
+            "role": "clinic_exam",
+            "room_type": "clinic",
+            "area_ratio": 0.5,
+            "min_width_m": 4.0,
+            "door_width_m": 1.2,
+            "zone": "clinical",
+            "wing": "north"
+          }
+        ],
+        "required_adjacencies": [
+          [
+            "triage_lobby",
+            "emergency_bay"
+          ],
+          [
+            "nurse_station",
+            "clinic_exam"
+          ],
+          [
+            "emergency_bay",
+            "pharmacy_lab"
+          ]
+        ],
+        "restricted_transitions": [
+          [
+            "triage_lobby",
+            "pharmacy_lab"
+          ]
+        ]
+      },
+      {
+        "floor_index": 1,
+        "label": "2F Outpatient Clinics & Inpatient Care",
+        "slots": [
+          {
+            "role": "clinic_exam",
+            "room_type": "clinic",
+            "area_ratio": 0.34,
+            "min_width_m": 4.0,
+            "door_width_m": 1.2,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "inpatient_ward",
+            "room_type": "ward",
+            "area_ratio": 0.34,
+            "min_width_m": 4.2,
+            "door_width_m": 1.3,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "pharmacy_lab",
+            "room_type": "lab",
+            "area_ratio": 0.32,
+            "min_width_m": 3.8,
+            "door_width_m": 1.15,
+            "zone": "logistics",
+            "wing": "south"
+          },
+          {
+            "role": "nurse_station",
+            "room_type": "office",
+            "area_ratio": 0.48,
+            "min_width_m": 3.8,
+            "door_width_m": 1.25,
+            "zone": "clinical",
+            "wing": "north"
+          },
+          {
+            "role": "inpatient_ward",
+            "room_type": "ward",
+            "area_ratio": 0.52,
+            "min_width_m": 4.2,
+            "door_width_m": 1.3,
+            "zone": "clinical",
+            "wing": "north"
+          }
+        ],
+        "required_adjacencies": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ],
+          [
+            "clinic_exam",
+            "inpatient_ward"
+          ]
+        ],
+        "restricted_transitions": []
+      },
+      {
+        "floor_index": 2,
+        "label": "3F Inpatient Ward Suite",
+        "slots": [
+          {
+            "role": "inpatient_ward",
+            "room_type": "ward",
+            "area_ratio": 0.36,
+            "min_width_m": 4.2,
+            "door_width_m": 1.3,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "nurse_station",
+            "room_type": "office",
+            "area_ratio": 0.3,
+            "min_width_m": 3.8,
+            "door_width_m": 1.25,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "inpatient_ward",
+            "room_type": "ward",
+            "area_ratio": 0.34,
+            "min_width_m": 4.2,
+            "door_width_m": 1.3,
+            "zone": "clinical",
+            "wing": "south"
+          },
+          {
+            "role": "clinic_exam",
+            "room_type": "clinic",
+            "area_ratio": 0.48,
+            "min_width_m": 4.0,
+            "door_width_m": 1.2,
+            "zone": "clinical",
+            "wing": "north"
+          },
+          {
+            "role": "pharmacy_lab",
+            "room_type": "lab",
+            "area_ratio": 0.52,
+            "min_width_m": 3.8,
+            "door_width_m": 1.15,
+            "zone": "logistics",
+            "wing": "north"
+          }
+        ],
+        "required_adjacencies": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ]
+        ],
+        "restricted_transitions": []
+      }
+    ]
+  },
+  "topology_reports": {
+    "floor_0": {
+      "south_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f0_s0_triage_lobby": [
+            {
+              "neighbor": "corridor_f0",
+              "span_m": 7.5
+            },
+            {
+              "neighbor": "f0_s1_emergency_bay",
+              "span_m": 2.4546
+            }
+          ],
+          "f0_s1_emergency_bay": [
+            {
+              "neighbor": "corridor_f0",
+              "span_m": 5.5
+            },
+            {
+              "neighbor": "f0_s0_triage_lobby",
+              "span_m": 2.4546
+            },
+            {
+              "neighbor": "f0_s2_pharmacy_lab",
+              "span_m": 4.0
+            }
+          ],
+          "f0_s2_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f0",
+              "span_m": 8.0
+            },
+            {
+              "neighbor": "f0_s1_emergency_bay",
+              "span_m": 4.0
+            }
+          ],
+          "corridor_f0": [
+            {
+              "neighbor": "f0_s0_triage_lobby",
+              "span_m": 7.5
+            },
+            {
+              "neighbor": "f0_s1_emergency_bay",
+              "span_m": 5.5
+            },
+            {
+              "neighbor": "f0_s2_pharmacy_lab",
+              "span_m": 8.0
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f0_s0_triage_lobby": [
+            {
+              "neighbor": "corridor_f0",
+              "door_xy": [
+                3.75,
+                5.4
+              ],
+              "width_m": 1.35
+            }
+          ],
+          "f0_s1_emergency_bay": [
+            {
+              "neighbor": "corridor_f0",
+              "door_xy": [
+                10.25,
+                5.4
+              ],
+              "width_m": 1.35
+            }
+          ],
+          "f0_s2_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f0",
+              "door_xy": [
+                17.0,
+                5.4
+              ],
+              "width_m": 1.2
+            }
+          ],
+          "corridor_f0": [
+            {
+              "neighbor": "f0_s0_triage_lobby",
+              "door_xy": [
+                3.75,
+                5.4
+              ],
+              "width_m": 1.35
+            },
+            {
+              "neighbor": "f0_s1_emergency_bay",
+              "door_xy": [
+                10.25,
+                5.4
+              ],
+              "width_m": 1.35
+            },
+            {
+              "neighbor": "f0_s2_pharmacy_lab",
+              "door_xy": [
+                17.0,
+                5.4
+              ],
+              "width_m": 1.2
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "triage_lobby",
+            "emergency_bay"
+          ],
+          [
+            "nurse_station",
+            "clinic_exam"
+          ],
+          [
+            "emergency_bay",
+            "pharmacy_lab"
+          ]
+        ]
+      },
+      "north_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f0_n0_nurse_station": [
+            {
+              "neighbor": "corridor_f0",
+              "span_m": 7.5517
+            },
+            {
+              "neighbor": "f0_n1_clinic_exam",
+              "span_m": 2.9455
+            }
+          ],
+          "f0_n1_clinic_exam": [
+            {
+              "neighbor": "corridor_f0",
+              "span_m": 7.0483
+            },
+            {
+              "neighbor": "f0_n0_nurse_station",
+              "span_m": 2.9455
+            }
+          ],
+          "corridor_f0": [
+            {
+              "neighbor": "f0_n0_nurse_station",
+              "span_m": 7.5517
+            },
+            {
+              "neighbor": "f0_n1_clinic_exam",
+              "span_m": 7.0483
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f0_n0_nurse_station": [
+            {
+              "neighbor": "corridor_f0",
+              "door_xy": [
+                3.7759,
+                8.2
+              ],
+              "width_m": 1.25
+            }
+          ],
+          "f0_n1_clinic_exam": [
+            {
+              "neighbor": "corridor_f0",
+              "door_xy": [
+                11.0758,
+                8.2
+              ],
+              "width_m": 1.2
+            }
+          ],
+          "corridor_f0": [
+            {
+              "neighbor": "f0_n0_nurse_station",
+              "door_xy": [
+                3.7759,
+                8.2
+              ],
+              "width_m": 1.25
+            },
+            {
+              "neighbor": "f0_n1_clinic_exam",
+              "door_xy": [
+                11.0758,
+                8.2
+              ],
+              "width_m": 1.2
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "triage_lobby",
+            "emergency_bay"
+          ],
+          [
+            "nurse_station",
+            "clinic_exam"
+          ],
+          [
+            "emergency_bay",
+            "pharmacy_lab"
+          ]
+        ]
+      }
+    },
+    "floor_1": {
+      "south_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f1_s0_clinic_exam": [
+            {
+              "neighbor": "corridor_f1",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f1_s1_inpatient_ward",
+              "span_m": 3.9273
+            }
+          ],
+          "f1_s1_inpatient_ward": [
+            {
+              "neighbor": "corridor_f1",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f1_s0_clinic_exam",
+              "span_m": 3.9273
+            },
+            {
+              "neighbor": "f1_s2_pharmacy_lab",
+              "span_m": 3.4364
+            }
+          ],
+          "f1_s2_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f1",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f1_s1_inpatient_ward",
+              "span_m": 3.4364
+            }
+          ],
+          "corridor_f1": [
+            {
+              "neighbor": "f1_s0_clinic_exam",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f1_s1_inpatient_ward",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f1_s2_pharmacy_lab",
+              "span_m": 7.0
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f1_s0_clinic_exam": [
+            {
+              "neighbor": "corridor_f1",
+              "door_xy": [
+                3.5,
+                5.4
+              ],
+              "width_m": 1.2
+            }
+          ],
+          "f1_s1_inpatient_ward": [
+            {
+              "neighbor": "corridor_f1",
+              "door_xy": [
+                10.5,
+                5.4
+              ],
+              "width_m": 1.3
+            }
+          ],
+          "f1_s2_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f1",
+              "door_xy": [
+                17.5,
+                5.4
+              ],
+              "width_m": 1.15
+            }
+          ],
+          "corridor_f1": [
+            {
+              "neighbor": "f1_s0_clinic_exam",
+              "door_xy": [
+                3.5,
+                5.4
+              ],
+              "width_m": 1.2
+            },
+            {
+              "neighbor": "f1_s1_inpatient_ward",
+              "door_xy": [
+                10.5,
+                5.4
+              ],
+              "width_m": 1.3
+            },
+            {
+              "neighbor": "f1_s2_pharmacy_lab",
+              "door_xy": [
+                17.5,
+                5.4
+              ],
+              "width_m": 1.15
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ],
+          [
+            "clinic_exam",
+            "inpatient_ward"
+          ]
+        ]
+      },
+      "north_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f1_n0_nurse_station": [
+            {
+              "neighbor": "corridor_f1",
+              "span_m": 7.0483
+            },
+            {
+              "neighbor": "f1_n1_inpatient_ward",
+              "span_m": 5.4
+            }
+          ],
+          "f1_n1_inpatient_ward": [
+            {
+              "neighbor": "corridor_f1",
+              "span_m": 7.5517
+            },
+            {
+              "neighbor": "f1_n0_nurse_station",
+              "span_m": 5.4
+            }
+          ],
+          "corridor_f1": [
+            {
+              "neighbor": "f1_n0_nurse_station",
+              "span_m": 7.0483
+            },
+            {
+              "neighbor": "f1_n1_inpatient_ward",
+              "span_m": 7.5517
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f1_n0_nurse_station": [
+            {
+              "neighbor": "corridor_f1",
+              "door_xy": [
+                3.5242,
+                8.2
+              ],
+              "width_m": 1.25
+            }
+          ],
+          "f1_n1_inpatient_ward": [
+            {
+              "neighbor": "corridor_f1",
+              "door_xy": [
+                10.8241,
+                8.2
+              ],
+              "width_m": 1.3
+            }
+          ],
+          "corridor_f1": [
+            {
+              "neighbor": "f1_n0_nurse_station",
+              "door_xy": [
+                3.5242,
+                8.2
+              ],
+              "width_m": 1.25
+            },
+            {
+              "neighbor": "f1_n1_inpatient_ward",
+              "door_xy": [
+                10.8241,
+                8.2
+              ],
+              "width_m": 1.3
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ],
+          [
+            "clinic_exam",
+            "inpatient_ward"
+          ]
+        ]
+      }
+    },
+    "floor_2": {
+      "south_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f2_s0_inpatient_ward": [
+            {
+              "neighbor": "corridor_f2",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f2_s1_nurse_station",
+              "span_m": 3.9273
+            }
+          ],
+          "f2_s1_nurse_station": [
+            {
+              "neighbor": "corridor_f2",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f2_s0_inpatient_ward",
+              "span_m": 3.9273
+            },
+            {
+              "neighbor": "f2_s2_inpatient_ward",
+              "span_m": 4.9091
+            }
+          ],
+          "f2_s2_inpatient_ward": [
+            {
+              "neighbor": "corridor_f2",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f2_s1_nurse_station",
+              "span_m": 4.9091
+            }
+          ],
+          "corridor_f2": [
+            {
+              "neighbor": "f2_s0_inpatient_ward",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f2_s1_nurse_station",
+              "span_m": 7.0
+            },
+            {
+              "neighbor": "f2_s2_inpatient_ward",
+              "span_m": 7.0
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f2_s0_inpatient_ward": [
+            {
+              "neighbor": "corridor_f2",
+              "door_xy": [
+                3.5,
+                5.4
+              ],
+              "width_m": 1.3
+            }
+          ],
+          "f2_s1_nurse_station": [
+            {
+              "neighbor": "corridor_f2",
+              "door_xy": [
+                10.5,
+                5.4
+              ],
+              "width_m": 1.25
+            }
+          ],
+          "f2_s2_inpatient_ward": [
+            {
+              "neighbor": "corridor_f2",
+              "door_xy": [
+                17.5,
+                5.4
+              ],
+              "width_m": 1.3
+            }
+          ],
+          "corridor_f2": [
+            {
+              "neighbor": "f2_s0_inpatient_ward",
+              "door_xy": [
+                3.5,
+                5.4
+              ],
+              "width_m": 1.3
+            },
+            {
+              "neighbor": "f2_s1_nurse_station",
+              "door_xy": [
+                10.5,
+                5.4
+              ],
+              "width_m": 1.25
+            },
+            {
+              "neighbor": "f2_s2_inpatient_ward",
+              "door_xy": [
+                17.5,
+                5.4
+              ],
+              "width_m": 1.3
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ]
+        ]
+      },
+      "north_wing": {
+        "all_corridor_access_satisfied": true,
+        "used_fallback": false,
+        "shared_wall_graph": {
+          "f2_n0_clinic_exam": [
+            {
+              "neighbor": "corridor_f2",
+              "span_m": 7.0483
+            },
+            {
+              "neighbor": "f2_n1_pharmacy_lab",
+              "span_m": 5.4
+            }
+          ],
+          "f2_n1_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f2",
+              "span_m": 7.5517
+            },
+            {
+              "neighbor": "f2_n0_clinic_exam",
+              "span_m": 5.4
+            }
+          ],
+          "corridor_f2": [
+            {
+              "neighbor": "f2_n0_clinic_exam",
+              "span_m": 7.0483
+            },
+            {
+              "neighbor": "f2_n1_pharmacy_lab",
+              "span_m": 7.5517
+            }
+          ]
+        },
+        "passable_opening_graph": {
+          "f2_n0_clinic_exam": [
+            {
+              "neighbor": "corridor_f2",
+              "door_xy": [
+                3.5242,
+                8.2
+              ],
+              "width_m": 1.2
+            }
+          ],
+          "f2_n1_pharmacy_lab": [
+            {
+              "neighbor": "corridor_f2",
+              "door_xy": [
+                10.8241,
+                8.2
+              ],
+              "width_m": 1.15
+            }
+          ],
+          "corridor_f2": [
+            {
+              "neighbor": "f2_n0_clinic_exam",
+              "door_xy": [
+                3.5242,
+                8.2
+              ],
+              "width_m": 1.2
+            },
+            {
+              "neighbor": "f2_n1_pharmacy_lab",
+              "door_xy": [
+                10.8241,
+                8.2
+              ],
+              "width_m": 1.15
+            }
+          ]
+        },
+        "required_adjacency": [
+          [
+            "nurse_station",
+            "inpatient_ward"
+          ]
+        ]
+      }
+    }
+  },
+  "irregular_room_ids": [
+    "f0_s0_triage_lobby",
+    "f0_s1_emergency_bay",
+    "f0_s2_pharmacy_lab",
+    "f0_n0_nurse_station",
+    "f0_n1_clinic_exam",
+    "f1_s0_clinic_exam",
+    "f1_s1_inpatient_ward",
+    "f1_s2_pharmacy_lab",
+    "f2_s0_inpatient_ward",
+    "f2_s1_nurse_station",
+    "f2_s2_inpatient_ward"
+  ],
+  "secondary_groups_placed": [
+    "f0_s0_triage_lobby:seating_corner_addon",
+    "f0_s1_emergency_bay:storage_shelf_addon",
+    "f0_s2_pharmacy_lab:storage_shelf_addon",
+    "f0_n0_nurse_station:workstation_addon",
+    "f0_n1_clinic_exam:storage_shelf_addon",
+    "f1_s0_clinic_exam:storage_shelf_addon",
+    "f1_s1_inpatient_ward:storage_shelf_addon",
+    "f1_s2_pharmacy_lab:storage_shelf_addon",
+    "f1_n0_nurse_station:workstation_addon",
+    "f1_n1_inpatient_ward:storage_shelf_addon",
+    "f2_s0_inpatient_ward:storage_shelf_addon",
+    "f2_s1_nurse_station:workstation_addon",
+    "f2_s2_inpatient_ward:storage_shelf_addon",
+    "f2_n0_clinic_exam:storage_shelf_addon",
+    "f2_n1_pharmacy_lab:storage_shelf_addon"
+  ],
+  "layered_fingerprints": {
+    "topology_graph_hash": "b8de325dbf2e4d1e",
+    "program_hash": "0ea1c91d173f35f7",
+    "furniture_group_hash": "b617a9c22fafa13e",
+    "style_hash": "157fa00d53f21763"
+  },
+  "resources": [
+    {
+      "prop_id": "f0_s0_triage_lobby_triage_lobby_group_triage_counter",
+      "resource_type": "triage_desk",
+      "room_id": "f0_s0_triage_lobby",
+      "movable_by_actor": false,
+      "xyz": [
+        3.8312,
+        2.2282,
+        0.0
+      ]
+    },
+    {
+      "prop_id": "f0_s0_triage_lobby_triage_lobby_group_lobby_wheelchair",
+      "resource_type": "wheelchair",
+      "room_id": "f0_s0_triage_lobby",
+      "movable_by_actor": true,
+      "xyz": [
+        4.7312,
+        3.2282,
+        0.002
+      ]
+    },
+    {
+      "prop_id": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "resource_type": "emergency_bed",
+      "room_id": "f0_s1_emergency_bay",
+      "movable_by_actor": false,
+      "xyz": [
+        11.379,
+        2.0872,
+        0.0
+      ]
+    },
+    {
+      "prop_id": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+      "resource_type": "crash_cart",
+      "room_id": "f0_s1_emergency_bay",
+      "movable_by_actor": true,
+      "xyz": [
+        10.349,
+        1.9872,
+        0.002
+      ]
+    },
+    {
+      "prop_id": "f0_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter",
+      "resource_type": "pharmacy_counter",
+      "room_id": "f0_s2_pharmacy_lab",
+      "movable_by_actor": false,
+      "xyz": [
+        17.1723,
+        2.658,
+        0.0
+      ]
+    },
+    {
+      "prop_id": "f0_n0_nurse_station_nurse_station_group_station_counter",
+      "resource_type": "nurse_desk",
+      "room_id": "f0_n0_nurse_station",
+      "movable_by_actor": false,
+      "xyz": [
+        3.6657,
+        11.304,
+        0.0
+      ]
+    },
+    {
+      "prop_id": "f0_n0_nurse_station_nurse_station_group_shared_crash_cart",
+      "resource_type": "crash_cart",
+      "room_id": "f0_n0_nurse_station",
+      "movable_by_actor": true,
+      "xyz": [
+        5.0857,
+        10.954,
+        0.002
+      ]
+    },
+    {
+      "prop_id": "f0_n1_clinic_exam_exam_desk_group_exam_desk",
+      "resource_type": "exam_desk",
+      "room_id": "f0_n1_clinic_exam",
+      "movable_by_actor": false,
+      "xyz": [
+        10.9571,
+        11.2963,
+        0.0
+      ]
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk",
+      "resource_type": "exam_desk",
+      "room_id": "f1_s0_clinic_exam",
+      "movable_by_actor": false,
+      "xyz": [
+        3.5717,
+        2.3125,
+        3.46
+      ]
+    },
+    {
+      "prop_id": "f1_s1_inpatient_ward_ward_bed_group_patient_bed",
+      "resource_type": "hospital_bed",
+      "room_id": "f1_s1_inpatient_ward",
+      "movable_by_actor": false,
+      "xyz": [
+        10.7086,
+        2.5813,
+        3.46
+      ]
+    },
+    {
+      "prop_id": "f1_s2_pharmacy_lab_pharmacy_dispense_group_dispense_counter",
+      "resource_type": "pharmacy_counter",
+      "room_id": "f1_s2_pharmacy_lab",
+      "movable_by_actor": false,
+      "xyz": [
+        17.6284,
+        2.2566,
+        3.46
+      ]
+    },
+    {
+      "prop_id": "f1_n0_nurse_station_nurse_station_group_station_counter",
+      "resource_type": "nurse_desk",
+      "room_id": "f1_n0_nurse_station",
+      "movable_by_actor": false,
+      "xyz": [
+        3.5241,
+        11.35,
+        3.46
+      ]
+    },
+    {
+      "prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart",
+      "resource_type": "crash_cart",
+      "room_id": "f1_n0_nurse_station",
+      "movable_by_actor": true,
+      "xyz": [
+        4.9441,
+        11.0,
+        3.462
+      ]
+    },
+    {
+      "prop_id": "f1_n1_inpatient_ward_ward_bed_group_patient_bed",
+      "resource_type": "hospital_bed",
+      "room_id": "f1_n1_inpatient_ward",
+      "movable_by_actor": false,
+      "xyz": [
+        10.8242,
+        11.05,
+        3.46
+      ]
+    },
+    {
+      "prop_id": "f2_s0_inpatient_ward_ward_bed_group_patient_bed",
+      "resource_type": "hospital_bed",
+      "room_id": "f2_s0_inpatient_ward",
+      "movable_by_actor": false,
+      "xyz": [
+        3.7892,
+        2.479,
+        6.92
+      ]
+    },
+    {
+      "prop_id": "f2_s1_nurse_station_nurse_station_group_station_counter",
+      "resource_type": "nurse_desk",
+      "room_id": "f2_s1_nurse_station",
+      "movable_by_actor": false,
+      "xyz": [
+        10.6996,
+        2.3877,
+        6.92
+      ]
+    },
+    {
+      "prop_id": "f2_s1_nurse_station_nurse_station_group_shared_crash_cart",
+      "resource_type": "crash_cart",
+      "room_id": "f2_s1_nurse_station",
+      "movable_by_actor": true,
+      "xyz": [
+        9.2796,
+        2.7377,
+        6.922
+      ]
+    },
+    {
+      "prop_id": "f2_s2_inpatient_ward_ward_bed_group_patient_bed",
+      "resource_type": "hospital_bed",
+      "room_id": "f2_s2_inpatient_ward",
+      "movable_by_actor": false,
+      "xyz": [
+        17.4188,
+        2.5031,
+        6.92
+      ]
+    },
+    {
+      "prop_id": "f2_n0_clinic_exam_exam_desk_group_exam_desk",
+      "resource_type": "exam_desk",
+      "room_id": "f2_n0_clinic_exam",
+      "movable_by_actor": false,
+      "xyz": [
+        3.5241,
+        11.25,
+        6.92
+      ]
+    },
+    {
+      "prop_id": "f2_n1_pharmacy_lab_pharmacy_dispense_group_dispense_counter",
+      "resource_type": "pharmacy_counter",
+      "room_id": "f2_n1_pharmacy_lab",
+      "movable_by_actor": false,
+      "xyz": [
+        10.8242,
+        11.35,
+        6.92
+      ]
+    }
+  ],
+  "chair_impulses_Ns": {
+    "f0_s2_pharmacy_lab_pharmacy_dispense_group_pharma_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f0_n0_nurse_station_nurse_station_group_nurse_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f0_n1_clinic_exam_exam_desk_group_doctor_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f0_n1_clinic_exam_exam_desk_group_patient_chair": [
+      0.0,
+      -5.6,
+      0.0
+    ],
+    "f1_s0_clinic_exam_exam_desk_group_doctor_chair": [
+      -0.0,
+      -5.6,
+      0.0
+    ],
+    "f1_s0_clinic_exam_exam_desk_group_patient_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f1_s1_inpatient_ward_ward_bed_group_visitor_chair": [
+      -5.5,
+      0.0,
+      0.0
+    ],
+    "f1_s2_pharmacy_lab_pharmacy_dispense_group_pharma_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f1_n0_nurse_station_nurse_station_group_nurse_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f1_n1_inpatient_ward_ward_bed_group_visitor_chair": [
+      5.5,
+      0.0,
+      0.0
+    ],
+    "f2_s0_inpatient_ward_ward_bed_group_visitor_chair": [
+      -5.5,
+      0.0,
+      0.0
+    ],
+    "f2_s1_nurse_station_nurse_station_group_nurse_chair": [
+      -0.0,
+      -5.6,
+      0.0
+    ],
+    "f2_s2_inpatient_ward_ward_bed_group_visitor_chair": [
+      -5.5,
+      0.0,
+      0.0
+    ],
+    "f2_n0_clinic_exam_exam_desk_group_doctor_chair": [
+      0.0,
+      5.6,
+      0.0
+    ],
+    "f2_n0_clinic_exam_exam_desk_group_patient_chair": [
+      0.0,
+      -5.6,
+      0.0
+    ],
+    "f2_n1_pharmacy_lab_pharmacy_dispense_group_pharma_chair": [
+      0.0,
+      -5.6,
+      0.0
+    ]
+  },
+  "views": {
+    "f0_corridor": [
+      [
+        1.6,
+        6.8,
+        1.65
+      ],
+      [
+        18.8,
+        6.8,
+        1.45
+      ]
+    ],
+    "f0_core_view": [
+      [
+        13.8,
+        5.95,
+        1.7
+      ],
+      [
+        19.7,
+        8.6,
+        1.25
+      ]
+    ],
+    "f0_triage_lobby": [
+      [
+        0.65,
+        4.85,
+        1.75
+      ],
+      [
+        3.581,
+        2.778,
+        0.85
+      ]
+    ],
+    "f1_corridor": [
+      [
+        1.6,
+        6.8,
+        5.11
+      ],
+      [
+        18.8,
+        6.8,
+        4.91
+      ]
+    ],
+    "f1_core_view": [
+      [
+        13.8,
+        5.95,
+        5.16
+      ],
+      [
+        19.7,
+        8.6,
+        4.71
+      ]
+    ],
+    "f1_clinic_exam": [
+      [
+        0.65,
+        4.85,
+        5.21
+      ],
+      [
+        3.572,
+        2.662,
+        4.31
+      ]
+    ],
+    "f2_corridor": [
+      [
+        1.6,
+        6.8,
+        8.57
+      ],
+      [
+        18.8,
+        6.8,
+        8.37
+      ]
+    ],
+    "f2_core_view": [
+      [
+        13.8,
+        5.95,
+        8.62
+      ],
+      [
+        19.7,
+        8.6,
+        8.17
+      ]
+    ],
+    "f2_inpatient_ward": [
+      [
+        0.65,
+        4.85,
+        8.67
+      ],
+      [
+        3.789,
+        2.629,
+        7.77
+      ]
+    ]
+  },
+  "probe_door": "door_f0_s1_emergency_bay"
+}

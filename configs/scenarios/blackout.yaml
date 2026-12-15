@@ -1,0 +1,9 @@
+name: blackout
+events:
+  - event_id: loss
+    action: light
+    target: corridor_east
+    at: 6
+    value: 0
+    fade_seconds: 0.8
+    duration: 5

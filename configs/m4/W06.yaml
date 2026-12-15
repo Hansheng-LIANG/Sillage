@@ -1,0 +1,376 @@
+id: W06
+seed: 460
+template: real_clinic_outpatient
+style: clinical
+light: {ceiling: 6800, kelvin: 5300, task: 2800, sun: 3400, azimuth: -60}
+hdri: polyhaven/paul_lobe_haus_2k.exr
+default_floor: interior_tiles
+default_wall: painted_plaster_wall
+floors:
+  waiting: terrazzo_tiles
+  triage_hall: terrazzo_tiles
+  supply: grey_cartago_03
+widths:
+  d_wait_ward_a: 1.08
+  d_hall_exam1: 1.08
+  d_hall_exam2: 1.08
+doors:
+  d_wait_ward_a: closed_pushable
+  d_hall_exam1: closed_pushable
+  d_hall_exam2: closed_pushable
+probe_door: d_wait_ward_a
+chair_impulses_Ns:
+  waiting_table_seat1: [-6, 0, 0]
+  waiting_table_seat2: [-6, 0, 0]
+  waiting_table_seat3: [6, 0, 0]
+  waiting_table_seat4: [6, 0, 0]
+  exam1_desk_seat1: [-6, 0, 0]
+  exam1_desk_seat2: [-6, 0, 0]
+  exam1_desk_seat3: [6, 0, 0]
+  exam1_desk_seat4: [6, 0, 0]
+  exam2_doc_seat: [-6, 0, 0]
+  ward_a_vis_seat1: [0, -6, 0]
+  ward_b_vis_seat: [0, -6, 0]
+spawn_room: waiting
+spawn: [3.20, 1.45, 0]
+yaw: 8
+windows:
+  - [waiting, [3.2, 0.0], 3.0, 1.80]
+  - [waiting, [0.0, 1.65], 1.8, 1.80]
+  - [triage_hall, [10.9, 0.0], 4.0, 1.80]
+  - [exam_2, [15.4, 4.7], 2.2, 1.80]
+  - [ward_a, [0.0, 7.4], 2.2, 1.75]
+  - [ward_b, [6.4, 10.4], 1.1, 1.65]
+  - [supply, [15.4, 9.0], 2.0, 1.75]
+
+groups:
+  triage:
+    room: waiting
+    origin: [1.45, 3.85, 0]
+    items:
+      counter: [counter, [0, 0, 0], [0.76, 2.05, 0.96], {material: frost}]
+      top: [worktop, [0, 0, 0.96], [0.80, 2.10, 0.045], {material: oak, support: counter}]
+      mon: [monitor, [0.04, 0.35, 1.005], [0.18, 0.54, 0.42], {support: top, rotation: 0}]
+      phone: [telephone, [0.04, -0.48, 1.005], [0.22, 0.20, 0.14], {support: top}]
+      sanitizer: [bottle, [0.14, -0.82, 1.005], [0.09, 0.09, 0.20], {support: top}]
+      call_board:
+        - sign
+        - [-1.34, 0.0, 1.76]
+        - [0.012, 1.85, 0.78]
+        - material: frost
+          sign:
+            title: "门诊分诊台  ·  实时叫号"
+            color: "#14536b"
+            paper: "#eef6f9"
+            lines: ["101  全科诊室  ·  请 A012 号就诊", "102  专科诊室  ·  请 B008 号就诊", "住院病房请经北侧通道进入"]
+      ward_a_sign:
+        - sign
+        - [2.62, 1.24, 1.56]
+        - [0.56, 0.008, 0.20]
+        - material: frost
+          sign: {title: "A区  住院病房", color: "#1c6b5a"}
+      wait_plant: [plant, [-0.92, -3.28, 0], [0.46, 0.46, 1.42]]
+      wait_bin: [trashcan, [-0.95, 0.95, 0], [0.30, 0.30, 0.50]]
+    used:
+      triage_folder: [book, [0.04, -0.10, 1.005], [0.22, 0.29, 0.032], {support: top, rotation: -10}]
+      wait_bag: [backpack, [0.75, -0.85, 0], [0.38, 0.30, 0.48], {rotation: 20}]
+
+  waiting_table:
+    room: waiting
+    origin: [4.55, 3.60, 0]
+    items:
+      top: [table, [0, 0, 0.70], [0.82, 1.40, 0.05], {material: oak}]
+      base: [pedestal, [0, 0, 0], [0.26, 0.68, 0.70], {material: steel}]
+      seat1: [chair, [-0.70, 0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.70, -0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [0.70, 0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [0.70, -0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-0.84, 0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      seat4: [chair, [0.85, -0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: -170}]
+      brochure: [book, [-0.25, 0.35, 0.75], [0.20, 0.26, 0.03], {support: top}]
+      cup1: [cup, [0.25, 0.35, 0.75], [0.10, 0.10, 0.12], {support: top}]
+      water: [bottle, [-0.25, -0.35, 0.75], [0.085, 0.085, 0.22], {support: top}]
+      tray: [tray, [0.25, -0.35, 0.75], [0.22, 0.20, 0.04], {support: top}]
+
+  hall:
+    room: triage_hall
+    origin: [10.90, 1.30, 0]
+    items:
+      hall_led1: [task_light, [-2.00, 0.0, 3.00], [1.40, 0.26, 0.04], {material: led}]
+      hall_led2: [task_light, [2.00, 0.0, 3.00], [1.40, 0.26, 0.04], {material: led}]
+      rail_mid: [panel, [0.0, 1.21, 0.90], [2.40, 0.05, 0.08], {material: sage}]
+      sign_e1:
+        - sign
+        - [-1.45, 1.22, 1.56]
+        - [0.48, 0.008, 0.18]
+        - material: frost
+          sign: {title: "101  全科诊室", color: "#14536b"}
+      sign_e2:
+        - sign
+        - [3.05, 1.22, 1.56]
+        - [0.48, 0.008, 0.18]
+        - material: frost
+          sign: {title: "102  专科诊室", color: "#14536b"}
+      hall_dir:
+        - sign
+        - [0.0, 1.22, 1.62]
+        - [1.15, 0.008, 0.62]
+        - material: frost
+          sign:
+            title: "门诊楼  1F  导诊图"
+            color: "#1c6b5a"
+            paper: "#f3faf7"
+            lines: ["←  分诊大厅  ·  A区病房", "↑  101 / 102 诊室  ·  B区病房", "↗  无菌物资与配药室"]
+      hall_plant: [plant, [4.05, -0.82, 0], [0.42, 0.42, 1.32]]
+      hall_bin: [trashcan, [4.08, 0.85, 0], [0.32, 0.32, 0.56]]
+    used:
+      hall_cart: [cart, [3.55, 0.0, 0], [0.74, 0.50, 0.86], {rotation: 90}]
+
+  exam1_wall:
+    room: exam_1
+    origin: [8.65, 4.70, 0]
+    items:
+      # Examination couch along East wall
+      ex_frame: [cabinet, [1.62, 0.10, 0], [0.78, 1.92, 0.54], {material: frost}]
+      ex_pad: [mattress, [1.62, 0.10, 0.54], [0.76, 1.88, 0.10], {material: linen, support: ex_frame}]
+      ex_pil: [pillow, [1.62, 0.78, 0.64], [0.56, 0.36, 0.14], {support: ex_pad}]
+      ex_cab: [cabinet, [-1.85, -1.62, 0], [0.68, 0.56, 0.84], {material: frost}]
+      ex_sink: [sink, [-1.85, -1.62, 0.84], [0.52, 0.42, 0.16], {support: ex_cab}]
+      ex_tap: [faucet, [-2.14, -1.62, 0.84], [0.036, 0.036, 0.34], {material: mirror, support: ex_cab}]
+      ex_poster:
+        - sign
+        - [2.16, 0.10, 1.56]
+        - [0.008, 1.10, 0.72]
+        - material: frost
+          sign:
+            title: "全科诊室诊疗规范"
+            color: "#1c6b5a"
+            paper: "#f4faf7"
+            lines: ["接诊前手部消毒", "问诊与体征核对", "处方与随访告知"]
+      ex_bin: [trashcan, [1.75, -1.62, 0], [0.30, 0.30, 0.50]]
+
+  exam1_desk:
+    room: exam_1
+    origin: [8.30, 4.82, 0]
+    items:
+      top: [desk, [0, 0, 0.72], [0.90, 1.46, 0.048], {material: oak}]
+      leg_n: [pedestal, [0, 0.52, 0], [0.46, 0.16, 0.72], {material: steel}]
+      leg_s: [pedestal, [0, -0.52, 0], [0.46, 0.16, 0.72], {material: steel}]
+      seat1: [chair, [-0.74, 0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.74, -0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [0.74, 0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [0.74, -0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-0.88, 0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      seat3: [chair, [0.88, 0.365, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 170}]
+      chart: [book, [-0.275, 0.365, 0.768], [0.21, 0.28, 0.032], {support: top}]
+      lap: [laptop, [0.275, -0.365, 0.768], [0.34, 0.26, 0.24], {support: top, rotation: -90}]
+      cup: [cup, [-0.275, -0.365, 0.768], [0.10, 0.10, 0.12], {support: top}]
+      pen: [pen, [0.275, 0.365, 0.768], [0.025, 0.15, 0.028], {support: top}]
+
+  exam2:
+    room: exam_2
+    origin: [13.15, 4.70, 0]
+    items:
+      doc_desk: [desk, [-0.80, 0.25, 0.72], [0.78, 1.65, 0.048], {material: oak}]
+      doc_leg1: [cabinet, [-0.80, 0.88, 0], [0.64, 0.36, 0.72], {material: frost}]
+      doc_leg2: [cabinet, [-0.80, -0.38, 0], [0.64, 0.36, 0.72], {material: frost}]
+      doc_mon: [monitor, [-0.70, 0.42, 0.768], [0.18, 0.54, 0.42], {support: doc_desk, rotation: 0}]
+      doc_seat: [chair, [-1.47, 0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      # Medical diagnostic stand + medicine cabinet
+      med_cab: [cabinet, [1.76, -1.25, 0], [0.56, 1.35, 1.85], {material: frost}]
+      med_cart: [cart, [1.15, 0.85, 0], [0.74, 0.50, 0.86], {rotation: 0}]
+      eye_chart:
+        - sign
+        - [-2.16, 0.25, 1.54]
+        - [0.008, 0.72, 1.18]
+        - material: frost
+          sign:
+            title: "标准对数视力表"
+            color: "#154360"
+            paper: "#ffffff"
+            lines: ["E    Ш", "Ǝ   m   E", "Ш  E  Ǝ  m", "E Ǝ m Ш E Ǝ"]
+      e2_bin: [trashcan, [1.78, 1.55, 0], [0.30, 0.30, 0.50]]
+    used:
+      doc_seat: [chair, [-1.61, 0.35, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      e2_chart: [book, [-0.83, -0.18, 0.768], [0.21, 0.28, 0.032], {support: doc_desk}]
+      e2_cup: [cup, [-0.83, -0.45, 0.768], [0.10, 0.10, 0.12], {support: doc_desk}]
+
+  ward_a:
+    room: ward_a
+    origin: [3.20, 7.40, 0]
+    items:
+      # Headwall medical gas & power strip (床头设备带) running behind both beds
+      headwall: [panel, [0.0, 2.08, 1.34], [5.40, 0.08, 0.22], {material: denim}]
+      headwall_sign:
+        - sign
+        - [-1.65, 2.035, 1.36]
+        - [1.18, 0.01, 0.16]
+        - material: frost
+          sign: {title: "01床  ·  O2 供氧  ·  负压吸引", color: "#154c66"}
+      headwall_sign2:
+        - sign
+        - [1.65, 2.035, 1.36]
+        - [1.18, 0.01, 0.16]
+        - material: frost
+          sign: {title: "02床  ·  O2 供氧  ·  负压吸引", color: "#154c66"}
+      # Bedside nurse call units (护士呼叫器)
+      call1_body: [cabinet, [-0.82, 2.09, 1.06], [0.14, 0.04, 0.18], {material: frost}]
+      call1_led: [lamp, [-0.82, 2.065, 1.18], [0.08, 0.012, 0.02], {material: led}]
+      call1_sign:
+        - sign
+        - [-0.82, 2.10, 0.90]
+        - [0.24, 0.008, 0.12]
+        - material: frost
+          sign: {title: "呼叫护士", color: "#b03a2e"}
+      call2_body: [cabinet, [2.48, 2.09, 1.06], [0.14, 0.04, 0.18], {material: frost}]
+      call2_led: [lamp, [2.48, 2.065, 1.18], [0.08, 0.012, 0.02], {material: led}]
+      # Bed 1: Railed hospital bed (护栏病床 #1)
+      b1_base: [cabinet, [-1.65, 0.85, 0], [1.04, 2.12, 0.50], {material: frost}]
+      b1_head: [panel, [-1.65, 1.88, 0.50], [1.06, 0.06, 0.62], {material: steel, support: b1_base}]
+      b1_foot: [panel, [-1.65, -0.18, 0.50], [1.06, 0.06, 0.44], {material: steel, support: b1_base}]
+      b1_mat: [mattress, [-1.65, 0.85, 0.50], [0.96, 1.98, 0.14], {material: linen, support: b1_base}]
+      b1_rail_l: [panel, [-2.16, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b1_rail_r: [panel, [-1.14, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b1_pil: [pillow, [-1.65, 1.56, 0.64], [0.68, 0.40, 0.16], {support: b1_mat}]
+      b1_cab: [cabinet, [-0.72, 1.58, 0], [0.46, 0.46, 0.72], {material: oak}]
+      # Bedside vital-signs monitor on wheeled stand (床旁监护仪)
+      vm_base: [panel, [-0.72, 0.88, 0], [0.42, 0.42, 0.05], {material: steel}]
+      vm_pole: [post, [-0.72, 0.88, 0.05], [0.04, 0.04, 1.18], {material: steel, support: vm_base}]
+      vm_body: [cabinet, [-0.72, 0.88, 1.23], [0.36, 0.14, 0.28], {material: steel, support: vm_pole}]
+      vm_screen:
+        - sign
+        - [-0.72, 0.805, 1.25]
+        - [0.32, 0.01, 0.22]
+        - material: frost
+          sign:
+            title: "床旁生命体征监护"
+            color: "#0e2f3d"
+            paper: "#14262e"
+            lines: ["HR  74  bpm", "SpO2  99 %", "NIBP  118/76"]
+      # IV stand #1 (输液架)
+      iv1_base: [panel, [-2.52, 1.28, 0], [0.40, 0.40, 0.04], {material: steel}]
+      iv1_pole: [post, [-2.52, 1.28, 0.04], [0.03, 0.03, 1.88], {material: mirror, support: iv1_base}]
+      iv1_bar: [panel, [-2.52, 1.28, 1.92], [0.32, 0.03, 0.03], {material: mirror, support: iv1_pole}]
+      iv1_bag: [bottle, [-2.40, 1.28, 1.66], [0.09, 0.09, 0.24], {material: glass}]
+      # Ceiling-mounted hospital privacy curtain (病床隔帘) dividing Bed 1 & Bed 2
+      curt_track: [panel, [0.0, 0.90, 2.86], [0.06, 2.25, 0.05], {material: steel}]
+      curt_cloth: [panel, [0.0, 0.90, 0.42], [0.03, 2.15, 2.44], {material: linen}]
+      # Bed 2: Railed hospital bed (护栏病床 #2)
+      b2_base: [cabinet, [1.65, 0.85, 0], [1.04, 2.12, 0.50], {material: frost}]
+      b2_head: [panel, [1.65, 1.88, 0.50], [1.06, 0.06, 0.62], {material: steel, support: b2_base}]
+      b2_foot: [panel, [1.65, -0.18, 0.50], [1.06, 0.06, 0.44], {material: steel, support: b2_base}]
+      b2_mat: [mattress, [1.65, 0.85, 0.50], [0.96, 1.98, 0.14], {material: linen, support: b2_base}]
+      b2_rail_l: [panel, [1.14, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b2_rail_r: [panel, [2.16, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b2_pil: [pillow, [1.65, 1.56, 0.64], [0.68, 0.40, 0.16], {support: b2_mat, selection: 2}]
+      b2_cab: [cabinet, [2.58, 1.58, 0], [0.46, 0.46, 0.72], {material: oak}]
+      # IV stand #2 (输液架)
+      iv2_base: [panel, [0.76, 1.28, 0], [0.40, 0.40, 0.04], {material: steel}]
+      iv2_pole: [post, [0.76, 1.28, 0.04], [0.03, 0.03, 1.88], {material: mirror, support: iv2_base}]
+      iv2_bar: [panel, [0.76, 1.28, 1.92], [0.32, 0.03, 0.03], {material: mirror, support: iv2_pole}]
+      iv2_bag: [bottle, [0.88, 1.28, 1.66], [0.09, 0.09, 0.24], {material: glass}]
+      vis_seat1: [chair, [-1.65, -1.15, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 90}]
+      warda_bin: [trashcan, [2.65, -1.70, 0], [0.32, 0.32, 0.56]]
+    used:
+      vis_seat1: [chair, [-1.58, -1.30, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 84}]
+      b1_cup: [cup, [-0.72, 1.58, 0.72], [0.10, 0.10, 0.12], {support: b1_cab}]
+      b2_bottle: [bottle, [2.58, 1.58, 0.72], [0.085, 0.085, 0.22], {support: b2_cab}]
+      b1_bag: [backpack, [-2.55, -0.55, 0], [0.38, 0.30, 0.48], {rotation: 24}]
+
+  ward_b:
+    room: ward_b
+    origin: [9.20, 9.00, 0]
+    items:
+      headwall_b: [panel, [0.0, 2.08, 1.34], [4.60, 0.08, 0.22], {material: denim}]
+      b3_base: [cabinet, [-1.45, 0.85, 0], [1.04, 2.12, 0.50], {material: frost}]
+      b3_head: [panel, [-1.45, 1.88, 0.50], [1.06, 0.06, 0.62], {material: steel, support: b3_base}]
+      b3_mat: [mattress, [-1.45, 0.85, 0.50], [0.96, 1.98, 0.14], {material: linen, support: b3_base}]
+      b3_rail: [panel, [-0.94, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b3_pil: [pillow, [-1.45, 1.56, 0.64], [0.68, 0.40, 0.16], {support: b3_mat}]
+      curt_b: [panel, [0.0, 0.90, 0.42], [0.03, 2.15, 2.44], {material: linen}]
+      b4_base: [cabinet, [1.45, 0.85, 0], [1.04, 2.12, 0.50], {material: frost}]
+      b4_head: [panel, [1.45, 1.88, 0.50], [1.06, 0.06, 0.62], {material: steel, support: b4_base}]
+      b4_mat: [mattress, [1.45, 0.85, 0.50], [0.96, 1.98, 0.14], {material: linen, support: b4_base}]
+      b4_rail: [panel, [0.94, 0.85, 0.58], [0.04, 1.28, 0.30], {material: steel}]
+      b4_pil: [pillow, [1.45, 1.56, 0.64], [0.68, 0.40, 0.16], {support: b4_mat, selection: 3}]
+      b4_cab: [cabinet, [2.35, 1.58, 0], [0.46, 0.46, 0.72], {material: oak}]
+      vis_seat: [chair, [1.45, -1.15, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 90}]
+      wardb_sign:
+        - sign
+        - [-2.68, -0.35, 1.56]
+        - [0.008, 0.96, 0.56]
+        - material: frost
+          sign: {title: "B区  03-04 号病房", color: "#1c6b5a", lines: ["探视时间  14:00 - 20:00", "请保持病房安静"]}
+    used:
+      vis_seat: [chair, [1.50, -1.28, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 84}]
+      b4_cup: [cup, [2.35, 1.58, 0.72], [0.10, 0.10, 0.12], {support: b4_cab}]
+
+  supply:
+    room: supply
+    origin: [13.70, 9.00, 0]
+    items:
+      prep_cab: [counter, [-1.25, 0.25, 0], [0.72, 2.20, 0.86], {material: frost}]
+      prep_top: [worktop, [-1.25, 0.25, 0.86], [0.76, 2.24, 0.045], {material: steel, support: prep_cab}]
+      prep_sink: [sink, [-1.25, 0.80, 0.905], [0.48, 0.52, 0.16], {support: prep_top}]
+      prep_tap: [faucet, [-1.52, 0.80, 0.905], [0.036, 0.036, 0.34], {material: mirror, support: prep_top}]
+      med_shelf: [shelf, [1.28, 0.35, 0], [0.52, 1.85, 1.95], {rotation: 0}]
+      sup_tray: [tray, [-1.25, -0.25, 0.905], [0.34, 0.28, 0.05], {support: prep_top}]
+      sup_b1: [bottle, [-1.25, -0.65, 0.905], [0.09, 0.09, 0.22], {support: prep_top}]
+      sup_sign:
+        - sign
+        - [-1.62, 0.25, 1.66]
+        - [0.008, 1.15, 0.44]
+        - material: frost
+          sign: {title: "无菌物资与配药室", color: "#154c66", lines: ["非医护人员请勿入内"]}
+      sup_bin: [trashcan, [1.22, -1.65, 0], [0.32, 0.32, 0.56]]
+    used:
+      sup_box: [box, [0.45, -1.45, 0], [0.40, 0.34, 0.28], {material: frost, rotation: 10}]
+      sup_b2: [bottle, [-1.25, 0.18, 0.905], [0.09, 0.09, 0.20], {support: prep_top, selection: 4}]
+
+views:
+  entrance: [[5.45, 1.05, 1.54], [1.45, 3.85, 1.18]]
+  waiting: [[2.55, 1.05, 1.54], [4.65, 3.85, 1.05]]
+  corridor: [[6.85, 1.30, 1.54], [14.50, 1.30, 1.18]]
+  exam1: [[7.15, 3.45, 1.54], [9.85, 5.15, 1.05]]
+  exam2: [[14.55, 3.55, 1.54], [11.65, 4.95, 1.12]]
+  ward_a: [[2.95, 5.85, 1.56], [1.75, 8.65, 1.08]]
+  ward_monitor: [[0.95, 6.25, 1.48], [2.45, 8.35, 1.25]]
+  ward_b: [[8.55, 7.35, 1.56], [9.85, 10.15, 1.08]]
+  supply: [[13.70, 7.25, 1.52], [12.90, 9.65, 1.15]]
+  aisle: [[3.20, 1.45, 0.48], [10.50, 1.30, 0.48]]
+  overhead: [[7.70, 5.60, 19.50], [7.70, 5.61, 0.0]]
+
+walk:
+  - [3.20, 1.45, 0]
+  - [6.60, 1.30, 0]
+  - [11.20, 1.30, 15]
+  - [13.20, 1.30, 180]
+  - [6.40, 1.30, 175]
+  - [3.20, 1.80, 130]
+  - [2.80, 3.60, 90]
+
+reuse:
+  rule: around_tables
+  targets:
+    - group: waiting_table
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [brochure, cup1, water, tray]
+      gap: 0.06
+      passage: 3.10
+      wall_clearance: 0.75
+      south_clearance: 2.35
+      door_clearance: 0.55
+      setting_offset: 0.045
+    - group: exam1_desk
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [chart, lap, cup, pen]
+      gap: 0.06
+      passage: 0.65
+      wall_clearance: 1.25
+      south_clearance: 1.25
+      door_clearance: 1.00
+      setting_offset: 0.05
+  goal: [11.80, 1.30]
+  views: [waiting, exam1, ward_a]

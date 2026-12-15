@@ -1,0 +1,337 @@
+{
+  "$defs": {
+    "ObjectGroundTruth": {
+      "properties": {
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "prim_path": {
+          "title": "Prim Path",
+          "type": "string"
+        },
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "pose_xyz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Pose Xyz",
+          "type": "array"
+        },
+        "quat_wxyz": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Quat Wxyz",
+          "type": "array"
+        },
+        "canonical_front_w": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Canonical Front W",
+          "type": "array"
+        },
+        "aabb_min": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Aabb Min",
+          "type": "array"
+        },
+        "aabb_max": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Aabb Max",
+          "type": "array"
+        },
+        "physics_mode": {
+          "title": "Physics Mode",
+          "type": "string"
+        },
+        "attributes": {
+          "additionalProperties": true,
+          "title": "Attributes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "object_id",
+        "prim_path",
+        "asset_id",
+        "category",
+        "room_id",
+        "pose_xyz",
+        "quat_wxyz",
+        "canonical_front_w",
+        "aabb_min",
+        "aabb_max",
+        "physics_mode"
+      ],
+      "title": "ObjectGroundTruth",
+      "type": "object"
+    },
+    "RoomTopologyNode": {
+      "properties": {
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "room_type": {
+          "title": "Room Type",
+          "type": "string"
+        },
+        "neighbors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Neighbors",
+          "type": "array"
+        },
+        "safe_spawn_xyz": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Safe Spawn Xyz",
+          "type": "array"
+        }
+      },
+      "required": [
+        "room_id",
+        "room_type"
+      ],
+      "title": "RoomTopologyNode",
+      "type": "object"
+    },
+    "VerificationReport": {
+      "properties": {
+        "physx_settle_passed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Physx Settle Passed"
+        },
+        "bodies": {
+          "additionalProperties": true,
+          "title": "Bodies",
+          "type": "object"
+        },
+        "max_object_drift_m": {
+          "default": 0.0,
+          "title": "Max Object Drift M",
+          "type": "number"
+        },
+        "connectivity_ratio": {
+          "default": 0.0,
+          "title": "Connectivity Ratio",
+          "type": "number"
+        },
+        "vlm_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vlm Score"
+        },
+        "vlm_notes": {
+          "default": "",
+          "title": "Vlm Notes",
+          "type": "string"
+        }
+      },
+      "title": "VerificationReport",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "world_id": {
+      "title": "World Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "spec_sha256": {
+      "title": "Spec Sha256",
+      "type": "string"
+    },
+    "compiled_at": {
+      "title": "Compiled At",
+      "type": "string"
+    },
+    "usd_root": {
+      "default": "world.usda",
+      "title": "Usd Root",
+      "type": "string"
+    },
+    "layers": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Layers",
+      "type": "array"
+    },
+    "bounds_min": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Bounds Min",
+      "type": "array"
+    },
+    "bounds_max": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Bounds Max",
+      "type": "array"
+    },
+    "components": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Components",
+      "type": "array"
+    },
+    "rooms": {
+      "items": {
+        "$ref": "#/$defs/RoomTopologyNode"
+      },
+      "title": "Rooms",
+      "type": "array"
+    },
+    "objects": {
+      "items": {
+        "$ref": "#/$defs/ObjectGroundTruth"
+      },
+      "title": "Objects",
+      "type": "array"
+    },
+    "verification": {
+      "$ref": "#/$defs/VerificationReport"
+    }
+  },
+  "required": [
+    "world_id",
+    "spec_sha256",
+    "compiled_at",
+    "bounds_min",
+    "bounds_max"
+  ],
+  "title": "WorldManifest",
+  "type": "object",
+  "$id": "https://sillage.dev/schemas/v1.0/WorldManifest.schema.json"
+}

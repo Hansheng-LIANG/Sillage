@@ -1,0 +1,169 @@
+# M6 Specialty Asset Supplement Catalog (Hunyuan3D 2.0 -> Physics Ingest -> AssetRegistry)
+# Each entry is generated once via Hunyuan3D 2.0, normalized to exact metric dimensions with
+# compound PhysX colliders, registered in AssetRegistry, and reused across the 36+ world matrix.
+
+assets:
+  # --- Hospital / Clinic (4) ---
+  - asset_id: m6_hy3d_wheelchair
+    category: wheelchair
+    theme: hospital_clinic
+    prompt: "modern hospital folding wheelchair, chrome steel frame, navy fabric seat, rubber rear wheels, clean studio white background, 3/4 view"
+    target_size_xyz: [0.68, 0.92, 0.92]
+    reference_image: m6_hy3d_wheelchair.png
+    material_hint: steel
+    mass_kg: 18.0
+    physics_mode: dynamic_pushable
+
+  - asset_id: m6_hy3d_crash_cart
+    category: crash_cart
+    theme: hospital_clinic
+    prompt: "hospital red medical emergency crash cart with six drawers, side push handle, top defibrillator tray, locking caster wheels, studio white background"
+    target_size_xyz: [0.76, 0.56, 1.05]
+    reference_image: m6_hy3d_crash_cart.png
+    material_hint: steel
+    mass_kg: 42.0
+    physics_mode: dynamic_pushable
+
+  - asset_id: m6_hy3d_vital_monitor
+    category: medical_monitor
+    theme: hospital_clinic
+    prompt: "clinical patient vital signs monitor with dark screen and ECG waveform mounted on rolling medical stand, white plastic housing, studio white background"
+    target_size_xyz: [0.48, 0.48, 1.42]
+    reference_image: m6_hy3d_vital_monitor.png
+    material_hint: frost
+    mass_kg: 16.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_iv_stand
+    category: iv_stand
+    theme: hospital_clinic
+    prompt: "stainless steel hospital IV drip pole stand with five-caster base and saline infusion bag on top hook, clean studio white background"
+    target_size_xyz: [0.54, 0.54, 1.85]
+    reference_image: m6_hy3d_iv_stand.png
+    material_hint: steel
+    mass_kg: 7.5
+    physics_mode: dynamic_pushable
+
+  # --- Warehouse / Light Industrial (4) ---
+  - asset_id: m6_hy3d_pallet_jack
+    category: pallet_jack
+    theme: warehouse_factory
+    prompt: "yellow industrial hydraulic manual pallet jack truck with dual steel forks and ergonomic handle, warehouse equipment, studio white background"
+    target_size_xyz: [0.68, 1.48, 1.18]
+    reference_image: m6_hy3d_pallet_jack.png
+    material_hint: steel
+    mass_kg: 68.0
+    physics_mode: dynamic_pushable
+
+  - asset_id: m6_hy3d_control_cabinet
+    category: control_cabinet
+    theme: warehouse_factory
+    prompt: "industrial grey metal electrical PLC control cabinet enclosure with status indicator lights, emergency stop button and warning label, studio white background"
+    target_size_xyz: [0.85, 0.52, 1.82]
+    reference_image: m6_hy3d_control_cabinet.png
+    material_hint: steel
+    mass_kg: 95.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_safety_cone
+    category: safety_cone
+    theme: warehouse_factory
+    prompt: "bright orange industrial traffic safety cone with two white reflective stripes and heavy black rubber square base, studio white background"
+    target_size_xyz: [0.36, 0.36, 0.72]
+    reference_image: m6_hy3d_safety_cone.png
+    material_hint: frost
+    mass_kg: 2.4
+    physics_mode: dynamic_pushable
+
+  - asset_id: m6_hy3d_pallet_stack
+    category: pallet_stack
+    theme: warehouse_factory
+    prompt: "wooden shipping pallet stacked neatly with brown corrugated cardboard logistics boxes wrapped tight, warehouse cargo, studio white background"
+    target_size_xyz: [1.20, 1.00, 1.12]
+    reference_image: m6_hy3d_pallet_stack.png
+    material_hint: wood
+    mass_kg: 135.0
+    physics_mode: static
+
+  # --- Retail Mall (4) ---
+  - asset_id: m6_hy3d_checkout_counter
+    category: checkout_counter
+    theme: retail_mall
+    prompt: "modern retail store checkout counter desk with black conveyor belt, POS touchscreen terminal and barcode scanner, white and oak finish, studio white background"
+    target_size_xyz: [1.65, 0.78, 0.96]
+    reference_image: m6_hy3d_checkout_counter.png
+    material_hint: oak
+    mass_kg: 105.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_display_fridge
+    category: display_fridge
+    theme: retail_mall
+    prompt: "commercial upright glass-door beverage display refrigerator cooler stocked with colorful drink bottles inside, black frame, studio white background"
+    target_size_xyz: [0.78, 0.72, 1.96]
+    reference_image: m6_hy3d_display_fridge.png
+    material_hint: glass
+    mass_kg: 135.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_mannequin
+    category: mannequin
+    theme: retail_mall
+    prompt: "modern fashion retail boutique full-body matte white mannequin wearing navy casual jacket on square metal stand base, studio white background"
+    target_size_xyz: [0.52, 0.44, 1.76]
+    reference_image: m6_hy3d_mannequin.png
+    material_hint: frost
+    mass_kg: 12.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_vending_machine
+    category: vending_machine
+    theme: retail_mall
+    prompt: "modern commercial snack and beverage vending machine with front glass display window, spiral shelves, keypad and pickup slot, dark grey cabinet, studio white background"
+    target_size_xyz: [0.96, 0.80, 1.88]
+    reference_image: m6_hy3d_vending_machine.png
+    material_hint: steel
+    mass_kg: 175.0
+    physics_mode: static
+
+  # --- Hotel / Residence (3) ---
+  - asset_id: m6_hy3d_luggage_cart
+    category: luggage_cart
+    theme: hotel_residence
+    prompt: "luxury hotel brass birdcage bellhop luggage trolley cart with burgundy carpeted deck and four wheels, studio white background"
+    target_size_xyz: [0.68, 1.12, 1.82]
+    reference_image: m6_hy3d_luggage_cart.png
+    material_hint: steel
+    mass_kg: 34.0
+    physics_mode: dynamic_pushable
+
+  - asset_id: m6_hy3d_minibar_cabinet
+    category: minibar_cabinet
+    theme: hotel_residence
+    prompt: "upscale hotel guestroom walnut wood minibar console cabinet with compact black mini fridge compartment and electric kettle on top, studio white background"
+    target_size_xyz: [1.05, 0.54, 0.86]
+    reference_image: m6_hy3d_minibar_cabinet.png
+    material_hint: walnut
+    mass_kg: 44.0
+    physics_mode: static
+
+  - asset_id: m6_hy3d_luggage_rack
+    category: luggage_rack
+    theme: hotel_residence
+    prompt: "hotel folding wooden suitcase luggage rack stand with dark brown nylon straps, walnut wood frame, studio white background"
+    target_size_xyz: [0.68, 0.46, 0.54]
+    reference_image: m6_hy3d_luggage_rack.png
+    material_hint: walnut
+    mass_kg: 6.5
+    physics_mode: dynamic_pushable
+
+  # --- Causal Disaster Rubble Sample (1) ---
+  - asset_id: m6_hy3d_rubble_pile
+    category: rubble_pile
+    theme: disaster_common
+    prompt: "realistic indoor collapsed concrete rubble pile with broken grey concrete slabs, fractured red bricks and exposed twisted steel rebar rods, studio white background"
+    target_size_xyz: [1.15, 0.95, 0.46]
+    reference_image: m6_hy3d_rubble_pile.png
+    material_hint: concrete
+    mass_kg: 48.0
+    physics_mode: static

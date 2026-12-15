@@ -1,0 +1,447 @@
+"""Unified environment-intrinsic 3D spatial disturbance field engine.
+
+Makes wind/force fields, floor-bound surface friction patches, door-gated dynamic
+smoke diffusion, and true-exterior-normal window glare first-class properties of
+the environment itself — independent of whether any robot is mounted.
+"""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import math
+from typing import Any
+
+from sillage.specs.world_spec import (
+    OpeningSpec,
+    RoomSpec,
+    SmokeDustZoneSpec,
+    SpatialFieldSpec,
+    WorldSpec,
+)
+from sillage.worldgen.modular.geometry_utils import (
+    exterior_wall_outward_normal,
+    normal_to_cardinal,
+    normal_to_sun_azimuth_deg,
+)
+
+
+def _point_in_bounds_xyz(
+    xyz: tuple[float, float, float],
+    bounds_xyz: tuple[tuple[float, float, float], tuple[float, float, float]],
+) -> bool:
+    (x0, y0, z0), (x1, y1, z1) = bounds_xyz
+    x, y, z = xyz
+    return x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1
+
+
+def door_conductance(angle_deg: float, door_mode: str = "closed_pushable") -> float:
+    """Map an opening's live door angle / mode to an airflow & smoke conductance in [0.02, 1.0]."""
+    if door_mode == "none" or door_mode == "open":
+        return 1.0
+    ang = abs(float(angle_deg))
+    if ang <= 3.0:
+        return 0.03  # tiny under-door gap when closed
+    return round(min(1.0, 0.03 + 0.97 * (ang / 80.0)), 4)
+
+
+class SpatialFieldEngine:
+    """Evaluates and updates all environment-intrinsic 3D spatial fields."""
+
+    def __init__(self, spec: WorldSpec) -> None:
+        self.spec = spec
+        self.rooms_by_id: dict[str, RoomSpec] = {r.room_id: r for r in spec.structure.rooms}
+        self.openings_by_id: dict[str, OpeningSpec] = {o.opening_id: o for o in spec.structure.openings}
+        self.fields: list[SpatialFieldSpec] = list(spec.disturbances.spatial_fields)
+
+        # Build room-to-room diffusion graph from interior openings + shafts
+        self.room_edges: list[dict[str, Any]] = []
+        for op in spec.structure.openings:
+            if "exterior" in op.connects:
+                continue
+            a, b = op.connects
+            if a in self.rooms_by_id and b in self.rooms_by_id:
+                self.room_edges.append(
+                    {
+                        "a": a,
+                        "b": b,
+                        "opening_id": op.opening_id,
+                        "door_mode": op.door_mode,
+                        "default_angle_deg": float(op.initial_angle_deg),
+                        "area_scale": round(max(0.5, op.width_m / 1.2), 3),
+                    }
+                )
+        for tr in spec.structure.elevation_transitions:
+            if tr.from_room in self.rooms_by_id and tr.to_room in self.rooms_by_id:
+                self.room_edges.append(
+                    {
+                        "a": tr.from_room,
+                        "b": tr.to_room,
+                        "opening_id": None,
+                        "door_mode": "open",
+                        "default_angle_deg": 90.0,
+                        "area_scale": 0.65,  # chimney / stairwell vertical coupling
+                    }
+                )
+
+        # Dynamic floor-bound friction patches (static spec + live spills)
+        self.friction_patches: dict[str, dict[str, Any]] = {}
+        for f in self.fields:
+            if f.channel == "surface_friction":
+                self.friction_patches[f.field_id] = {
+                    "field_id": f.field_id,
+                    "floor_index": f.floor_index,
+                    "room_id": f.host_unit_id,
+                    "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
+                    "friction_static": float(f.params.get("friction_static", 0.25)),
+                    "friction_dynamic": float(f.params.get("friction_dynamic", 0.20)),
+                    "active": True,
+                }
+        for ev in spec.disturbances.physics_forces:
+            if ev.kind == "friction_patch" and ev.bounds_xy is not None:
+                fl, rid, z_surf = self._resolve_friction_floor(ev)
+                (x0, y0), (x1, y1) = ev.bounds_xy
+                self.friction_patches.setdefault(
+                    ev.event_id,
+                    {
+                        "field_id": ev.event_id,
+                        "floor_index": fl,
+                        "room_id": rid,
+                        "bounds_xyz": [[x0, y0, z_surf - 0.08], [x1, y1, z_surf + 0.15]],
+                        "friction_static": float(ev.friction_static if ev.friction_static is not None else 0.30),
+                        "friction_dynamic": float(ev.friction_dynamic if ev.friction_dynamic is not None else 0.22),
+                        "active": True,
+                    },
+                )
+
+        # Dynamic smoke concentration per room (room_id -> density in [0, 1.5])
+        self.room_smoke_density: dict[str, float] = {r.room_id: 0.0 for r in spec.structure.rooms}
+        self._smoke_sources: dict[str, float] = {}
+        self._last_diffusion_t: float = 0.0
+        for f in self.fields:
+            if f.channel == "smoke_diffusion":
+                src_room = f.host_unit_id
+                if src_room in self.room_smoke_density:
+                    init_d = float(f.params.get("source_density", 0.85))
+                    self._smoke_sources[src_room] = init_d
+                    self.room_smoke_density[src_room] = max(self.room_smoke_density[src_room], init_d)
+
+        # Track which dynamic props received wind forces on the previous step so leaving clears cleanly
+        self._active_wind_bodies: set[str] = set()
+        self.wind_sample_log: list[dict[str, Any]] = []
+
+    def _resolve_friction_floor(self, ev: Any) -> tuple[int, str, float]:
+        if ev.room_id and ev.room_id in self.rooms_by_id:
+            rm = self.rooms_by_id[ev.room_id]
+            return rm.floor_index, rm.room_id, float(rm.elevation_z)
+        (x0, y0), (x1, y1) = ev.bounds_xy
+        cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        for r in self.spec.structure.rooms:
+            if ev.floor_index is not None and r.floor_index != ev.floor_index:
+                continue
+            (rx0, ry0), (rx1, ry1) = r.bounds_xy
+            if rx0 <= cx <= rx1 and ry0 <= cy <= ry1:
+                return r.floor_index, r.room_id, float(r.elevation_z)
+        return int(ev.floor_index or 0), "", float((ev.floor_index or 0) * 3.36)
+
+    def register_dynamic_friction_patch(
+        self,
+        spill_rec: dict[str, Any],
+        *,
+        stage: Any = None,
+        world_root: str = "/World",
+    ) -> None:
+        sid = str(spill_rec["spill_id"])
+        fl = int(spill_rec["floor_index"])
+        z_surf = float(spill_rec["elevation_z"])
+        (x0, y0), (x1, y1) = spill_rec["bounds_xy"]
+        self.friction_patches[sid] = {
+            "field_id": sid,
+            "floor_index": fl,
+            "room_id": str(spill_rec["room_id"]),
+            "bounds_xyz": [[x0, y0, z_surf - 0.08], [x1, y1, z_surf + 0.15]],
+            "friction_static": float(spill_rec.get("friction_static", 0.22)),
+            "friction_dynamic": float(spill_rec.get("friction_dynamic", 0.18)),
+            "active": True,
+        }
+        if stage is not None:
+            try:
+                from pxr import Gf, UsdGeom
+
+                path = f"{world_root}/PhysicsOverrides/{sid}"
+                prim = stage.GetPrimAtPath(path)
+                if not prim or not prim.IsValid():
+                    cube = UsdGeom.Cube.Define(stage, path)
+                    cube.CreateSizeAttr(1.0)
+                    xf = UsdGeom.Xformable(cube.GetPrim())
+                    xf.AddTranslateOp().Set(Gf.Vec3d(0.5 * (x0 + x1), 0.5 * (y0 + y1), z_surf + 0.002))
+                    xf.AddScaleOp().Set(Gf.Vec3f(max(0.1, x1 - x0), max(0.1, y1 - y0), 0.004))
+                else:
+                    UsdGeom.Imageable(prim).MakeVisible()
+            except Exception:
+                pass
+
+    def clear_dynamic_friction_patch(
+        self,
+        spill_id: str,
+        *,
+        stage: Any = None,
+        world_root: str = "/World",
+    ) -> None:
+        if spill_id in self.friction_patches:
+            self.friction_patches[spill_id]["active"] = False
+        if stage is not None:
+            try:
+                from pxr import UsdGeom
+
+                prim = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides/{spill_id}")
+                if prim and prim.IsValid():
+                    UsdGeom.Imageable(prim).MakeInvisible()
+            except Exception:
+                pass
+
+    def sample_surface_friction(
+        self,
+        xyz: tuple[float, float, float],
+        *,
+        floor_index: int | None = None,
+    ) -> dict[str, Any]:
+        """Query the exact floor-bound surface friction at 3D point `xyz` (never leaks across floors)."""
+        default_s = float(self.spec.structure.default_floor_friction_static)
+        default_d = float(self.spec.structure.default_floor_friction_dynamic)
+        for patch in self.friction_patches.values():
+            if not patch.get("active", True):
+                continue
+            if floor_index is not None and int(patch["floor_index"]) != int(floor_index):
+                continue
+            b0, b1 = patch["bounds_xyz"]
+            bounds = ((float(b0[0]), float(b0[1]), float(b0[2])), (float(b1[0]), float(b1[1]), float(b1[2])))
+            if _point_in_bounds_xyz(xyz, bounds):
+                return {
+                    "friction_static": float(patch["friction_static"]),
+                    "friction_dynamic": float(patch["friction_dynamic"]),
+                    "matched_field_id": patch["field_id"],
+                    "floor_index": patch["floor_index"],
+                    "room_id": patch["room_id"],
+                }
+        return {
+            "friction_static": default_s,
+            "friction_dynamic": default_d,
+            "matched_field_id": None,
+            "floor_index": floor_index,
+            "room_id": None,
+        }
+
+    def sample_wind_force(
+        self,
+        xyz: tuple[float, float, float],
+        sim_time_s: float,
+    ) -> tuple[tuple[float, float, float], list[str]]:
+        """Sample total world-frame wind/draft force (N) at 3D coordinate `xyz` at time `sim_time_s`."""
+        fx = fy = fz = 0.0
+        matched: list[str] = []
+        for f in self.fields:
+            if f.channel != "wind_force":
+                continue
+            if f.active_window_s is not None:
+                t0, t1 = f.active_window_s
+                if not (t0 <= sim_time_s <= t1):
+                    continue
+            if not _point_in_bounds_xyz(xyz, f.bounds_xyz):
+                continue
+            vec = f.params.get("force_n", [0.0, 0.0, 0.0])
+            fx += float(vec[0])
+            fy += float(vec[1])
+            fz += float(vec[2])
+            matched.append(f.field_id)
+        return (round(fx, 4), round(fy, 4), round(fz, 4)), matched
+
+    def step_environment_wind_on_stage(
+        self,
+        stage: Any,
+        sim_time_s: float,
+        *,
+        dt: float = 1.0 / 60.0,
+        world_root: str = "/World",
+    ) -> list[str]:
+        """Apply 3D wind fields directly to any dynamic PhysX prop inside the field (no robot required)."""
+        if stage is None or not any(f.channel == "wind_force" for f in self.fields):
+            return []
+        events: list[str] = []
+        try:
+            import omni.usd
+            from omni.physx import get_physx_simulation_interface
+            from pxr import Gf, PhysicsSchemaTools, Usd, UsdGeom, UsdPhysics
+
+            stage_id = omni.usd.get_context().get_stage_id()
+            iface = get_physx_simulation_interface()
+            props_root = stage.GetPrimAtPath(f"{world_root}/Props")
+            if not props_root or not props_root.IsValid():
+                return []
+
+            now_active: set[str] = set()
+            for prim in props_root.GetChildren():
+                if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                    continue
+                rb = UsdPhysics.RigidBodyAPI(prim)
+                if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
+                    continue
+                mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                t = mat.ExtractTranslation()
+                xyz = (float(t[0]), float(t[1]), float(t[2]))
+                force_n, matched = self.sample_wind_force(xyz, sim_time_s)
+                if matched and (abs(force_n[0]) + abs(force_n[1]) + abs(force_n[2])) > 1e-4:
+                    pid = prim.GetName()
+                    now_active.add(pid)
+                    imp = Gf.Vec3f(force_n[0] * dt, force_n[1] * dt, force_n[2] * dt)
+                    handle = PhysicsSchemaTools.sdfPathToInt(prim.GetPath())
+                    iface.apply_force_at_pos(stage_id, handle, imp, Gf.Vec3f(*xyz), "Impulse")
+                    events.append(f"wind_field:{matched[0]}:{pid}")
+            # Leaving the wind volume immediately stops force injection (impulse is per-step; zeroing is implicit)
+            self._active_wind_bodies = now_active
+        except Exception:
+            pass
+        return events
+
+    def step_smoke_diffusion(
+        self,
+        sim_time_s: float,
+        *,
+        door_angles_deg: dict[str, float] | None = None,
+        smoke_ctrl: Any = None,
+    ) -> list[str]:
+        """Advance door-gated room-to-room smoke concentration and sync to `SmokeDustController` zones."""
+        if not self._smoke_sources:
+            return []
+        dt = max(0.0, min(0.25, sim_time_s - self._last_diffusion_t))
+        self._last_diffusion_t = sim_time_s
+        if dt <= 1e-6:
+            return []
+
+        angles = door_angles_deg or {}
+        deltas: dict[str, float] = {rid: 0.0 for rid in self.room_smoke_density}
+        diff_rate = 0.28  # exchange rate per second at full open conductance
+
+        for edge in self.room_edges:
+            ra, rb = edge["a"], edge["b"]
+            oid = edge["opening_id"]
+            ang = angles.get(oid, edge["default_angle_deg"]) if oid is not None else 90.0
+            cond = door_conductance(ang, edge["door_mode"]) * float(edge["area_scale"])
+            ca = self.room_smoke_density.get(ra, 0.0)
+            cb = self.room_smoke_density.get(rb, 0.0)
+            flux = diff_rate * cond * (ca - cb) * dt
+            deltas[ra] -= flux
+            deltas[rb] += flux
+
+        for rid, dval in deltas.items():
+            # Gentle passive dissipation + source clamping
+            new_c = max(0.0, min(1.5, (self.room_smoke_density[rid] + dval) * (1.0 - 0.015 * dt)))
+            if rid in self._smoke_sources:
+                new_c = max(new_c, self._smoke_sources[rid])
+            self.room_smoke_density[rid] = round(new_c, 5)
+
+        # Sync live room concentrations into SmokeDustController zones
+        events: list[str] = []
+        if smoke_ctrl is not None:
+            zones_by_id = {z.zone_id: z for z in smoke_ctrl.zones}
+            for rid, dens in self.room_smoke_density.items():
+                zid = f"diffused_smoke_{rid}"
+                if dens > 0.015:
+                    if zid not in zones_by_id:
+                        rm = self.rooms_by_id[rid]
+                        (x0, y0), (x1, y1) = rm.bounds_xy
+                        sz = min(2.4, rm.ceiling_height * 0.8)
+                        z = SmokeDustZoneSpec(
+                            zone_id=zid,
+                            center_xyz=(round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), round(rm.elevation_z + sz * 0.5, 3)),
+                            scale_xyz=(round((x1 - x0) * 0.88, 3), round((y1 - y0) * 0.88, 3), round(sz, 3)),
+                            density=round(dens, 4),
+                            depth_beta=round(dens * 0.60, 4),
+                        )
+                        smoke_ctrl.zones.append(z)
+                        zones_by_id[zid] = z
+                    else:
+                        zones_by_id[zid].density = round(dens, 4)
+                        zones_by_id[zid].depth_beta = round(dens * 0.60, 4)
+                    events.append(f"smoke_field:{rid}:{dens:.3f}")
+                elif zid in zones_by_id:
+                    zones_by_id[zid].density = 0.0
+                    zones_by_id[zid].depth_beta = 0.0
+        return events
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "friction_patches": deepcopy(self.friction_patches),
+            "room_smoke_density": deepcopy(self.room_smoke_density),
+            "last_diffusion_t": self._last_diffusion_t,
+            "active_wind_bodies": sorted(self._active_wind_bodies),
+        }
+
+    def restore(self, data: dict[str, Any], stage: Any = None, world_root: str = "/World") -> None:
+        if not data:
+            return
+        self.friction_patches = deepcopy(data.get("friction_patches", self.friction_patches))
+        self.room_smoke_density = deepcopy(data.get("room_smoke_density", self.room_smoke_density))
+        self._last_diffusion_t = float(data.get("last_diffusion_t", 0.0))
+        self._active_wind_bodies = set(data.get("active_wind_bodies", []))
+        if stage is not None:
+            for sid, patch in self.friction_patches.items():
+                if not patch.get("active", True):
+                    self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root)
+
+
+def resolve_window_glare_field(
+    spec: WorldSpec,
+    *,
+    opening_id: str | None = None,
+    floor_index: int | None = None,
+    sun_elevation_deg: float = 14.0,
+    sun_intensity: float = 6500.0,
+) -> tuple[SpatialFieldSpec, dict[str, Any]]:
+    """Resolve an exterior window glare field using the TRUE polygon edge outward normal."""
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    target = None
+    for op in spec.structure.openings:
+        if "exterior" not in op.connects:
+            continue
+        if opening_id is not None and op.opening_id != opening_id:
+            continue
+        rid = op.connects[0] if op.connects[1] == "exterior" else op.connects[1]
+        rm = rooms_by_id.get(rid)
+        if rm is None:
+            continue
+        if floor_index is not None and rm.floor_index != floor_index:
+            continue
+        target = (op, rm)
+        break
+    if target is None:
+        raise ValueError("No matching exterior window found")
+
+    op, rm = target
+    normal = exterior_wall_outward_normal(rm, op.center_xy) or (0.0, -1.0)
+    az = normal_to_sun_azimuth_deg(*normal)
+    side = normal_to_cardinal(*normal)
+    (x0, y0), (x1, y1) = rm.bounds_xy
+    field = SpatialFieldSpec(
+        field_id=f"glare_{op.opening_id}",
+        channel="window_glare",
+        floor_index=rm.floor_index,
+        host_unit_id=op.opening_id,
+        bounds_xyz=((x0, y0, rm.elevation_z), (x1, y1, rm.elevation_z + rm.ceiling_height)),
+        gate_opening_ids=[op.opening_id],
+        params={
+            "room_id": rm.room_id,
+            "outward_normal_xy": list(normal),
+            "window_facing": side,
+            "sun_azimuth_deg": az,
+            "sun_elevation_deg": sun_elevation_deg,
+            "sun_intensity": sun_intensity,
+        },
+    )
+    return field, {
+        "opening_id": op.opening_id,
+        "room_id": rm.room_id,
+        "floor_index": rm.floor_index,
+        "outward_normal_xy": list(normal),
+        "window_facing": side,
+        "sun_azimuth_deg": az,
+    }

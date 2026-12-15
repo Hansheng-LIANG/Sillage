@@ -1,0 +1,317 @@
+id: W05
+seed: 450
+template: real_industrial_warehouse
+style: industrial
+light: {ceiling: 8600, kelvin: 5100, task: 3400, sun: 4000, azimuth: -40}
+hdri: polyhaven/paul_lobe_haus_2k.exr
+default_floor: concrete_floor_01
+default_wall: painted_plaster_wall
+floors:
+  dispatch_office: grey_cartago_03
+  high_bay: concrete_floor_worn_001
+widths:
+  d_dock_office: 1.08
+  d_office_tool: 1.08
+doors:
+  d_dock_office: closed_pushable
+  d_office_tool: closed_pushable
+probe_door: d_dock_office
+chair_impulses_Ns:
+  dispatch_desk_seat1: [-6, 0, 0]
+  dispatch_desk_seat2: [-6, 0, 0]
+  dispatch_desk_seat3: [6, 0, 0]
+  dispatch_desk_seat4: [6, 0, 0]
+  qc_bench_seat1: [-6, 0, 0]
+  qc_bench_seat2: [-6, 0, 0]
+  qc_bench_seat3: [6, 0, 0]
+  qc_bench_seat4: [6, 0, 0]
+spawn_room: loading_dock
+spawn: [3.20, 3.20, 0]
+yaw: 0
+windows:
+  - [loading_dock, [3.0, 0.0], 2.8, 1.80]
+  - [high_bay, [11.0, 0.0], 4.4, 2.00]
+  - [packing_zone, [20.0, 4.0], 3.2, 2.00]
+  - [dispatch_office, [0.0, 9.2], 2.8, 1.80]
+  - [dispatch_office, [3.0, 12.0], 2.8, 1.80]
+  - [tool_crib, [9.5, 12.0], 3.0, 1.80]
+  - [qc_bay, [16.5, 12.0], 3.0, 1.80]
+
+groups:
+  dock:
+    room: loading_dock
+    origin: [3.00, 3.20, 0]
+    items:
+      # Industrial roll-up shutter door (工业卷帘门) on West facade
+      shutter_leaf: [panel, [-2.88, 0.0, 0], [0.06, 3.20, 3.55], {material: steel}]
+      shutter_rail_s: [post, [-2.84, -1.64, 0], [0.10, 0.08, 3.55], {material: steel}]
+      shutter_rail_n: [post, [-2.84, 1.64, 0], [0.10, 0.08, 3.55], {material: steel}]
+      shutter_drum: [cabinet, [-2.74, 0.0, 3.55], [0.36, 3.44, 0.42], {material: frost}]
+      shutter_sign:
+        - sign
+        - [-2.55, 0.0, 3.62]
+        - [0.01, 1.85, 0.30]
+        - material: frost
+          sign: {title: "1号装卸卷帘门  ·  限高 3.5 m", color: "#9c6210", paper: "#fdf6e3"}
+      # Dock safety bollards / end guardrails (护栏端头)
+      bollard_s: [post, [-2.50, -1.95, 0], [0.14, 0.14, 1.02], {material: cocoa}]
+      bollard_n: [post, [-2.50, 1.95, 0], [0.14, 0.14, 1.02], {material: cocoa}]
+      # Staging pallet with cartons in NW corner (clear of spawn [3.2, 3.2] & doors)
+      stag_pal: [panel, [-1.45, 2.35, 0], [1.20, 1.00, 0.14], {material: oak}]
+      stag_box1: [box, [-1.72, 2.35, 0.14], [0.46, 0.40, 0.38], {material: cardboard, support: stag_pal}]
+      stag_box2: [box, [-1.18, 2.35, 0.14], [0.46, 0.40, 0.38], {material: cardboard, support: stag_pal}]
+      # Dock shipping console on South-East corner
+      dock_desk: [counter, [1.55, -2.55, 0], [1.10, 0.56, 0.96], {material: steel}]
+      dock_top: [worktop, [1.55, -2.55, 0.96], [1.14, 0.60, 0.04], {material: oak, support: dock_desk}]
+      dock_lap: [laptop, [1.55, -2.55, 1.00], [0.38, 0.30, 0.26], {support: dock_top}]
+      dock_sign:
+        - sign
+        - [2.88, -1.95, 1.72]
+        - [0.01, 1.10, 0.64]
+        - material: frost
+          sign:
+            title: "装卸区安全须知"
+            color: "#8f4914"
+            paper: "#fbf6ec"
+            lines: ["车辆停稳后开启卷帘门", "主通道严禁堆放零散货物", "作业人员须佩戴安全帽"]
+      dock_bin: [trashcan, [-2.55, -2.65, 0], [0.36, 0.36, 0.62]]
+      dock_led: [task_light, [0.0, 0.0, 4.65], [2.20, 0.36, 0.05], {material: led}]
+    used:
+      stag_box3: [box, [-1.72, 2.35, 0.52], [0.42, 0.36, 0.34], {material: cardboard, support: stag_box1}]
+      loose_carton: [box, [0.45, -2.55, 0], [0.48, 0.38, 0.34], {material: cardboard, rotation: 14}]
+      dock_cup: [cup, [1.92, -2.48, 1.00], [0.10, 0.10, 0.12], {support: dock_top}]
+
+  racks:
+    room: high_bay
+    origin: [11.00, 4.00, 0]
+    items:
+      # Overhead steel cable trays (线缆桥架) at z=3.92 m across entire high bay
+      tray_rail: [panel, [0.0, 0.0, 3.92], [8.60, 0.42, 0.07], {material: steel}]
+      tray_hanger1: [post, [-3.20, 0.0, 3.99], [0.05, 0.05, 0.78], {material: steel}]
+      tray_hanger2: [post, [0.0, 0.0, 3.99], [0.05, 0.05, 0.78], {material: steel}]
+      tray_hanger3: [post, [3.20, 0.0, 3.99], [0.05, 0.05, 0.78], {material: steel}]
+      bay_led1: [task_light, [-2.50, 0.72, 4.65], [2.40, 0.36, 0.05], {material: led}]
+      bay_led2: [task_light, [2.50, -0.72, 4.65], [2.40, 0.36, 0.05], {material: led}]
+      # South Heavy Beam Pallet Rack Row (横梁托盘架 A区, y = -2.95)
+      sr_p1: [post, [-3.30, -2.95, 0], [0.10, 1.05, 3.30], {material: denim}]
+      sr_p2: [post, [-0.60, -2.95, 0], [0.10, 1.05, 3.30], {material: denim}]
+      sr_p3: [post, [2.10, -2.95, 0], [0.10, 1.05, 3.30], {material: denim}]
+      sr_b1: [panel, [-1.95, -2.95, 1.18], [2.58, 1.02, 0.09], {material: cocoa}]
+      sr_b1b: [panel, [0.75, -2.95, 1.18], [2.58, 1.02, 0.09], {material: cocoa}]
+      sr_b2: [panel, [-1.95, -2.95, 2.38], [2.58, 1.02, 0.09], {material: cocoa}]
+      sr_b2b: [panel, [0.75, -2.95, 2.38], [2.58, 1.02, 0.09], {material: cocoa}]
+      # Loaded pallets & cartons on South rack
+      sp_g1: [panel, [-1.95, -2.95, 0], [1.20, 1.00, 0.14], {material: oak}]
+      sp_g1b: [box, [-1.95, -2.95, 0.14], [0.92, 0.78, 0.72], {material: cardboard, support: sp_g1}]
+      sp_g2: [panel, [0.75, -2.95, 0], [1.20, 1.00, 0.14], {material: oak}]
+      sp_g2b: [box, [0.75, -2.95, 0.14], [0.90, 0.76, 0.76], {material: cardboard, support: sp_g2}]
+      sp_u1: [panel, [-1.95, -2.95, 1.27], [1.20, 1.00, 0.14], {material: oak, support: sr_b1}]
+      sp_u1b: [box, [-1.95, -2.95, 1.41], [0.88, 0.76, 0.68], {material: cardboard, support: sp_u1}]
+      sp_u2: [panel, [0.75, -2.95, 1.27], [1.20, 1.00, 0.14], {material: oak, support: sr_b1b}]
+      sp_u2b: [box, [0.75, -2.95, 1.41], [0.86, 0.74, 0.66], {material: frost, support: sp_u2}]
+      sp_t1: [box, [-1.95, -2.95, 2.47], [0.90, 0.76, 0.62], {material: cardboard, support: sr_b2}]
+      sp_t2: [box, [0.75, -2.95, 2.47], [0.88, 0.74, 0.64], {material: linen, support: sr_b2b}]
+      # Rack-end guardrails (护栏端头) protecting South rack aisle ends
+      guard_sw: [panel, [-3.58, -2.95, 0], [0.10, 1.22, 0.72], {material: cocoa}]
+      guard_se: [panel, [2.38, -2.95, 0], [0.10, 1.22, 0.72], {material: cocoa}]
+      # North Heavy Beam Pallet Rack Row (横梁托盘架 B区, y = +2.80, centered West of d_bay_qc)
+      nr_p1: [post, [-4.30, 2.85, 0], [0.10, 1.05, 3.30], {material: denim}]
+      nr_p2: [post, [-1.85, 2.85, 0], [0.10, 1.05, 3.30], {material: denim}]
+      nr_b1: [panel, [-3.075, 2.85, 1.18], [2.35, 1.02, 0.09], {material: cocoa}]
+      nr_b2: [panel, [-3.075, 2.85, 2.38], [2.35, 1.02, 0.09], {material: cocoa}]
+      np_g1: [panel, [-3.08, 2.85, 0], [1.20, 1.00, 0.14], {material: oak}]
+      np_g1b: [box, [-3.08, 2.85, 0.14], [0.92, 0.78, 0.74], {material: cardboard, support: np_g1}]
+      np_u1: [panel, [-3.08, 2.85, 1.27], [1.20, 1.00, 0.14], {material: oak, support: nr_b1}]
+      np_u1b: [box, [-3.08, 2.85, 1.41], [0.88, 0.74, 0.68], {material: cardboard, support: np_u1}]
+      np_t1: [box, [-3.08, 2.85, 2.47], [0.88, 0.74, 0.62], {material: frost, support: nr_b2}]
+      guard_ne: [panel, [-1.58, 2.85, 0], [0.10, 1.22, 0.72], {material: cocoa}]
+      # Manual hydraulic pallet jack (手动液压车) parked cleanly beside South-East rack end
+      jack_fork_l: [panel, [3.32, -2.52, 0], [1.04, 0.16, 0.08], {material: cocoa}]
+      jack_fork_r: [panel, [3.32, -2.96, 0], [1.04, 0.16, 0.08], {material: cocoa}]
+      jack_yoke: [cabinet, [3.98, -2.74, 0], [0.22, 0.56, 0.42], {material: steel}]
+      jack_pump: [post, [4.02, -2.74, 0.42], [0.12, 0.12, 0.44], {material: cocoa, support: jack_yoke}]
+      jack_bar: [post, [4.02, -2.74, 0.86], [0.05, 0.05, 0.44], {material: steel, support: jack_pump}]
+      jack_grip: [panel, [4.02, -2.74, 1.30], [0.05, 0.34, 0.04], {material: steel, support: jack_bar}]
+      aisle_sign:
+        - sign
+        - [-3.08, 2.30, 3.05]
+        - [1.42, 0.01, 0.38]
+        - material: frost
+          sign: {title: "B  区高位货架  ·  承重 1500 kg", color: "#1d4e68"}
+    used:
+      aisle_pal: [panel, [1.20, 2.45, 0], [1.10, 0.90, 0.14], {material: oak}]
+      aisle_box: [box, [1.20, 2.45, 0.14], [0.64, 0.54, 0.48], {material: cardboard, support: aisle_pal}]
+      jack_load: [box, [3.30, -2.74, 0.08], [0.68, 0.58, 0.48], {material: cardboard}]
+
+  packing:
+    room: packing_zone
+    origin: [18.00, 4.00, 0]
+    items:
+      # Pallet stretch-wrapping machine (缠膜机) in South-East corner
+      wrap_base: [panel, [0.42, -2.35, 0], [1.54, 1.54, 0.10], {material: steel}]
+      wrap_mast: [post, [1.40, -2.35, 0], [0.24, 0.30, 2.42], {material: cocoa}]
+      wrap_carriage: [cabinet, [1.16, -2.35, 1.15], [0.18, 0.36, 0.52], {material: steel}]
+      wrap_roll: [post, [0.98, -2.35, 1.18], [0.14, 0.14, 0.46], {material: glass}]
+      wrap_pallet: [panel, [0.42, -2.35, 0.10], [1.05, 1.00, 0.14], {material: oak, support: wrap_base}]
+      wrap_cargo: [box, [0.42, -2.35, 0.24], [0.84, 0.78, 0.92], {material: cardboard, support: wrap_pallet}]
+      wrap_sign:
+        - sign
+        - [1.88, -2.35, 2.12]
+        - [0.01, 1.25, 0.44]
+        - material: frost
+          sign:
+            title: "自动缠膜机作业区"
+            color: "#9c6210"
+            paper: "#fdf6e3"
+            lines: ["转盘运转时禁止跨入护线"]
+      # Packing prep table on North-East corner (clear of d_bay_pack & d_pack_qc)
+      pack_top: [desk, [0.85, 1.65, 0.82], [1.10, 1.90, 0.05], {material: oak}]
+      pack_leg_n: [cabinet, [0.85, 2.38, 0], [0.94, 0.36, 0.82], {material: steel}]
+      pack_leg_s: [cabinet, [0.85, 0.92, 0], [0.94, 0.36, 0.82], {material: steel}]
+      pack_box1: [box, [0.85, 1.95, 0.87], [0.38, 0.34, 0.28], {material: cardboard, support: pack_top}]
+      pack_tray: [tray, [0.85, 1.25, 0.87], [0.32, 0.28, 0.06], {support: pack_top}]
+      pack_cart: [cart, [-0.95, -2.45, 0], [0.76, 0.52, 0.88], {rotation: 90}]
+    used:
+      pack_box2: [box, [0.85, 1.55, 0.87], [0.34, 0.30, 0.24], {material: cardboard, support: pack_top}]
+      pack_floor: [box, [-0.55, 1.85, 0], [0.44, 0.36, 0.32], {material: cardboard, rotation: -12}]
+
+  dispatch_wall:
+    room: dispatch_office
+    origin: [3.00, 9.20, 0]
+    items:
+      board:
+        - sign
+        - [2.88, -0.75, 1.64]
+        - [0.01, 1.95, 1.05]
+        - material: frost
+          sign:
+            title: "仓储调度与出库看板"
+            color: "#1a4a63"
+            paper: "#f4f7f9"
+            lines: ["A区  备货  ·  12  托盘已封装", "B区  入库  ·  待质检  4  批次", "1号卷帘门  14:30  物流发车"]
+      shelf: [bookshelf, [-2.58, 1.85, 0], [0.42, 1.42, 1.90], {rotation: 0}]
+      cabinet: [cabinet, [1.85, 2.46, 0], [1.45, 0.46, 1.05], {material: oak}]
+      bin: [trashcan, [-2.55, -2.35, 0], [0.30, 0.30, 0.48]]
+
+  dispatch_desk:
+    room: dispatch_office
+    origin: [2.85, 9.55, 0]
+    items:
+      top: [desk, [0, 0, 0.72], [1.40, 2.10, 0.048], {material: oak}]
+      leg_nw: [cabinet, [-0.48, 0.82, 0], [0.36, 0.40, 0.72], {material: steel}]
+      leg_sw: [cabinet, [-0.48, -0.82, 0], [0.36, 0.40, 0.72], {material: steel}]
+      leg_ne: [cabinet, [0.48, 0.82, 0], [0.36, 0.40, 0.72], {material: steel}]
+      leg_se: [cabinet, [0.48, -0.82, 0], [0.36, 0.40, 0.72], {material: steel}]
+      mon1: [monitor, [-0.18, 0.525, 0.768], [0.18, 0.54, 0.42], {support: top, rotation: 0}]
+      mon2: [monitor, [0.18, -0.525, 0.768], [0.18, 0.54, 0.42], {support: top, rotation: 180, selection: 2}]
+      seat1: [chair, [-0.99, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.99, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [0.99, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [0.99, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.15, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      seat4: [chair, [1.15, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: -170}]
+      mug1: [cup, [-0.48, 0.80, 0.768], [0.10, 0.10, 0.12], {support: top}]
+      log1: [book, [0.48, 0.80, 0.768], [0.20, 0.25, 0.032], {support: top}]
+      bottle1: [bottle, [-0.48, -0.25, 0.768], [0.085, 0.085, 0.22], {support: top}]
+      pen1: [pen, [0.48, -0.25, 0.768], [0.025, 0.15, 0.028], {support: top}]
+
+  tools:
+    room: tool_crib
+    origin: [9.50, 10.00, 0]
+    items:
+      bench: [counter, [0.0, 1.50, 0], [2.40, 0.74, 0.86], {material: steel}]
+      top: [worktop, [0.0, 1.50, 0.86], [2.44, 0.78, 0.05], {material: oak, support: bench}]
+      shelf_e: [shelf, [2.95, 0.20, 0], [0.54, 1.90, 2.05], {rotation: 0}]
+      parts_box: [box, [-0.65, 1.50, 0.91], [0.42, 0.34, 0.24], {material: denim, support: top}]
+      tool_tray: [tray, [0.55, 1.50, 0.91], [0.36, 0.28, 0.06], {support: top}]
+      crib_sign:
+        - sign
+        - [-2.65, 1.90, 1.65]
+        - [1.05, 0.01, 0.48]
+        - material: frost
+          sign: {title: "工具维保与备件室", color: "#3d4c66", lines: ["工具领用请登记"]}
+    used:
+      spare_box: [box, [1.85, -1.35, 0], [0.44, 0.36, 0.32], {material: cardboard, rotation: 10}]
+
+  qc_wall:
+    room: qc_bay
+    origin: [16.50, 10.00, 0]
+    items:
+      qc_cab: [cabinet, [3.05, 0.0, 0], [0.52, 2.10, 1.88], {material: frost}]
+      qc_sign:
+        - sign
+        - [-3.38, 0.40, 1.68]
+        - [0.01, 1.35, 0.68]
+        - material: frost
+          sign:
+            title: "成品抽检与复核区"
+            color: "#225c48"
+            paper: "#f3faf6"
+            lines: ["外观封装完好率检查", "条码与重量复核入库"]
+      qc_bin: [trashcan, [-2.95, 1.55, 0], [0.32, 0.32, 0.56]]
+
+  qc_bench:
+    room: qc_bay
+    origin: [16.45, 10.15, 0]
+    items:
+      top: [desk, [0, 0, 0.78], [1.26, 2.10, 0.05], {material: oak}]
+      leg_n: [pedestal, [0, 0.74, 0], [0.54, 0.18, 0.78], {material: steel}]
+      leg_s: [pedestal, [0, -0.74, 0], [0.54, 0.18, 0.78], {material: steel}]
+      seat1: [chair, [-0.92, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat2: [chair, [-0.92, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 0}]
+      seat3: [chair, [0.92, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+      seat4: [chair, [0.92, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 180}]
+    used:
+      seat1: [chair, [-1.08, 0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: 10}]
+      seat4: [chair, [1.08, -0.525, 0.002], [0.465, 0.464, 0.865], {mass: 5.5, rotation: -170}]
+      sample1: [box, [-0.36, 0.525, 0.83], [0.28, 0.24, 0.18], {material: cardboard, support: top}]
+      sample2: [box, [0.36, -0.525, 0.83], [0.26, 0.24, 0.16], {material: cardboard, support: top}]
+      clip: [book, [-0.36, -0.525, 0.83], [0.20, 0.26, 0.03], {support: top}]
+      mug: [cup, [0.36, 0.525, 0.83], [0.10, 0.10, 0.12], {support: top}]
+
+views:
+  entrance: [[5.25, 3.20, 1.75], [0.50, 3.20, 1.55]]
+  high_bay: [[6.45, 3.85, 1.95], [14.20, 3.65, 1.55]]
+  racks: [[14.50, 4.40, 1.85], [8.80, 1.25, 1.55]]
+  pallet_jack: [[12.60, 3.15, 1.48], [14.75, 1.25, 0.72]]
+  wrapper: [[16.45, 3.85, 1.72], [18.75, 1.65, 1.15]]
+  dispatch: [[1.15, 7.25, 1.54], [3.65, 9.65, 1.10]]
+  tool_crib: [[7.25, 9.25, 1.54], [10.45, 11.15, 1.15]]
+  qc_bay: [[14.15, 8.65, 1.54], [17.15, 10.35, 1.10]]
+  aisle: [[3.20, 3.20, 0.48], [14.50, 4.00, 0.55]]
+  overhead: [[10.00, 6.00, 22.80], [10.00, 6.01, 0.0]]
+
+walk:
+  - [3.20, 3.20, 0]
+  - [8.50, 3.85, 0]
+  - [14.50, 4.00, 10]
+  - [17.20, 4.00, -55]
+  - [17.00, 4.40, 165]
+  - [14.50, 5.20, 90]
+  - [14.50, 9.20, 15]
+
+reuse:
+  rule: around_tables
+  targets:
+    - group: dispatch_desk
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [mug1, log1, bottle1, pen1]
+      gap: 0.06
+      passage: 0.90
+      wall_clearance: 0.90
+      south_clearance: 1.25
+      door_clearance: 1.05
+      setting_offset: 0.13
+      setting_dy: 0.275
+    - group: qc_bench
+      rows: [[seat1, seat2], [seat3, seat4]]
+      settings: [sample1, sample2, clip, mug]
+      gap: 0.06
+      passage: 1.75
+      wall_clearance: 1.10
+      south_clearance: 1.00
+      door_clearance: 0.70
+      setting_offset: 0.045
+  goal: [14.50, 9.20]
+  views: [high_bay, dispatch, qc_bay]

@@ -1,0 +1,163 @@
+{
+  "properties": {
+    "actor_id": {
+      "title": "Actor Id",
+      "type": "string"
+    },
+    "source": {
+      "default": "isaac_people",
+      "enum": [
+        "isaac_people",
+        "mixamo"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "asset_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asset Id"
+    },
+    "behavior": {
+      "default": "social_orca",
+      "enum": [
+        "patrol",
+        "cross_path",
+        "stop_in_doorway",
+        "social_orca"
+      ],
+      "title": "Behavior",
+      "type": "string"
+    },
+    "animation": {
+      "default": "walk",
+      "enum": [
+        "walk",
+        "idle",
+        "wave",
+        "look_around",
+        "sit"
+      ],
+      "title": "Animation",
+      "type": "string"
+    },
+    "floor_index": {
+      "default": 0,
+      "title": "Floor Index",
+      "type": "integer"
+    },
+    "elevation_z": {
+      "default": 0.0,
+      "title": "Elevation Z",
+      "type": "number"
+    },
+    "home_room_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Home Room Id"
+    },
+    "avoid_robot": {
+      "default": true,
+      "title": "Avoid Robot",
+      "type": "boolean"
+    },
+    "speed_mps": {
+      "default": 1.0,
+      "maximum": 3.0,
+      "minimum": 0.0,
+      "title": "Speed Mps",
+      "type": "number"
+    },
+    "waypoints_xy": {
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Waypoints Xy",
+      "type": "array"
+    },
+    "waypoints_xyz": {
+      "items": {
+        "maxItems": 3,
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Waypoints Xyz",
+      "type": "array"
+    },
+    "role": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Role"
+    },
+    "routine": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Routine",
+      "type": "array"
+    },
+    "dwell_by_wp": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Dwell By Wp",
+      "type": "object"
+    },
+    "activity_by_wp": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Activity By Wp",
+      "type": "object"
+    }
+  },
+  "required": [
+    "actor_id"
+  ],
+  "title": "ActorSpec",
+  "type": "object",
+  "$id": "https://sillage.dev/schemas/v1.0/ActorSpec.schema.json"
+}

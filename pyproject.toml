@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sillage"
+version = "0.1.0"
+description = "Sillage: Living Multi-Floor OpenUSD Worlds & Causal Pre/Post-Disaster Data Infrastructure for Embodied AI"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Hansheng LIANG", email = "hansheng.liang@bit.edu.cn" },
+]
+keywords = [
+    "robotics",
+    "embodied-ai",
+    "openusd",
+    "isaac-sim",
+    "simulation",
+    "procedural-generation",
+    "causal-disaster",
+    "search-and-rescue",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pydantic>=2.7.0",
+    "pyyaml>=6.0.1",
+    "numpy>=1.26.0",
+    "h5py>=3.9",
+    "imageio>=2.31",
+    "pillow>=10.0",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+usd = [
+    "usd-core>=24.5",
+]
+dev = [
+    "usd-core>=24.5",
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+sillage = "sillage.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

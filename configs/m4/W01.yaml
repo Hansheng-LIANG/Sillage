@@ -1,0 +1,281 @@
+id: W01
+seed: 410
+style: campus
+styles:
+  campus: {ceiling: 5600, kelvin: 4650, task: 2300, sun: 3400, azimuth: 85}
+  warm: {ceiling: 4500, kelvin: 3650, task: 2000, sun: 3600, azimuth: 130}
+  industrial: {ceiling: 9200, kelvin: 5200, task: 3800, sun: 4200, azimuth: 65}
+  clinical: {ceiling: 8700, kelvin: 5400, task: 3400, sun: 2800, azimuth: 115}
+height: 3.25
+rooms:
+  sleep:
+    type: bedroom
+    polygon: [[0,-1.7],[2.8,-1.7],[2.8,0],[4.6,0],[4.6,6.6],[0,6.6]]
+    floor: interior_tiles
+    wall: painted_plaster_wall
+  bath:
+    type: bathroom
+    polygon: [[2.8,-1.7],[4.6,-1.7],[4.6,0],[2.8,0]]
+    floor: grey_cartago_03
+    wall: white_plaster_02
+  balcony:
+    type: utility_room
+    polygon: [[0,6.6],[4.6,6.6],[4.6,8.25],[0,8.25]]
+    floor: terrazzo_tiles
+    wall: white_plaster_02
+openings:
+  bath: [sleep, bath, [2.8,-0.84], 0.91, closed_pushable]
+  terrace: [sleep, balcony, [2.3,6.6], 2.82, none]
+windows:
+  - [balcony, [2.3,8.25], 4.1, 1.95]
+  - [bath, [3.75,-1.7], 0.84, 1.15]
+spawn: [1.8, -0.2, 0]
+# position of each student's loft module and local facing, in degrees
+stations:
+  A: [0.68, 1.69, 90]
+  B: [0.68, 4.28, 90]
+  C: [3.92, 1.69, -90]
+  D: [3.92, 4.28, -90]
+facing_correction_deg:
+  A: {seat: -90}
+  B: {monitor: 180, seat: 180}
+  C: {monitor: 180}
+  D: {monitor: 180, seat: 180}
+memos:
+  A: {title: "周四  实验", color: "#bf6545", lines: ["带好实验报告", "14 点  工训楼"]}
+  B: {title: "英语听力", color: "#3f7997", lines: ["每日  20 分钟", "周末模拟考"]}
+  D: {title: "羽毛球社", color: "#397254", lines: ["周三  19 时", "体育馆集合"]}
+signs:
+  poster:
+    room: sleep
+    pos: [4.512,5.84,1.526]
+    size: [0.005,0.66,0.83]
+    title: "校园音乐节"
+    color: "#b75531"
+    lines: ["草坪舞台", "周六  18 点", "欢迎参加"]
+  schedule:
+    room: sleep
+    pos: [0.142,5.87,1.10]
+    size: [0.005,0.78,0.63]
+    title: "406    寝室值日表"
+    color: "#216760"
+    lines: ["周一   01   清扫地面", "周二   02   整理阳台", "周三   03   清洁卫浴", "周四   04   清空纸篓", "周五   全宿舍大扫除"]
+  entry_card:
+    room: sleep
+    pos: [1.82,-1.585,1.48]
+    size: [0.43,0.005,0.195]
+    title: "东区  406"
+    color: "#154864"
+  bath_card:
+    room: sleep
+    pos: [3.64,0.081,1.52]
+    size: [0.46,0.004,0.29]
+    title: "节约用水"
+    color: "#276986"
+    lines: ["随手关闭水龙头"]
+labels:
+  - {title: "01  林", color: "#276889"}
+  - {title: "02  周", color: "#a25a35"}
+  - {title: "03  吴", color: "#2c705f"}
+  - {title: "04  程", color: "#4c5475"}
+clutter:
+  A: {pull: 0.22, turn: 13, shift: {keys: [-0.034, 0.18, -6], mouse: [0.014, -0.08, 13]}, extras: [shoes, laundry]}
+  B: {pull: 0.04, turn: -9, extras: [notebook]}
+  C: {pull: 0.13, turn: -15, extras: [shoes, laundry, bowl]}
+  D: {pull: 0.34, turn: 21, shift: {keys: [0.012, -0.058, 7], drink: [-0.045, -0.083, 32]}, extras: [bag, shoes, laundry, bowl]}
+# All furniture offsets below use the station's local frame, Y points to the wall.
+station_parts:
+  deck: [bed, [0,0,1.77], [2.11,1.01,0.085], oak]
+  mattress: [mattress, [0,0,1.855], [2.00,0.91,0.105], linen]
+  wardrobe: [cabinet, [-0.754,0.045,0.01], [0.50,0.76,1.74], oak]
+  work: [desk, [0.203,-0.025,0.736], [1.39,0.74,0.047], oak]
+  side: [desk_panel, [0.88,-0.025,0], [0.036,0.74,0.736], oak]
+  back: [backboard, [0.203,0.37,0.19], [1.39,0.036,1.54], frost]
+  shelf: [bookshelf, [0.201,0.183,1.365], [1.39,0.33,0.035], oak]
+  divider: [divider, [0.52,0.183,1.40], [0.022,0.33,0.37], oak]
+  handle: [handle, [-0.57,-0.355,0.85], [0.025,0.04,0.27], steel]
+  rail: [guard, [-0.24,-0.495,2.275], [1.57,0.036,0.042], steel]
+  lowrail: [guard, [-0.24,-0.495,2.075], [1.57,0.028,0.03], steel]
+  light: [task_light, [0.16,0.055,1.341], [0.82,0.056,0.024], led]
+  ladder: [ladder, [1.011,-0.559,0.0], [0.035,0.043,1.815], steel]
+  ladder_inner: [ladder, [0.651,-0.559,0.0], [0.035,0.043,1.815], steel]
+  drawer: [drawer, [-0.247,-0.056,0.605], [0.44,0.575,0.10], frost]
+posts: [[-1.078,-0.476],[-1.078,0.476],[1.078,-0.476],[1.078,0.476]]
+# category, position, maximum size, yaw, support
+personal:
+  pillow: [pillow, [-0.71,0,1.96], [0.45,0.68,0.19], 0, mattress]
+  quilt: [blanket, [0.23,0,1.96], [1.39,0.855,0.135], 0, mattress]
+  monitor: [monitor, [0.13,0.207,0.783], [0.57,0.216,0.44], 0, work]
+  keys: [keyboard, [0.11,-0.18,0.783], [0.45,0.155,0.041], 0, work]
+  mouse: [mouse, [0.435,-0.19,0.783], [0.074,0.116,0.044], 0, work]
+  drink: [cup, [-0.349,-0.135,0.783], [0.133,0.132,0.145], 0, work]
+  green: [plant, [0.702,0.135,0.783], [0.221,0.213,0.321], 0, work]
+  flask: [bottle, [-0.339,0.142,0.783], [0.094,0.093,0.26], 0, work]
+  fan: [fan, [0.68,0.18,1.4], [0.284,0.243,0.32], 0, shelf]
+  seat: [chair, [0.10,-0.76,0.002], [0.51,0.492,0.815], 180, null]
+  pen: [pen, [-0.214,-0.227,0.783], [0.026,0.146,0.025], 9, work]
+  speaker: [speaker, [0.399,0.174,1.40], [0.125,0.153,0.198], 0, shelf]
+  bin: [trashcan, [-0.335,-0.053,0], [0.24,0.245,0.32], 0, null]
+  book: [book, [-0.365,0.153,1.4], [0.041,0.193,0.266], 0, shelf]
+book_count: [11, 7, 11, 9]
+extras:
+  notebook: [book, [0.654,-0.206,0.783], [0.185,0.244,0.031], -13, work]
+  bowl: [bowl, [-0.073,0.016,0.783], [0.135,0.132,0.088], 2, work]
+  bag: [backpack, [-0.704,-0.72,0], [0.369,0.33,0.46], 21]
+  shoes: [shoe, [0.745,-0.925,0], [0.15,0.296,0.17], 12]
+  laundry: [clothes, [0.226,0.176,1.40], [0.152,0.26,0.175], 0, shelf]
+# shared fixed features
+fixtures:
+  entry: [sleep, door, [1.82,-1.613,0], [1.09,0.046,2.26], oak]
+  knob: [sleep, handle, [2.23,-1.566,1.01], [0.16,0.06,0.032], steel]
+  air: [sleep, air_conditioner, [2.3,6.37,2.54], [1.16,0.24,0.35], frost]
+  vent: [sleep, vent, [2.3,6.246,2.584], [1.04,0.015,0.067], steel]
+  pinboard: [sleep, notice_board, [0.113,5.91,1.04], [0.052,0.97,0.75], oak]
+  window_side: [sleep, partition, [3.26,6.6,0.0], [0.83,0.042,2.12], glass]
+  wash_unit: [balcony, cabinet, [0.55,7.56,0], [0.815,0.72,0.70], oak]
+  mirror: [balcony, mirror, [0.118,7.55,1.21], [0.02,0.69,0.74], mirror]
+  headrail: [sleep, curtain_rail, [2.30,6.218,2.532], [4.38,0.048,0.014], steel]
+  line: [balcony, rail, [2.36,7.75,2.47], [4.29,0.026,0.03], steel]
+  tap_base: [balcony, faucet, [0.223,7.57,0.7], [0.042,0.038,0.382], mirror]
+  tap_arm: [balcony, faucet, [0.345,7.57,1.055], [0.20,0.036,0.027], mirror]
+  tap_tip: [balcony, faucet, [0.43,7.57,1.002], [0.03,0.036,0.052], mirror]
+  strip: [sleep, switch, [2.64,-1.604,1.24], [0.1,0.06,0.14], frost]
+shared:
+  washbasin: [balcony, sink, [0.55,7.56,0.70], [0.69,0.65,0.25], -90, wash_unit]
+  soap: [balcony, bottle, [0.21,7.31,0.70], [0.075,0.08,0.18], 0, wash_unit]
+  spare_towel: [balcony, towel, [1.39,7.75,1.848], [0.56,0.19,0.62], 0]
+  washer: [balcony, washingmachine, [4.05,7.56,0], [0.67,0.69,0.935], 90]
+  wc: [bath, toilet, [3.975,-1.175,0], [0.61,0.73,0.79], 0]
+  towel: [balcony, towel, [3.48,7.75,2.055], [0.42,0.131,0.54], 0]
+  curtain_left: [sleep, curtain, [0.612,6.31,0.21], [0.93,0.234,2.32], 0]
+  curtain_right: [sleep, curtain, [3.974,6.31,0.21], [0.916,0.243,2.32], 0]
+  entry_basket: [sleep, basket, [0.51,-0.98,0], [0.62,0.5,0.46], 0]
+  tree: [sleep, plant, [4.07,5.88,0], [0.53,0.51,1.4], 0]
+views:
+  entrance: [[2.17,-1.18,1.52],[2.3,4,1.34]]
+  reverse: [[2.44,6.21,1.54],[2.25,1.25,1.28]]
+  desk: [[2.22,1.32,1.14],[0.63,1.79,1.135]]
+  study: [[1.48,1.883,1.32],[0.74,1.89,0.79]]
+  bed: [[2.46,3.5,2.34],[0.59,4.32,1.98]]
+  chair: [[2.25,2.64,0.64],[1.32,1.73,0.48]]
+  aisle: [[2.24,0.42,0.48],[2.33,4.9,0.56]]
+  balcony: [[2.75,7.04,1.54],[0.36,7.53,1.03]]
+  laundry: [[2.02,7.11,1.43],[4.08,7.63,1.25]]
+  bath: [[3.07,-0.45,1.44],[4.08,-1.17,0.67]]
+  notice: [[1.58,5.57,1.56],[0.1,5.9,1.42]]
+  overhead: [[2.3,3.28,13.9],[2.3,3.29,0]]
+# Each station has a different use pattern. Positions are local to its loft.
+hdri: polyhaven/paul_lobe_haus_2k.exr
+profiles:
+  A:
+    omit: [green]
+    bedding: denim
+    wall:
+      title: "校历   ·   十二月"
+      color: "#355889"
+      lines: ["一   二   三   四   五   六   日", "       1    2    3    4    5    6", "7    8    9   10   11   12   13", "14   15   16   17   18   19   20", "21   22   23   24   25   26   27"]
+    fixed:
+      pencilpot: [cup, [0.471,0.18,0.783], [0.118,0.114,0.141], -18, work]
+      tower: [speaker, [0.624,0.17,0], [0.242,0.30,0.46], 0]
+      gym: [basket, [-0.795,-0.625,0], [0.39,0.32,0.29], 0]
+    papers:
+      notes:
+        pos: [0.007,-0.232,0.783]
+        size: [0.192,0.259,0.003]
+        angle: -6
+        print:
+          title: "大学物理实验  03"
+          color: "#316283"
+          lines: ["光的衍射与干涉", "一、实验目的", "测量条纹间距", "二、实验记录", "1    2.35    0.21", "2    2.52    0.22", "3    2.73    0.21", "三、误差分析", "_________________"]
+      graph:
+        pos: [0.211,-0.224,0.783]
+        size: [0.202,0.259,0.003]
+        angle: 2
+        print:
+          title: "实验报告"
+          color: "#975135"
+          lines: ["姓名  林    组号 07", "观察与记录", "x / mm     y / mm", "_______________", "_______________", "_______________", "_______________", "_______________", "签字 _________"]
+    stack:
+      origin: [0.696,0.129,0.783]
+      size: [0.205,0.273]
+      books: [["大学物理","#276168",0.028,2],["高等数学","#862d29",0.039,-3],["工程制图","#24529c",0.024,9]]
+    used:
+      flask2: [bottle, [0.571,-0.068,0.783], [0.074,0.072,0.183], 12, work]
+      spare_shoe: [shoe, [0.518,-1.068,0], [0.159,0.275,0.159], -14]
+      backpack: [backpack, [-0.706,-1.12,0], [0.38,0.34,0.465], -24]
+      sportswear: [clothes, [0.231,-0.118,0], [0.34,0.27,0.22], -12]
+  B:
+    omit: [keys, mouse, speaker, flask, monitor, fan]
+    bedding: sage
+    fixed:
+      laptop: [laptop, [0.065,-0.057,0.783], [0.416,0.321,0.29], 0, work]
+      audio: [speaker, [-0.342,0.176,0.783], [0.199,0.166,0.33], 0, work]
+      reading: [lamp, [0.682,0.19,1.40], [0.27,0.26,0.325], -20, shelf]
+      bloom: [plant, [0.247,0.192,1.4], [0.29,0.25,0.353], 20, shelf]
+      slippers: [shoe, [-0.713,-0.654,0], [0.164,0.271,0.135], -7]
+    used:
+      drink2: [bottle, [0.407,0.184,0.783], [0.1,0.099,0.244], -12, work]
+      tea: [cup, [0.427,-0.065,0.783], [0.131,0.131,0.154], 0, work]
+      case: [basket, [0.705,-1.005,0], [0.395,0.396,0.324], -10]
+      jacket: [clothes, [-0.784,-1.015,0], [0.361,0.328,0.163], 8]
+  C:
+    omit: [green, speaker]
+    bedding: cocoa
+    wall: {title: "音乐社  /  现场", color: "#99371e", lines: ["周五   19 时", "南区学生活动中心", "校园乐队专场"]}
+    fixed:
+      audio: [speaker, [0.664,0.147,0.783], [0.179,0.197,0.32], 0, work]
+      left: [speaker, [0.383,0.147,1.4], [0.152,0.163,0.253], 0, shelf]
+      crate: [basket, [0.63,0.1,0], [0.36,0.35,0.339], -3]
+    used:
+      satchel: [backpack, [-0.76,-0.684,0], [0.33,0.33,0.47], 13]
+      shoe2: [shoe, [0.512,-1.024,0], [0.17,0.274,0.131], 19]
+      soda: [bottle, [0.686,-0.132,0.783], [0.076,0.076,0.21], 0, work]
+      coffee: [cup, [0.799,-0.186,0.783], [0.094,0.099,0.129], 17, work]
+  D:
+    papers:
+      snack:
+        pos: [0.708,-0.166,0.783]
+        size: [0.162,0.184,0.042]
+        angle: -12
+        category: snack_box
+        print: {title: "海盐苏打", color: "#c04c24", lines: ["小麦饼干", "原味  150 g"]}
+    omit: [flask, fan]
+    bedding: linen
+    fixed:
+      storage: [basket, [0.708,0.178,1.40], [0.29,0.269,0.244], 0, shelf]
+      lantern: [lamp, [-0.346,0.168,0.783], [0.192,0.182,0.441], -12, work]
+      holdall: [backpack, [0.561,0.124,0], [0.337,0.289,0.44], -8]
+    used:
+      drink2: [bottle, [0.542,0.044,0.783], [0.073,0.072,0.221], -4, work]
+      sneakers: [shoe, [0.99,-1.045,0], [0.148,0.268,0.13], -27]
+common_used:
+  hamper: [sleep, basket, [3.575,5.883,0], [0.353,0.411,0.558], -7]
+  sandals: [sleep, shoe, [2.929,5.745,0], [0.215,0.327,0.178], 20]
+  sandals_right: [sleep, shoe, [3.236,5.952,0], [0.177,0.28,0.162], -17]
+  tote: [sleep, backpack, [0.827,5.781,0], [0.41,0.4,0.533], 9]
+  carryall: [sleep, backpack, [0.802,0.182,0], [0.49,0.336,0.543], -12]
+  towels: [balcony, basket, [3.293,7.64,0], [0.592,0.55,0.518], -8]
+  detergent: [balcony, bottle, [3.915,7.63,0.937], [0.13,0.142,0.265], -2, washer]
+  detergent2: [balcony, bottle, [4.129,7.67,0.937], [0.11,0.103,0.213], 21, washer]
+used_parts:
+  suitcase: [sleep, suitcase, [1.37,2.991,0.048], [0.264,0.42,0.573], denim]
+  trim: [sleep, strap, [1.505,2.991,0.443], [0.009,0.417,0.057], steel]
+  wheel_a: [sleep, caster, [1.42,2.844,0], [0.078,0.061,0.048], steel]
+  wheel_b: [sleep, caster, [1.42,3.146,0], [0.078,0.061,0.048], steel]
+  wheel_c: [sleep, caster, [1.3,2.844,0], [0.078,0.061,0.048], steel]
+  wheel_d: [sleep, caster, [1.3,3.146,0], [0.078,0.061,0.048], steel]
+  pull_a: [sleep, rod, [1.286,2.919,0.621], [0.019,0.021,0.291], mirror]
+  pull_b: [sleep, rod, [1.286,3.063,0.621], [0.019,0.021,0.291], mirror]
+  grip: [sleep, grip, [1.286,2.991,0.912], [0.029,0.182,0.033], steel]
+
+reuse:
+  rule: wall_rows
+  rows: [[A,C],[B,D]]
+  row_start: 0.59
+  end_bay_start: 5.5
+  end_clearance: 1.2
+  min_gap: 0.39
+  wall_offset: 0.68
+  aisle: 0.76
+  goal: [2.3, 7.2]
+  views: [entrance, desk, reverse]

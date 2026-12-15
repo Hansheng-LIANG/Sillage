@@ -1,0 +1,16 @@
+name: door_sequence
+seed: 301
+events:
+  - event_id: open
+    action: door
+    target: /World/Architecture/Door_door_0_hinge
+    at: 1
+    value: 65
+    duration: 3
+  - event_id: close
+    trigger: after
+    condition: open
+    action: door
+    target: /World/Architecture/Door_door_0_hinge
+    value: 0
+    duration: 3
