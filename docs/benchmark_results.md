@@ -28,21 +28,16 @@ Measured on the 3-floor `hospital_clinic` benchmark under PhysX + RTX:
 | **Door-Gated Smoke Diffusion** (`smoke_diffusion`) | Identical smoke source in pharmacy lab connected to 1F corridor via hinged door at `0°` (closed) vs `75°` (open) | Door `0°`: corridor density **0.040** (RGB MAE **0.098**); Door `75°`: corridor density **0.605** (RGB MAE **72.149**) | Real door angle controls optical & depth haze |
 | **Concave Window Glare** (`window_glare`) | Recessed exterior wall normal computed from true 2D room polygon | Outward normal accurately oriented on recessed walls (not bounding box) | Polygon-exact azimuth alignment |
 
-## 3. Visual Showcase
+## 3. Visual Verification Gallery
 
-### Six Aligned Themes — Even Multi-Bay Corridor Lighting & Distinct Architectural Palettes
-![Six Themes Overview](assets/six_themes_corridors.jpg)
+### Whole-Building Modularity & Irregular Multi-Floor Blueprints
+![Whole-Building Modularity](assets/whole_building_modularity.jpg)
 
-### Causal `L1 → L2 → L3` Natural Cross-Floor Collapse (`relocated = 0`, `0.0 mm` Post-Bake Drift)
+### Six Unmistakable Worlds (36 Domain-Specific Room Roles)
+![Six Themes Showcase](assets/six_themes_showcase.jpg)
 
-**Hospital Triage Lobby (`L1` intact vs `L3` after 20 items fell through 2F ceiling breach):**
-![Hospital L1 vs L3](assets/hospital_l1_vs_l3.jpg)
+### Robot-Free SimLife Occupants & Door-Gated 3D Smoke Diffusion
+![Living World & Spatial Fields](assets/living_world_simlife.jpg)
 
-**Hotel Lobby (`L1` brass bellhop cart vs `L3` cart moved during `L2` SimLife + 2F king bed & walnut rack crashed in):**
-![Hotel L1 vs L3](assets/hotel_l1_vs_l3.jpg)
-
-**Dormitory Lobby (`L1` intact vs `L3` tilted study desk & bed creating 98 OBB-recovered crawlable void cells):**
-![Dorm L1 vs L3](assets/dorm_l1_vs_l3.jpg)
-
-### Door-Gated Dynamic Smoke Diffusion (`0°` Closed vs `75°` Open)
-![Smoke Door Control](assets/smoke_door_control.jpg)
+### Causal `L1 → L2 → L3 → L4` Post-Disaster Evolution (`relocated = 0`)
+![Causal Disaster Evolution](assets/causal_disaster_evolution.jpg)
