@@ -1,23 +1,32 @@
 {
   "theme": "office_lab",
-  "skeleton_type": "l_wing",
   "composite_preset": "composite_quake_fire",
   "branches": {
     "normal": {
+      "preset": "normal",
+      "severity": 0.0,
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": null,
+      "void_count": null,
+      "void_penetrations": null,
       "passed": true
     },
     "earthquake": {
+      "preset": "earthquake",
+      "severity": 0.78,
       "dynamic_bodies": 52,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": null,
+      "void_count": 10,
+      "void_penetrations": 0,
       "passed": true
     },
     "fire_outage": {
+      "preset": "fire_outage",
+      "severity": 0.82,
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
@@ -27,16 +36,24 @@
         "mean_transmittance": 0.3229,
         "depth_dropout_ratio": 0.2381
       },
+      "void_count": null,
+      "void_penetrations": null,
       "passed": true
     },
     "flood": {
+      "preset": "flood",
+      "severity": 0.85,
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": null,
+      "void_count": null,
+      "void_penetrations": null,
       "passed": true
     },
     "composite": {
+      "preset": "composite_quake_fire",
+      "severity": 0.8,
       "dynamic_bodies": 52,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
@@ -46,7 +63,15 @@
         "mean_transmittance": 0.3489,
         "depth_dropout_ratio": 0.218
       },
+      "void_count": 10,
+      "void_penetrations": 0,
       "passed": true
     }
+  },
+  "eqa_traceability": {
+    "sample_count": 5,
+    "entity_traceability_rate": 1.0,
+    "traceability_rate": 1.0,
+    "passed": true
   }
 }

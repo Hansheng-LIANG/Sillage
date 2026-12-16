@@ -11,6 +11,7 @@ from copy import deepcopy
 import math
 from typing import Any
 
+from sillage.specs.structure import contains
 from sillage.specs.world_spec import (
     OpeningSpec,
     RoomSpec,
@@ -18,6 +19,7 @@ from sillage.specs.world_spec import (
     SpatialFieldSpec,
     WorldSpec,
 )
+from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.modular.geometry_utils import (
     exterior_wall_outward_normal,
     normal_to_cardinal,
@@ -32,6 +34,37 @@ def _point_in_bounds_xyz(
     (x0, y0, z0), (x1, y1, z1) = bounds_xyz
     x, y, z = xyz
     return x0 <= x <= x1 and y0 <= y <= y1 and z0 <= z <= z1
+
+
+def _point_in_room_zone(
+    xyz: tuple[float, float, float],
+    zone: dict[str, Any],
+    rooms_by_id: dict[str, RoomSpec],
+    *,
+    z_pad_lo: float = 0.10,
+    z_pad_hi: float = 0.50,
+) -> bool:
+    """Test 3D membership against exact room polygon & cutouts (falling back to bbox only if no room polygon)."""
+    b0, b1 = zone["bounds_xyz"]
+    x, y, z = float(xyz[0]), float(xyz[1]), float(xyz[2])
+    if not (float(b0[2]) - z_pad_lo <= z <= float(b1[2]) + z_pad_hi):
+        return False
+    if not (float(b0[0]) <= x <= float(b1[0]) and float(b0[1]) <= y <= float(b1[1])):
+        return False
+    poly = zone.get("polygon_xy")
+    if poly is None:
+        rm = rooms_by_id.get(str(zone.get("room_id") or ""))
+        if rm is not None:
+            poly = outline(rm)
+    if poly:
+        pts = [(float(p[0]), float(p[1])) for p in poly]
+        if not contains(pts, x, y):
+            return False
+    for cut in zone.get("floor_cutouts") or ():
+        (cx0, cy0), (cx1, cy1) = cut
+        if float(cx0) <= x <= float(cx1) and float(cy0) <= y <= float(cy1):
+            return False
+    return True
 
 
 def door_conductance(angle_deg: float, door_mode: str = "closed_pushable") -> float:
@@ -102,11 +135,17 @@ class SpatialFieldEngine:
         self.water_zones: dict[str, dict[str, Any]] = {}
         for f in self.fields:
             if f.channel == "flood_water":
+                rm_host = self.rooms_by_id.get(f.host_unit_id)
+                poly_xy = f.params.get("polygon_xy") or (
+                    [[float(px), float(py)] for px, py in outline(rm_host)] if rm_host is not None else None
+                )
                 self.water_zones[f.field_id] = {
                     "field_id": f.field_id,
                     "floor_index": f.floor_index,
                     "room_id": f.host_unit_id,
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
+                    "polygon_xy": poly_xy,
+                    "floor_cutouts": list(f.params.get("floor_cutouts") or []),
                     "water_depth_m": float(f.params.get("water_depth_m", 0.0)),
                     "water_surface_z_m": float(f.params.get("water_surface_z_m", f.bounds_xyz[0][2])),
                     "drag_coeff": float(f.params.get("drag_coeff", 0.0)),
@@ -123,6 +162,8 @@ class SpatialFieldEngine:
                     "floor_index": f.floor_index,
                     "room_id": f.host_unit_id,
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
+                    "polygon_xy": f.params.get("polygon_xy"),
+                    "floor_cutouts": list(f.params.get("floor_cutouts") or []),
                     "friction_static": float(f.params.get("friction_static", 0.25)),
                     "friction_dynamic": float(f.params.get("friction_dynamic", 0.20)),
                     "active": True,
@@ -256,9 +297,13 @@ class SpatialFieldEngine:
                 continue
             if floor_index is not None and int(patch["floor_index"]) != int(floor_index):
                 continue
-            b0, b1 = patch["bounds_xyz"]
-            bounds = ((float(b0[0]), float(b0[1]), float(b0[2])), (float(b1[0]), float(b1[1]), float(b1[2])))
-            if _point_in_bounds_xyz(xyz, bounds):
+            if patch.get("polygon_xy"):
+                hit = _point_in_room_zone(xyz, patch, self.rooms_by_id, z_pad_lo=0.0, z_pad_hi=0.0)
+            else:
+                b0, b1 = patch["bounds_xyz"]
+                bounds = ((float(b0[0]), float(b0[1]), float(b0[2])), (float(b1[0]), float(b1[1]), float(b1[2])))
+                hit = _point_in_bounds_xyz(xyz, bounds)
+            if hit:
                 return {
                     "friction_static": float(patch["friction_static"]),
                     "friction_dynamic": float(patch["friction_dynamic"]),
@@ -285,9 +330,7 @@ class SpatialFieldEngine:
         for wz in self.water_zones.values():
             if floor_index is not None and int(wz["floor_index"]) != int(floor_index):
                 continue
-            b0, b1 = wz["bounds_xyz"]
-            bounds = ((float(b0[0]), float(b0[1]), float(b0[2]) - 0.10), (float(b1[0]), float(b1[1]), float(b1[2]) + 0.50))
-            if _point_in_bounds_xyz(xyz, bounds):
+            if _point_in_room_zone(xyz, wz, self.rooms_by_id, z_pad_lo=0.10, z_pad_hi=0.50):
                 return {
                     "flooded": wz["water_depth_m"] > 0.004,
                     "water_depth_m": float(wz["water_depth_m"]),

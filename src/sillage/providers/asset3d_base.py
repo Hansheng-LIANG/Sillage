@@ -39,6 +39,8 @@ class PhysicsIngestGateResult:
     face_count: int
     cache_manifest_path: Path
     qa_passed: bool = True
+    mesh_parsed: bool = True
+    used_placeholder_box: bool = False
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -55,6 +57,8 @@ class PhysicsIngestGateResult:
             "face_count": self.face_count,
             "cache_manifest_path": str(self.cache_manifest_path),
             "qa_passed": self.qa_passed,
+            "mesh_parsed": self.mesh_parsed,
+            "used_placeholder_box": self.used_placeholder_box,
             "warnings": self.warnings,
         }
 
@@ -251,7 +255,7 @@ def _load_mesh_verts_faces(mesh_path: Path, up_axis: str = "Y") -> tuple[list[tu
         except Exception as exc:
             warnings.append(f"trimesh_load_fallback:{exc}")
 
-    if up_axis.upper() == "Y" and verts:
+    if (up_axis or "Y").upper() == "Y" and verts:
         # Rotate +90 deg around X: (x, y, z)_Y-up -> (x, -z, y)_Z-up
         verts = [(x, -z, y) for (x, y, z) in verts]
     return verts, faces, warnings
@@ -322,8 +326,10 @@ def ingest_generated_mesh(
     usd_path = asset_dir / f"{asset_id}.usd"
 
     verts, faces, warnings = _load_mesh_verts_faces(src_path, up_axis=bundle.up_axis)
+    mesh_parsed = bool(verts and faces)
+    used_placeholder_box = False
 
-    if verts:
+    if mesh_parsed:
         xs = [v[0] for v in verts]
         ys = [v[1] for v in verts]
         zs = [v[2] for v in verts]
@@ -356,7 +362,9 @@ def ingest_generated_mesh(
         )
         bottom_z = round(min(v[2] for v in norm_verts), 6)
     else:
-        # Procedural box fallback when trimesh/GLB parser isn't available
+        # Procedural box placeholder when mesh is empty or parser failed (explicitly fails QA!)
+        used_placeholder_box = True
+        warnings.append("empty_or_unparsed_mesh_placeholder_fallback")
         size_xyz = tuple(round(float(v), 4) for v in (bundle.target_size_xyz or (0.6, 0.6, bundle.target_height_m or 0.8)))
         hx, hy, hz = size_xyz[0] * 0.5, size_xyz[1] * 0.5, size_xyz[2]
         norm_verts = [
@@ -428,7 +436,9 @@ def ingest_generated_mesh(
         vertex_count=len(norm_verts),
         face_count=len(faces),
         cache_manifest_path=manifest_path,
-        qa_passed=(abs(bottom_z) <= 1e-4 and all(s > 0.01 for s in size_xyz)),
+        qa_passed=(mesh_parsed and not used_placeholder_box and abs(bottom_z) <= 1e-4 and all(s > 0.01 for s in size_xyz)),
+        mesh_parsed=mesh_parsed,
+        used_placeholder_box=used_placeholder_box,
         warnings=warnings,
     )
     manifest_path.write_text(json.dumps(res.to_dict(), indent=2), encoding="utf-8")

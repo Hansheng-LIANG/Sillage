@@ -306,12 +306,21 @@ def _compile_scene_graph_to_spec(
                 target_size_xyz=(sx, sy, sz),
                 seed=seed + len(ingested_assets) * 13,
             )
-            ingested_assets.append(gate_res)
-            asset_id = gate_res.asset_id
-            extra_attrs["generated_usd_path"] = str(gate_res.usd_path)
-            extra_attrs["physics_ingest_qa"] = gate_res.to_dict()
-            if gate_res.support_surfaces:
-                extra_attrs["support_top_z"] = round(gate_res.support_surfaces[0]["z_m"], 4)
+            if gate_res.qa_passed and not gate_res.used_placeholder_box:
+                ingested_assets.append(gate_res)
+                asset_id = gate_res.asset_id
+                extra_attrs["generated_usd_path"] = str(gate_res.usd_path)
+                extra_attrs["physics_ingest_qa"] = gate_res.to_dict()
+                if gate_res.support_surfaces:
+                    extra_attrs["support_top_z"] = round(gate_res.support_surfaces[0]["z_m"], 4)
+            else:
+                extra_attrs["physics_ingest_qa"] = gate_res.to_dict()
+                extra_attrs["generated_3d_rejected"] = True
+                if registry is not None:
+                    cands = [e for e in getattr(registry, "entries", []) if getattr(e, "category", "") == obj.category]
+                    if cands:
+                        asset_id = cands[0].asset_id
+                        registry_matches += 1
         elif registry is not None:
             # Retrieve matching local asset from registry by category & closest footprint
             cands = [e for e in getattr(registry, "entries", []) if getattr(e, "category", "") == obj.category]

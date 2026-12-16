@@ -236,39 +236,59 @@ def _build_disturbance_env_layer(
             metallic=0.04,
             opacity=0.72,
         )
+        from sillage.worldgen.compiler.geometry import outline as _room_outline
+        from sillage.worldgen.damage.operators.flood_water import decompose_room_floor_rects
+
+        rooms_by_id_env = {r.room_id: r for r in spec.structure.rooms}
         for wf in flood_fields:
             depth_m = float(wf.params.get("water_depth_m", 0.0))
             if depth_m <= 0.004:
                 continue
             (x0, y0, z0), (x1, y1, _z1) = wf.bounds_xyz
-            sx, sy = max(0.2, x1 - x0 - 0.14), max(0.2, y1 - y0 - 0.14)
-            cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
             surf_z = float(wf.params.get("water_surface_z_m", z0 + depth_m))
-            sheet = _create_box_mesh(
-                stage,
-                f"/World/Disturbances/WaterSurfaces/{wf.field_id}",
-                center=(cx, cy, surf_z - 0.004),
-                size=(sx, sy, 0.008),
-                visual_mat=water_mat,
-                collider=False,
-            )
-            sp = sheet.GetPrim()
-            sp.SetCustomDataByKey("water_depth_m", round(depth_m, 4))
-            sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
-            sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
-            sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
-            # Receding wet-stain rim along room perimeter walls
+            rm_env = rooms_by_id_env.get(str(wf.host_unit_id))
+            sub_rects = decompose_room_floor_rects(spec, rm_env) if rm_env is not None else [((x0, y0), (x1, y1))]
+            if not sub_rects:
+                sub_rects = [((x0, y0), (x1, y1))]
+            for r_idx, ((rx0, ry0), (rx1, ry1)) in enumerate(sub_rects):
+                rsx = max(0.06, (rx1 - rx0) - 0.04)
+                rsy = max(0.06, (ry1 - ry0) - 0.04)
+                rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+                prim_name = wf.field_id if len(sub_rects) == 1 else f"{wf.field_id}_part_{r_idx}"
+                sheet = _create_box_mesh(
+                    stage,
+                    f"/World/Disturbances/WaterSurfaces/{prim_name}",
+                    center=(rcx, rcy, surf_z - 0.004),
+                    size=(rsx, rsy, 0.008),
+                    visual_mat=water_mat,
+                    collider=False,
+                )
+                sp = sheet.GetPrim()
+                sp.SetCustomDataByKey("water_depth_m", round(depth_m, 4))
+                sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
+                sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
+                sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
+            # Receding wet-stain rim strictly along actual room polygon edges
             stain_h = max(depth_m + 0.08, float(wf.params.get("wet_stain_height_m", depth_m + 0.12)))
-            for side_tag, sc, ss in (
-                ("N", (cx, y1 - 0.075, z0 + stain_h * 0.5), (sx, 0.012, stain_h)),
-                ("S", (cx, y0 + 0.075, z0 + stain_h * 0.5), (sx, 0.012, stain_h)),
-                ("E", (x1 - 0.075, cy, z0 + stain_h * 0.5), (0.012, sy, stain_h)),
-                ("W", (x0 + 0.075, cy, z0 + stain_h * 0.5), (0.012, sy, stain_h)),
-            ):
+            poly_edges = _room_outline(rm_env) if rm_env is not None else [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            n_pe = len(poly_edges)
+            for e_idx in range(n_pe):
+                ax, ay = poly_edges[e_idx]
+                bx, by = poly_edges[(e_idx + 1) % n_pe]
+                elen = math.hypot(bx - ax, by - ay)
+                if elen < 0.15:
+                    continue
+                mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+                if abs(by - ay) < 1e-3:
+                    ss = (max(0.10, elen - 0.08), 0.014, stain_h)
+                elif abs(bx - ax) < 1e-3:
+                    ss = (0.014, max(0.10, elen - 0.08), stain_h)
+                else:
+                    continue
                 _create_box_mesh(
                     stage,
-                    f"/World/Disturbances/WaterSurfaces/{wf.field_id}_wet_{side_tag}",
-                    center=sc,
+                    f"/World/Disturbances/WaterSurfaces/{wf.field_id}_wet_e{e_idx}",
+                    center=(mx, my, z0 + stain_h * 0.5),
                     size=ss,
                     visual_mat=wet_mat,
                     collider=False,

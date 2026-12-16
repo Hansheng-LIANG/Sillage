@@ -1,0 +1,700 @@
+"""Dedicated regression suite encoding all 16 Astra review findings (P1-01..P1-10, P2-11..P2-16)."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from sillage.assets.providers.base import RawAssetBundle
+from sillage.assets.registry import AssetRegistry
+from sillage.authoring.editor import SpecPatch, WorldEditor
+from sillage.exporters import (
+    export_eqa_jsonl_dataset,
+    export_trajectory_hdf5,
+    verify_eqa_evidence_traceability,
+)
+from sillage.providers.asset3d_base import ingest_generated_mesh
+from sillage.queries.offline import (
+    OfflineWorldQuery,
+    diff_branches,
+    diff_loaded_branches,
+    diff_loaded_worlds,
+)
+from sillage.runtime.branching import (
+    BranchManager,
+    InterventionSpec,
+    verify_counterfactual_isolation,
+)
+from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
+from sillage.runtime.world_env import WorldEnv
+from sillage.specs.structure import contains
+from sillage.specs.world_spec import PropSpec, WorldSpec
+from sillage.worldgen.compiler.geometry import outline
+from sillage.worldgen.damage.operators import (
+    extract_locomotion_recon_voids,
+    plan_composite_disaster,
+    solve_flood_water_depths,
+    verify_recon_voids_on_usd,
+)
+from sillage.worldgen.damage.operators.flood_water import _polygon_area_m2
+from sillage.worldgen.indoor_compiler import compile_indoor_world
+from sillage.worldgen.life_traces import apply_life_traces
+from sillage.worldgen.modular.building_v2 import build_v2_building
+from sillage.worldgen.navigation.traversability3d import classify_point_3d
+
+
+def _quick_building(theme: str = "hospital_clinic", num_floors: int = 2, seed: int = 19001) -> WorldSpec:
+    spec, _ = build_v2_building(theme=theme, num_floors=num_floors, seed=seed, reverse_infer_from_shell=False)
+    return spec
+
+
+# ---------------------------------------------------------------------------
+# P1-01: Branch directory safety, no unmanaged deletion, no split-brain mix
+# ---------------------------------------------------------------------------
+def test_p1_01_branch_safety_and_no_split_brain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=1, seed=19001)
+    l2_dir = tmp_path / "l2_base"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l2_dir)
+
+    branches_root = tmp_path / "branches"
+    bm = BranchManager(l2_dir, branches_root, registry=AssetRegistry([]))
+
+    # 1. Path traversal & parent L2 overlap rejected
+    with pytest.raises(ValueError):
+        bm.fork_branch("../escape", disaster="normal")
+    with pytest.raises(ValueError):
+        bm.fork_branch("a/b", disaster="normal")
+    bm_overlap = BranchManager(l2_dir, tmp_path, registry=AssetRegistry([]))
+    with pytest.raises(ValueError):
+        bm_overlap.fork_branch("l2_base", disaster="normal", overwrite=True)
+
+    # 2. Unmanaged existing directory MUST NOT be deleted even with overwrite=True
+    unmanaged = branches_root / "user_files"
+    unmanaged.mkdir(parents=True, exist_ok=True)
+    sentinel = unmanaged / "important.txt"
+    sentinel.write_text("keep me", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        bm.fork_branch("user_files", disaster="normal", overwrite=True)
+    assert sentinel.read_text(encoding="utf-8") == "keep me"
+
+    # 3. Managed branch refuses accidental duplicate unless overwrite=True
+    _, rec_comp = bm.fork_branch("exp1", disaster="earthquake", severity=0.7, compile_usd=True)
+    assert (Path(rec_comp.branch_dir) / "world.usda").is_file()
+    assert (Path(rec_comp.branch_dir) / "recon_voids.json").is_file()
+    with pytest.raises(FileExistsError):
+        bm.fork_branch("exp1", disaster="flood", severity=0.8, compile_usd=False)
+
+    # 4. Atomic rollback on compile failure preserves existing branch untouched
+    from sillage.worldgen import indoor_compiler as ic
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated compile crash")
+
+    monkeypatch.setattr(ic, "compile_indoor_world", _boom)
+    with pytest.raises(RuntimeError, match="simulated compile crash"):
+        bm.fork_branch("exp1", disaster="flood", severity=0.8, compile_usd=True, overwrite=True)
+    assert (Path(rec_comp.branch_dir) / "world.usda").is_file()
+    assert (Path(rec_comp.branch_dir) / "branch_meta.json").is_file()
+    monkeypatch.undo()
+
+    # 5. Overwriting compiled branch with compile_usd=False removes stale USD/manifest/voids (no split-brain!)
+    _, rec_spec = bm.fork_branch("exp1", disaster="flood", severity=0.8, compile_usd=False, overwrite=True)
+    bdir = Path(rec_spec.branch_dir)
+    assert (bdir / "source_spec.yaml").is_file()
+    assert not (bdir / "world.usda").exists()
+    assert not (bdir / "world_spec.yaml").exists()
+    assert not (bdir / "world_manifest.json").exists()
+    assert not (bdir / "recon_voids.json").exists()
+
+    # 6. set_curriculum uses distinct branch IDs for distinct rooms/seeds (no silent collision!)
+    _, b_init = bm.fork_branch("base_run", disaster="normal", severity=0.0, compile_usd=True)
+    f0_rooms = [r.room_id for r in spec.structure.rooms if r.floor_index == 0 and r.room_type not in ("corridor", "stairwell")]
+    env = WorldEnv(b_init.branch_dir)
+    env.load(stage_only=True)
+    env.reset()
+    c1 = env.set_curriculum(0.6, disaster_preset="flood", branch_manager=bm, target_room_id=f0_rooms[0], seed=101)
+    c2 = env.set_curriculum(0.6, disaster_preset="flood", branch_manager=bm, target_room_id=f0_rooms[-1], seed=202)
+    assert c1["branch_id"] != c2["branch_id"]
+    env.close()
+
+
+# ---------------------------------------------------------------------------
+# P1-02: Realtime terrain slice reflects live USD transforms & reset() restore
+# ---------------------------------------------------------------------------
+def test_p1_02_live_terrain_slice_tracks_stage_moves_and_reset(tmp_path: Path) -> None:
+    from pxr import Gf, Usd, UsdGeom
+
+    spec = _quick_building("hospital_clinic", num_floors=1, seed=19002)
+    corr = next(r for r in spec.structure.rooms if r.room_type == "corridor" and r.floor_index == 0)
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    cx0 = round(x0 + 1.5, 3)
+    cy0 = round(0.5 * (y0 + y1), 3)
+    cx1 = round(min(x1 - 1.0, cx0 + 2.0), 3)
+    assert cx1 - cx0 >= 1.5
+
+    # Remove existing props in corridor and place one pushable wheelchair at (cx0, cy0)
+    spec.props = [p for p in spec.props if p.room_id != corr.room_id]
+    spec.props.append(
+        PropSpec(
+            prop_id="live_test_wheelchair",
+            category="wheelchair",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(cx0, cy0, corr.elevation_z, 0.0),
+            physics_mode="dynamic_pushable",
+            attributes={"size_xyz": [0.75, 0.65, 0.85]},
+        )
+    )
+    wdir = tmp_path / "live_slice_world"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=wdir)
+
+    env = WorldEnv(wdir)
+    env.load(stage_only=True)
+    env.reset()
+
+    # Before moving: old position blocked/pushable (~0.85m obstacle), target position clear (0m)
+    sl_old_0 = env.query_local_elevation_and_clearance_slice((cx0, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    sl_new_0 = env.query_local_elevation_and_clearance_slice((cx1, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    mid = sl_old_0["shape_yx"][0] // 2
+    assert sl_old_0["traversability_tier"][mid][mid] != "clear"
+    assert sl_old_0["max_obstacle_height_m"] >= 0.70
+    assert sl_new_0["traversability_tier"][mid][mid] == "clear"
+    assert sl_new_0["max_obstacle_height_m"] == 0.0
+
+    # Translate wheelchair +2m in USD session layer (exact Astra repro!)
+    prim = env.stage.GetPrimAtPath("/World/Props/live_test_wheelchair")
+    assert prim.IsValid()
+    with Usd.EditContext(env.stage, env.stage.GetSessionLayer()):
+        xf = UsdGeom.Xformable(prim)
+        for op in xf.GetOrderedXformOps():
+            if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                cur_t = op.Get()
+                op.Set(Gf.Vec3d(cx1, cy0, float(cur_t[2])))
+                break
+
+    sl_old_1 = env.query_local_elevation_and_clearance_slice((cx0, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    sl_new_1 = env.query_local_elevation_and_clearance_slice((cx1, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    assert sl_old_1["traversability_tier"][mid][mid] == "clear"
+    assert sl_old_1["max_obstacle_height_m"] == 0.0
+    assert sl_new_1["traversability_tier"][mid][mid] != "clear"
+    assert sl_new_1["max_obstacle_height_m"] >= 0.70
+
+    # reset() must restore wheelchair back to (cx0, cy0)
+    env.reset()
+    sl_old_2 = env.query_local_elevation_and_clearance_slice((cx0, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    sl_new_2 = env.query_local_elevation_and_clearance_slice((cx1, cy0), floor_index=0, radius_m=0.25, resolution_m=0.25)
+    assert sl_old_2["traversability_tier"][mid][mid] != "clear"
+    assert sl_new_2["traversability_tier"][mid][mid] == "clear"
+    env.close()
+
+
+# ---------------------------------------------------------------------------
+# P1-03: query_reachability returns real clear / low_clearance / blocked results
+# ---------------------------------------------------------------------------
+def test_p1_03_query_reachability_all_tiers(tmp_path: Path) -> None:
+    spec = _quick_building("dorm_apartment", num_floors=1, seed=19003)
+    corr = next(r for r in spec.structure.rooms if r.room_type == "corridor" and r.floor_index == 0)
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    cy = round(0.5 * (y0 + y1), 3)
+    spec.props = [p for p in spec.props if p.room_id != corr.room_id]
+
+    # 1. Unobstructed 1.2 m corridor segment -> standing MUST be reachable!
+    w_clear = tmp_path / "w_clear"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=w_clear)
+    q_clear = OfflineWorldQuery(w_clear)
+    s_xy = (x0 + 1.0, cy)
+    g_xy = (x0 + 2.2, cy)
+    r_stand = q_clear.query_reachability(s_xy, g_xy, posture="standing", floor_index=0)
+    assert r_stand["reachable"] is True
+    assert r_stand["min_required_tier"] == "clear"
+    assert r_stand["required_tier"] == "clear"
+    assert r_stand["path_length_m"] is not None and 1.0 <= r_stand["path_length_m"] <= 1.6
+    assert r_stand["weighted_cost_m"] is not None
+    assert sum(r_stand["tiers"].values()) > 0
+
+    # 2. Overhead beam spanning full corridor width at z=0.85..1.45 -> standing blocked, prone reachable!
+    spec_low = spec.model_copy(deep=True)
+    spec_low.props.append(
+        PropSpec(
+            prop_id="low_beam_barrier",
+            category="slab_debris",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(x0 + 1.6, cy, 0.85, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.40, max(1.0, y1 - y0), 0.60]},
+        )
+    )
+    w_low = tmp_path / "w_low"
+    compile_indoor_world(spec_low, registry=AssetRegistry([]), output_dir=w_low)
+    q_low = OfflineWorldQuery(w_low)
+    r_low_stand = q_low.query_reachability(s_xy, g_xy, posture="standing", floor_index=0)
+    r_low_prone = q_low.query_reachability(s_xy, g_xy, posture="prone", floor_index=0)
+    assert r_low_stand["reachable"] is False
+    assert r_low_prone["reachable"] is True
+    assert r_low_prone["min_required_tier"] == "low_clearance"
+    assert r_low_prone["weighted_cost_m"] > r_low_prone["path_length_m"]
+
+    # 3. Full-height solid wall barrier -> all postures blocked
+    spec_blk = spec.model_copy(deep=True)
+    spec_blk.props.append(
+        PropSpec(
+            prop_id="solid_rubble_wall",
+            category="slab_debris",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(x0 + 1.6, cy, 0.0, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.50, max(1.0, y1 - y0), 2.2]},
+        )
+    )
+    w_blk = tmp_path / "w_blk"
+    compile_indoor_world(spec_blk, registry=AssetRegistry([]), output_dir=w_blk)
+    q_blk = OfflineWorldQuery(w_blk)
+    assert q_blk.query_reachability(s_xy, g_xy, posture="standing", floor_index=0)["reachable"] is False
+    assert q_blk.query_reachability(s_xy, g_xy, posture="prone", floor_index=0)["reachable"] is False
+    assert q_blk.query_reachability(s_xy, g_xy, posture="prone", floor_index=0)["min_required_tier"] == "blocked"
+
+
+# ---------------------------------------------------------------------------
+# P1-04: Self-diff on baked post-disaster L3 world reports strictly 0 changes
+# ---------------------------------------------------------------------------
+def test_p1_04_self_diff_on_l3_world_is_zero(tmp_path: Path) -> None:
+    # 1. Test against bundled L3_natural_d7 in either Data-Infra or Sillage layout
+    root_p = Path(__file__).resolve().parents[1]
+    demo_l3 = next(
+        (p for p in (root_p / "demo_data" / "L3_natural_d7", root_p / "Sillage" / "demo_data" / "L3_natural_d7") if (p / "world_manifest.json").is_file()),
+        None,
+    )
+    if demo_l3 is not None:
+        q_demo = OfflineWorldQuery(demo_l3)
+        d_demo = diff_loaded_worlds(q_demo, q_demo)
+        assert d_demo["changed_object_count"] == 0, f"Self-diff non-zero on L3_natural_d7: {d_demo['objects'][:3]}"
+        assert d_demo["cross_floor_falls_count"] == 0
+        db_demo = diff_loaded_branches(q_demo, q_demo)
+        assert db_demo["changed_object_count"] == 0
+        assert db_demo["affected_rooms"] == []
+
+    # 2. Test on freshly generated earthquake world with debris + slanted slab + tilted objects
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=19004)
+    l3_spec, plan = plan_composite_disaster(spec, "earthquake", severity=0.8, seed=19004)
+    w_l3 = tmp_path / "l3_self"
+    compile_indoor_world(l3_spec, registry=AssetRegistry([]), output_dir=w_l3)
+    (w_l3 / "causal_damage_manifest.json").write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    q_l3 = OfflineWorldQuery(w_l3)
+    d_self = diff_loaded_worlds(q_l3, q_l3)
+    assert d_self["changed_object_count"] == 0
+    assert d_self["objects"] == []
+    assert d_self["cross_floor_falls_count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# P1-05: Per-effect causal attribution never blames door for debris/elevator
+# ---------------------------------------------------------------------------
+def test_p1_05_causal_attribution_per_effect_accuracy(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=19005)
+    door_op = next(o for o in spec.structure.openings if "exterior" not in o.connects and o.door_mode == "closed_pushable")
+    target_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(spec, tmp_path / "branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=19005)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=target_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=19005,
+    )
+
+    diff = diff_branches(b_norm.branch_dir, b_comp.branch_dir)
+    edges = diff["causal_attribution_edges"]
+    assert len(edges) >= diff["changed_object_count"]  # No [:60] truncation
+
+    obj_edges = [e for e in edges if e["effect_type"].startswith("object:")]
+    assert len(obj_edges) >= 5
+    # Debris & earthquake objects MUST NOT be attributed to door_angle!
+    assert not any("door_angle" in e["cause"] for e in obj_edges), f"Door falsely blamed for debris: {obj_edges[:5]}"
+    assert any("earthquake" in e["cause"] for e in obj_edges)
+
+    # Power outage & elevator fault MUST NOT be attributed to door_angle!
+    power_edges = [e for e in edges if e["effect_type"] in ("field:power_outage", "field:light_factor", "elevator_fault")]
+    assert len(power_edges) >= 2
+    assert not any("door_angle" in e["cause"] for e in power_edges), f"Door falsely blamed for power/elevator: {power_edges[:5]}"
+    assert any("power_outage" in e["cause"] for e in power_edges)
+
+    # Smoke diffusion SHOULD include both fire_smoke event AND door_angle intervention!
+    smoke_edges = [e for e in edges if e["effect_type"] == "field:smoke_density"]
+    assert any("fire_smoke" in e["cause"] for e in smoke_edges)
+    assert any("door_angle" in e["cause"] for e in smoke_edges)
+
+
+# ---------------------------------------------------------------------------
+# P1-06: Visibility blocks through solid ceilings/walls/closed doors (USD-verified)
+# ---------------------------------------------------------------------------
+def test_p1_06_visibility_blocks_through_ceilings_walls_and_closed_doors(tmp_path: Path) -> None:
+    from pxr import Usd, UsdGeom
+
+    spec = _quick_building("dorm_apartment", num_floors=2, seed=19006)
+    wdir = tmp_path / "vis_world"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=wdir)
+    q = OfflineWorldQuery(wdir)
+
+    corr_f0 = next(r for r in spec.structure.rooms if r.floor_index == 0 and r.room_type == "corridor")
+    (x0, y0), (x1, y1) = corr_f0.bounds_xy
+    cam_pose = (x0 + 0.5, 0.5 * (y0 + y1), corr_f0.elevation_z + 1.45)
+    # Look diagonally upward toward upper-floor rooms!
+    lookat = (x1 - 0.5, 0.5 * (y0 + y1), corr_f0.elevation_z + 3.8)
+    vis = q.query_visibility(cam_pose, lookat, fov_deg=90.0, max_range_m=18.0)
+
+    # No upper-floor object located behind an intact slab should be reported visible!
+    for oid in vis["visible_object_ids"]:
+        obj = q.objects_by_id[oid]
+        rm_obj = q.rooms_by_id.get(obj.room_id)
+        if rm_obj is not None and rm_obj.floor_index >= 1:
+            assert rm_obj.room_type in ("stairwell", "atrium"), f"Saw F1+ object {oid} through solid slab!"
+
+    # Independent USD floor/ceiling mesh intersection check: confirm 0 visible rays pierce solid slabs
+    arch_stage = Usd.Stage.Open(str(wdir / "01_architecture.usd"))
+    slab_planes: list[tuple[float, tuple[float, float, float], tuple[float, float, float]]] = []
+    for prim in arch_stage.Traverse():
+        if not prim.IsA(UsdGeom.Mesh):
+            continue
+        pname = str(prim.GetPath()).lower()
+        if "floor" in pname or "ceil" in pname:
+            pts = UsdGeom.Mesh(prim).GetPointsAttr().Get()
+            if pts:
+                xs = [float(p[0]) for p in pts]
+                ys = [float(p[1]) for p in pts]
+                zs = [float(p[2]) for p in pts]
+                if max(zs) - min(zs) <= 0.35:
+                    slab_planes.append((0.5 * (min(zs) + max(zs)), (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))))
+
+    for oid in vis["visible_object_ids"]:
+        obj = q.objects_by_id[oid]
+        oc = (0.5 * (obj.aabb_min[0] + obj.aabb_max[0]), 0.5 * (obj.aabb_min[1] + obj.aabb_max[1]), 0.5 * (obj.aabb_min[2] + obj.aabb_max[2]))
+        dz = oc[2] - cam_pose[2]
+        if abs(dz) < 1e-4:
+            continue
+        for zp, mn, mx in slab_planes:
+            t = (zp - cam_pose[2]) / dz
+            if 0.03 < t < 0.97:
+                ix = cam_pose[0] + t * (oc[0] - cam_pose[0])
+                iy = cam_pose[1] + t * (oc[1] - cam_pose[1])
+                assert not (mn[0] + 0.05 <= ix <= mx[0] - 0.05 and mn[1] + 0.05 <= iy <= mx[1] - 0.05), (
+                    f"Visible object {oid} ray pierced USD slab at z={zp:.3f} ({ix:.2f}, {iy:.2f})"
+                )
+
+    # Closed door blocks object in adjacent room; opening that door unblocks it
+    door = next(o for o in spec.structure.openings if "exterior" not in o.connects and corr_f0.room_id in o.connects and o.door_mode == "closed_pushable")
+    adj_rid = next(cid for cid in door.connects if cid != corr_f0.room_id)
+    adj_rm = q.rooms_by_id[adj_rid]
+    # Place target prop directly in front of the doorway inside adj_rm
+    dx_in = (0.5 * (adj_rm.bounds_xy[0][0] + adj_rm.bounds_xy[1][0])) - door.center_xy[0]
+    dy_in = (0.5 * (adj_rm.bounds_xy[0][1] + adj_rm.bounds_xy[1][1])) - door.center_xy[1]
+    dnorm = max(1e-4, math.hypot(dx_in, dy_in))
+    ux, uy = dx_in / dnorm, dy_in / dnorm
+    spec_door_closed = spec.model_copy(deep=True)
+    spec_door_closed.props = [
+        PropSpec(
+            prop_id="door_test_target",
+            category="chair",
+            room_id=adj_rid,
+            placement="explicit",
+            pose_xyz_yaw=(door.center_xy[0] + ux * 0.9, door.center_xy[1] + uy * 0.9, adj_rm.elevation_z, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.5, 0.5, 0.9]},
+        )
+    ]
+    for o in spec_door_closed.structure.openings:
+        if o.opening_id == door.opening_id:
+            o.initial_angle_deg = 0.0
+    w_dc = tmp_path / "w_door_closed"
+    compile_indoor_world(spec_door_closed, registry=AssetRegistry([]), output_dir=w_dc)
+    cam_door = (door.center_xy[0] - ux * 0.9, door.center_xy[1] - uy * 0.9, corr_f0.elevation_z + 1.0)
+    tgt_door = (door.center_xy[0] + ux * 0.9, door.center_xy[1] + uy * 0.9, adj_rm.elevation_z + 0.45)
+    v_closed = OfflineWorldQuery(w_dc).query_visibility(cam_door, tgt_door)
+    assert "door_test_target" not in v_closed["visible_object_ids"]
+    assert any(b.startswith("door:") for b in v_closed["occluded_by"].get("door_test_target", []))
+
+    spec_door_open = spec_door_closed.model_copy(deep=True)
+    for o in spec_door_open.structure.openings:
+        if o.opening_id == door.opening_id:
+            o.initial_angle_deg = 80.0
+    w_do = tmp_path / "w_door_open"
+    compile_indoor_world(spec_door_open, registry=AssetRegistry([]), output_dir=w_do)
+    v_open = OfflineWorldQuery(w_do).query_visibility(cam_door, tgt_door)
+    assert "door_test_target" in v_open["visible_object_ids"]
+
+
+# ---------------------------------------------------------------------------
+# P1-07: EQA per-world entity scoping & frame/viewpoint negative controls
+# ---------------------------------------------------------------------------
+def test_p1_07_eqa_verifier_rejects_cross_branch_and_viewpoint_mismatch(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=19007)
+    l1_dir = tmp_path / "l1"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l1_dir)
+    bm = BranchManager(l1_dir, tmp_path / "branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=19007)
+    _, b_comp = bm.fork_branch("composite", disaster="composite_quake_fire", severity=0.8, seed=19007)
+
+    q_norm = OfflineWorldQuery(b_norm.branch_dir)
+    q_comp = OfflineWorldQuery(b_comp.branch_dir)
+    corr = next(r for r in q_comp.spec.structure.rooms if r.floor_index == 0 and r.room_type == "corridor")
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    eye = [round(x0 + 0.5, 3), round(0.5 * (y0 + y1), 3), 1.45]
+    lookat = [round(x1 - 0.5, 3), round(0.5 * (y0 + y1), 3), 0.9]
+
+    frames = []
+    for idx, (wid, bid) in enumerate(
+        [(q_norm.spec.meta.world_id, "normal")] * 2 + [(q_comp.spec.meta.world_id, "composite")] * 2
+    ):
+        frames.append(
+            {
+                "timestamp_s": idx * 0.2,
+                "world_id": wid,
+                "branch_id": bid,
+                "room_id": corr.room_id,
+                "cam_pose_xyz": eye,
+                "lookat_xyz": lookat,
+                "clean_rgb": np.full((16, 16, 3), 120, dtype=np.uint8),
+                "clean_depth": np.full((16, 16), 2.5, dtype=np.float32),
+            }
+        )
+    h5_path = tmp_path / "traj.h5"
+    export_trajectory_hdf5(frames, h5_path)
+    eqa_path = tmp_path / "eqa.jsonl"
+    export_eqa_jsonl_dataset(
+        l1_dir=l1_dir,
+        l2_dir=b_norm.branch_dir,
+        branch_a_dir=b_norm.branch_dir,
+        branch_b_dir=b_comp.branch_dir,
+        out_jsonl=eqa_path,
+        hdf5_path=h5_path,
+    )
+
+    tr_ok = verify_eqa_evidence_traceability(eqa_path, [l1_dir, b_norm.branch_dir, b_comp.branch_dir], hdf5_path=h5_path)
+    assert tr_ok["passed"] and tr_ok["traceability_rate"] == 1.0 and tr_ok["frame_grounding_rate"] == 1.0
+
+    # Negative control 1: Put a composite-only debris ID inside normal-only eqa_01 -> MUST FAIL!
+    comp_only_ids = sorted(set(q_comp.objects_by_id) - set(q_norm.objects_by_id))
+    assert comp_only_ids
+    rows = [json.loads(ln) for ln in eqa_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    bad_ent = [dict(r) for r in rows]
+    bad_ent[0]["evidence_ids"] = list(bad_ent[0]["evidence_ids"]) + [comp_only_ids[0]]
+    bad_ent_path = tmp_path / "eqa_bad_ent.jsonl"
+    bad_ent_path.write_text("\n".join(json.dumps(r) for r in bad_ent) + "\n", encoding="utf-8")
+    tr_bad_ent = verify_eqa_evidence_traceability(bad_ent_path, [l1_dir, b_norm.branch_dir, b_comp.branch_dir], hdf5_path=h5_path)
+    assert tr_bad_ent["passed"] is False and tr_bad_ent["entity_traceability_rate"] < 1.0
+
+    # Negative control 2: Assign composite frame index (2) to normal-only eqa_01 -> MUST FAIL!
+    bad_fr = [dict(r) for r in rows]
+    bad_fr[0]["frame_indices"] = [2]
+    bad_fr_path = tmp_path / "eqa_bad_fr.jsonl"
+    bad_fr_path.write_text("\n".join(json.dumps(r) for r in bad_fr) + "\n", encoding="utf-8")
+    tr_bad_fr = verify_eqa_evidence_traceability(bad_fr_path, [l1_dir, b_norm.branch_dir, b_comp.branch_dir], hdf5_path=h5_path)
+    assert tr_bad_fr["passed"] is False and tr_bad_fr["frame_grounding_rate"] < 1.0
+
+    # Negative control 3: Shift eqa_03 viewpoint pose away from recorded HDF5 frame -> MUST FAIL!
+    bad_vp = [json.loads(json.dumps(r)) for r in rows]
+    bad_vp[2]["ground_truth_payload"]["visibility"]["cam_pose_xyz"] = [eye[0] + 5.0, eye[1] + 5.0, 1.45]
+    bad_vp_path = tmp_path / "eqa_bad_vp.jsonl"
+    bad_vp_path.write_text("\n".join(json.dumps(r) for r in bad_vp) + "\n", encoding="utf-8")
+    tr_bad_vp = verify_eqa_evidence_traceability(bad_vp_path, [l1_dir, b_norm.branch_dir, b_comp.branch_dir], hdf5_path=h5_path)
+    assert tr_bad_vp["passed"] is False and tr_bad_vp["frame_grounding_rate"] < 1.0
+
+
+# ---------------------------------------------------------------------------
+# P1-08: Counterfactual isolation catches elevator-only leaks & rejects tautology
+# ---------------------------------------------------------------------------
+def test_p1_08_counterfactual_isolation_catches_elevator_leak(tmp_path: Path) -> None:
+    spec_a = _quick_building("hospital_clinic", num_floors=2, seed=19008)
+    assert spec_a.structure.elevators, "Need elevator for elevator-only leak test"
+    spec_b = spec_a.model_copy(deep=True)
+    spec_b.structure.elevators[0].fault_mode = "power_off"
+    spec_b.structure.elevators[0].fault_floor = 0
+
+    dir_a, dir_b = tmp_path / "ea", tmp_path / "eb"
+    compile_indoor_world(spec_a, registry=AssetRegistry([]), output_dir=dir_a)
+    compile_indoor_world(spec_b, registry=AssetRegistry([]), output_dir=dir_b)
+
+    # Expecting zero changes MUST fail because elev_main changed!
+    iso_fail = verify_counterfactual_isolation(dir_a, dir_b, expected_affected_rooms=set())
+    assert iso_fail["isolation_passed"] is False
+    assert spec_a.structure.elevators[0].elevator_id in iso_fail["unexpected_leak_elevators"]
+
+    # Explicitly allowing that elevator passes isolation
+    iso_ok = verify_counterfactual_isolation(
+        dir_a,
+        dir_b,
+        expected_affected_rooms=set(),
+        expected_affected_elevators={spec_a.structure.elevators[0].elevator_id},
+    )
+    assert iso_ok["isolation_passed"] is True and iso_ok["has_negative_control_rooms"] is True
+
+    # Calling without expected_affected_rooms MUST NOT self-certify as True!
+    iso_unchecked = verify_counterfactual_isolation(dir_a, dir_b, expected_affected_rooms=None)
+    assert iso_unchecked["isolation_checked"] is False
+    assert iso_unchecked["isolation_passed"] is None
+
+
+# ---------------------------------------------------------------------------
+# P1-09: Non-rectangular room flood volume conservation & polygon sampling
+# ---------------------------------------------------------------------------
+def test_p1_09_irregular_polygon_flood_conservation_and_sampling() -> None:
+    spec = _quick_building("office_lab", num_floors=2, seed=19009)
+    # Find an irregular non-rectangular room on F0 (polygon area strictly less than bbox area)
+    f0_rooms = [r for r in spec.structure.rooms if r.floor_index == 0]
+    src = f0_rooms[0].room_id
+    sol = solve_flood_water_depths(spec, src, total_water_volume_m3=8.5, threshold_height_m=0.03)
+    assert sol["pre_norm_conservation_error_m3"] < 1e-6
+
+    # Independent shoelace polygon volume recomputation across every flooded room
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    recomp_vol = sum(
+        depth * _polygon_area_m2(outline(rooms_by_id[rid]))
+        for rid, depth in sol["room_depths_m"].items()
+    )
+    rel_err = abs(sol["input_volume_m3"] - (recomp_vol + sol["sub_threshold_volume_m3"])) / sol["input_volume_m3"]
+    assert rel_err < 0.01, f"Polygon flood volume mismatch {rel_err:.4%}"
+
+    # Verify SpatialFieldEngine samples exact room polygon (no bbox bleed between interlocking rooms)
+    flood_spec, _ = plan_composite_disaster(spec, "flood", severity=0.85, target_room_id=src, seed=19009)
+    sf = SpatialFieldEngine(flood_spec)
+    for r in [rm for rm in flood_spec.structure.rooms if rm.floor_index == 0]:
+        poly = outline(r)
+        expected_depth = float(r.attributes.get("water_depth_m", 0.0))
+        # Probe grid points inside this room's polygon (including concave corners near neighbor bboxes)
+        (x0, y0), (x1, y1) = r.bounds_xy
+        checked = 0
+        for gx in np.linspace(x0 + 0.15, x1 - 0.15, 7):
+            for gy in np.linspace(y0 + 0.15, y1 - 0.15, 7):
+                if contains(poly, float(gx), float(gy)):
+                    res = sf.sample_water_and_drag((float(gx), float(gy), r.elevation_z + 0.04), floor_index=0)
+                    assert abs(res["water_depth_m"] - expected_depth) <= 1e-4, (
+                        f"Point ({gx:.2f},{gy:.2f}) in {r.room_id} got wrong depth {res['water_depth_m']} != {expected_depth} (matched {res['room_id']})"
+                    )
+                    checked += 1
+        assert checked >= 1
+
+
+# ---------------------------------------------------------------------------
+# P2-11..15: Editor restyle error, outage_enabled=False, connected voids,
+#            empty OBJ QA fail, idempotent/reversible life traces
+# ---------------------------------------------------------------------------
+def test_p2_11_to_15_all_p2_regressions(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=19010)
+
+    # P2-11: restyle with invalid room_id MUST raise ValueError (never silently edit whole building)
+    with pytest.raises(ValueError, match="restyle room not found"):
+        WorldEditor.apply_patch(
+            spec,
+            SpecPatch(op="restyle", room_id="wrong-room-id", params={"wall_material": "polyhaven/brick_wall"}),
+        )
+
+    # P2-12: power_elevator_outage(outage_enabled=False) removes power_outage from fire_outage preset
+    f0_room = next(r.room_id for r in spec.structure.rooms if r.floor_index == 0 and r.room_type != "corridor")
+    bm = BranchManager(spec, tmp_path / "p2_branches", registry=AssetRegistry([]))
+    sp_on, _ = bm.fork_branch(
+        "fire_outage_on",
+        disaster="fire_outage",
+        severity=0.8,
+        target_room_id=f0_room,
+        interventions=[InterventionSpec(kind="power_elevator_outage", room_id=f0_room, params={"outage_enabled": True})],
+        seed=19010,
+        compile_usd=False,
+    )
+    sp_off, _ = bm.fork_branch(
+        "fire_outage_off",
+        disaster="fire_outage",
+        severity=0.8,
+        target_room_id=f0_room,
+        interventions=[InterventionSpec(kind="power_elevator_outage", room_id=f0_room, params={"outage_enabled": False})],
+        seed=19010,
+        compile_usd=False,
+    )
+    assert any(r.attributes.get("power_outage_active") for r in sp_on.structure.rooms)
+    assert not any(r.attributes.get("power_outage_active") for r in sp_off.structure.rooms)
+    assert all(ev.fault_mode != "power_off" for ev in sp_off.structure.elevators)
+    assert any(float(r.attributes.get("smoke_density", 0.0)) > 0.1 for r in sp_off.structure.rooms)
+
+    # P2-13: Disconnected low_clearance areas in one room split into separate voids & missing USD fails audit
+    spec_void = _quick_building("dorm_apartment", num_floors=1, seed=19013)
+    corr = next(r for r in spec_void.structure.rooms if r.floor_index == 0 and r.room_type == "corridor")
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    cy = round(0.5 * (y0 + y1), 3)
+    spec_void.props = [
+        PropSpec(
+            prop_id="low_slab_a",
+            category="slab_debris",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(x0 + 1.4, cy, 0.85, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.8, 0.8, 0.5]},
+        ),
+        PropSpec(
+            prop_id="solid_mid_block",
+            category="slab_debris",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(x0 + 3.0, cy, 0.0, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.8, 0.8, 1.8]},
+        ),
+        PropSpec(
+            prop_id="low_slab_b",
+            category="slab_debris",
+            room_id=corr.room_id,
+            placement="explicit",
+            pose_xyz_yaw=(x0 + 4.6, cy, 0.85, 0.0),
+            physics_mode="static",
+            attributes={"size_xyz": [0.8, 0.8, 0.5]},
+        ),
+    ]
+    w_void = tmp_path / "w_void"
+    manifest_void = compile_indoor_world(spec_void, registry=AssetRegistry([]), output_dir=w_void)
+    vrep = extract_locomotion_recon_voids(spec_void, manifest_void)
+    corr_voids = [v for v in vrep["voids"] if v["room_id"] == corr.room_id]
+    assert len(corr_voids) == 2, f"Expected 2 disconnected voids in {corr.room_id}, got {len(corr_voids)}"
+    for v in corr_voids:
+        tier, _, _ = classify_point_3d(v["centroid_xy"][0], v["centroid_xy"][1], corr.elevation_z, manifest_void.objects, radius_m=0.18, use_obb_slices=True)
+        assert tier == "low_clearance", f"Void centroid landed in {tier} instead of low_clearance!"
+    # Missing 02_interactive_props.usd MUST fail verify_recon_voids_on_usd!
+    (w_void / "02_interactive_props.usd").unlink()
+    bad_audit = verify_recon_voids_on_usd(w_void, vrep)
+    assert bad_audit["passed"] is False and "Missing" in bad_audit.get("error", "")
+
+    # P2-14: Empty OBJ MUST fail physics ingest QA gate
+    empty_obj = tmp_path / "empty.obj"
+    empty_obj.write_text("# empty mesh\n", encoding="utf-8")
+    gate = ingest_generated_mesh(
+        RawAssetBundle(asset_name="bad_empty", category="chair", mesh_path=empty_obj, source="test"),
+        cache_dir=tmp_path / "ingest_cache",
+    )
+    assert gate.mesh_parsed is False
+    assert gate.used_placeholder_box is True
+    assert gate.qa_passed is False
+    assert len(gate.warnings) >= 1
+
+    # P2-15: apply_life_traces is strictly idempotent on repeated calls & clean restores exact baseline
+    orig_yaws = {p.prop_id: p.pose_xyz_yaw[3] for p in spec.props if p.pose_xyz_yaw is not None}
+    orig_lights = {r.room_id: r.attributes.get("l2_light_factor") for r in spec.structure.rooms}
+    ps1, _ = apply_life_traces(spec, level="post_shift", seed=12002)
+    ps2, _ = apply_life_traces(ps1, level="post_shift", seed=12002)
+    yaws_1 = {p.prop_id: p.pose_xyz_yaw[3] for p in ps1.props if p.pose_xyz_yaw is not None}
+    yaws_2 = {p.prop_id: p.pose_xyz_yaw[3] for p in ps2.props if p.pose_xyz_yaw is not None}
+    assert yaws_1 == yaws_2, "Repeated post_shift drifted chair yaws!"
+    lights_1 = {r.room_id: r.attributes.get("l2_light_factor") for r in ps1.structure.rooms}
+    lights_2 = {r.room_id: r.attributes.get("l2_light_factor") for r in ps2.structure.rooms}
+    assert lights_1 == lights_2, "Repeated post_shift drifted room lights!"
+
+    cleaned, _ = apply_life_traces(ps1, level="clean", seed=12002)
+    clean_yaws = {p.prop_id: p.pose_xyz_yaw[3] for p in cleaned.props if p.pose_xyz_yaw is not None}
+    clean_lights = {r.room_id: r.attributes.get("l2_light_factor") for r in cleaned.structure.rooms}
+    assert clean_yaws == orig_yaws, "clean did not restore original chair yaws!"
+    assert clean_lights == orig_lights, "clean did not restore original room light factors!"

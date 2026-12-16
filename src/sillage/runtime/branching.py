@@ -15,6 +15,9 @@ Supports all 5 single-variable interventions:
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import uuid
 from pathlib import Path
 from typing import Any, Literal
 
@@ -63,6 +66,31 @@ class BranchRecord(BaseModel):
     causal_summary: dict[str, Any] = Field(default_factory=dict)
 
 
+_BRANCH_MANAGED_MARKER = ".sillage_branch_managed"
+_SAFE_BRANCH_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def _validate_branch_target(branches_root: Path, branch_id: str, l2_dir: Path | None) -> Path:
+    """Validate that `branch_id` resolves to a direct safe child of `branches_root` disjoint from `l2_dir`."""
+    if not isinstance(branch_id, str) or not branch_id or branch_id in {".", ".."}:
+        raise ValueError(f"Invalid branch_id: {branch_id!r}")
+    if not _SAFE_BRANCH_ID_RE.fullmatch(branch_id):
+        raise ValueError(
+            f"Invalid branch_id {branch_id!r}: must be a single path segment matching [A-Za-z0-9._-]+"
+        )
+    root_res = branches_root.resolve()
+    target = (root_res / branch_id).resolve()
+    if target.parent != root_res:
+        raise ValueError(f"branch_id {branch_id!r} escapes branches_root {root_res}")
+    if l2_dir is not None:
+        l2_res = l2_dir.resolve()
+        if target == l2_res or target in l2_res.parents or l2_res in target.parents:
+            raise ValueError(
+                f"Branch directory {target} overlaps immutable parent L2 directory {l2_res}"
+            )
+    return target
+
+
 class BranchManager:
     """Copy-on-write counterfactual branch manager rooted at one immutable L2 world snapshot."""
 
@@ -100,6 +128,7 @@ class BranchManager:
             "target_room_id": None,
             "trigger_time_s": 60.0,
             "extra_ops": [],
+            "disabled_ops": set(),
             "extra_params": {},
             "door_angle_overrides": {},
             "applied_interventions": [],
@@ -169,7 +198,9 @@ class BranchManager:
             elif iv.kind == "power_elevator_outage":
                 enabled = bool(p.get("outage_enabled", True))
                 if enabled:
-                    overrides["extra_ops"].append("power_outage")
+                    overrides["disabled_ops"].discard("power_outage")
+                    if "power_outage" not in overrides["extra_ops"]:
+                        overrides["extra_ops"].append("power_outage")
                     po_params: dict[str, Any] = {
                         "stall_coupled_elevators": bool(p.get("stall_coupled_elevators", True)),
                     }
@@ -178,6 +209,10 @@ class BranchManager:
                     if iv.room_id:
                         overrides["target_room_id"] = overrides["target_room_id"] or iv.room_id
                     overrides["extra_params"]["power_outage"] = po_params
+                else:
+                    overrides["disabled_ops"].add("power_outage")
+                    overrides["extra_ops"] = [op for op in overrides["extra_ops"] if op != "power_outage"]
+                    overrides["extra_params"].pop("power_outage", None)
                 overrides["applied_interventions"].append(
                     {"intervention_id": iv.intervention_id, "kind": iv.kind, "outage_enabled": enabled, "room_id": iv.room_id}
                 )
@@ -220,9 +255,22 @@ class BranchManager:
         interventions: list[InterventionSpec | dict[str, Any]] | None = None,
         seed: int | None = None,
         compile_usd: bool = True,
+        overwrite: bool = False,
         extra_params: dict[str, dict[str, Any]] | None = None,
     ) -> tuple[WorldSpec, BranchRecord]:
         """Fork one counterfactual branch from the immutable L2 snapshot."""
+        b_dir = _validate_branch_target(self.branches_root, branch_id, self.l2_dir)
+        if b_dir.exists():
+            is_managed = (b_dir / _BRANCH_MANAGED_MARKER).is_file() or (b_dir / "branch_meta.json").is_file()
+            if not is_managed:
+                raise FileExistsError(
+                    f"Refusing to modify unmanaged existing directory {b_dir} (missing {_BRANCH_MANAGED_MARKER})"
+                )
+            if not overwrite:
+                raise FileExistsError(
+                    f"Branch directory {b_dir} already exists. Pass overwrite=True to replace a managed branch."
+                )
+
         iv_list = [
             iv if isinstance(iv, InterventionSpec) else InterventionSpec.model_validate(iv)
             for iv in (interventions or [])
@@ -236,17 +284,27 @@ class BranchManager:
         eff_severity = ov["severity"] if ov["severity"] is not None else float(severity)
         eff_target_room = ov["target_room_id"] or target_room_id
 
-        # Merge extra ops (e.g. from power_elevator_outage intervention)
-        if ov["extra_ops"]:
+        # Merge extra ops and honor explicit disabled ops (e.g. power_elevator_outage outage_enabled=False)
+        if ov["extra_ops"] or ov["disabled_ops"]:
             from sillage.worldgen.damage.operators import DISASTER_PRESETS
 
-            base_ops = list(DISASTER_PRESETS.get(eff_disaster, [eff_disaster])) if isinstance(eff_disaster, str) else list(eff_disaster)
+            base_ops = (
+                list(DISASTER_PRESETS.get(eff_disaster, [] if eff_disaster == "normal" else [eff_disaster]))
+                if isinstance(eff_disaster, str)
+                else list(eff_disaster)
+            )
             for eo in ov["extra_ops"]:
                 if eo not in base_ops:
                     base_ops.append(eo)
-            eff_disaster = base_ops
-            if eff_severity <= 1e-4:
-                eff_severity = 0.70
+            if ov["disabled_ops"]:
+                base_ops = [op for op in base_ops if op not in ov["disabled_ops"]]
+            if not base_ops:
+                eff_disaster = "normal"
+                eff_severity = 0.0
+            else:
+                eff_disaster = base_ops
+                if ov["extra_ops"] and eff_severity <= 1e-4:
+                    eff_severity = 0.70
 
         merged_params: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (extra_params or {}).items()}
         for k, v in ov["extra_params"].items():
@@ -267,41 +325,70 @@ class BranchManager:
         )
         out_spec.meta.tags.append(f"counterfactual_branch:{branch_id}")
 
-        b_dir = self.branches_root / branch_id
-        if compile_usd:
-            import shutil
-            from sillage.worldgen.indoor_compiler import compile_indoor_world
+        # 3. Stage all artifacts in an isolated temp dir, then atomically swap into b_dir
+        #    so failed compiles never corrupt existing dirs and spec-only overwrites leave zero stale USD files.
+        staging_dir = self.branches_root.resolve() / f".staging_{branch_id}_{uuid.uuid4().hex[:8]}"
+        backup_dir = self.branches_root.resolve() / f".backup_{branch_id}_{uuid.uuid4().hex[:8]}"
+        try:
+            if compile_usd:
+                from sillage.worldgen.indoor_compiler import compile_indoor_world
 
+                manifest = compile_indoor_world(out_spec, registry=self.registry, output_dir=staging_dir)
+                (staging_dir / "causal_damage_manifest.json").write_text(
+                    json.dumps(causal_plan, indent=2), encoding="utf-8"
+                )
+                voids = extract_locomotion_recon_voids(out_spec, manifest)
+                (staging_dir / "recon_voids.json").write_text(json.dumps(voids, indent=2), encoding="utf-8")
+            else:
+                staging_dir.mkdir(parents=True, exist_ok=True)
+                out_spec.to_yaml(staging_dir / "source_spec.yaml")
+                (staging_dir / "causal_damage_manifest.json").write_text(
+                    json.dumps(causal_plan, indent=2), encoding="utf-8"
+                )
+
+            rec = BranchRecord(
+                branch_id=branch_id,
+                parent_l2_world_id=self.base_spec.meta.world_id,
+                parent_l2_dir=str(self.l2_dir or ""),
+                branch_dir=str(b_dir),
+                seed=branch_seed,
+                disaster_preset_or_ops=eff_disaster,
+                severity=round(float(eff_severity), 4),
+                target_room_id=eff_target_room,
+                trigger_time_s=float(ov["trigger_time_s"]),
+                interventions=ov["applied_interventions"],
+                causal_summary={
+                    "events_count": len(causal_plan.get("events", [])),
+                    "structural_changes_count": len(causal_plan.get("structural_changes", [])),
+                    "secondary_hazards_count": len(causal_plan.get("secondary_hazards", [])),
+                    "baked_bodies_count": len(causal_plan.get("baked_body_ids", [])),
+                    "compile_usd": bool(compile_usd),
+                },
+            )
+            (staging_dir / "branch_meta.json").write_text(rec.model_dump_json(indent=2), encoding="utf-8")
+            (staging_dir / _BRANCH_MANAGED_MARKER).write_text(
+                json.dumps({"branch_id": branch_id, "compile_usd": bool(compile_usd)}, indent=2),
+                encoding="utf-8",
+            )
+
+            moved_old = False
             if b_dir.exists():
-                shutil.rmtree(b_dir)
-            manifest = compile_indoor_world(out_spec, registry=self.registry, output_dir=b_dir)
-            (b_dir / "causal_damage_manifest.json").write_text(json.dumps(causal_plan, indent=2), encoding="utf-8")
-            voids = extract_locomotion_recon_voids(out_spec, manifest)
-            (b_dir / "recon_voids.json").write_text(json.dumps(voids, indent=2), encoding="utf-8")
-        else:
-            b_dir.mkdir(parents=True, exist_ok=True)
-            out_spec.to_yaml(b_dir / "source_spec.yaml")
-            (b_dir / "causal_damage_manifest.json").write_text(json.dumps(causal_plan, indent=2), encoding="utf-8")
+                b_dir.rename(backup_dir)
+                moved_old = True
+            try:
+                staging_dir.rename(b_dir)
+            except Exception:
+                if moved_old and backup_dir.exists() and not b_dir.exists():
+                    backup_dir.rename(b_dir)
+                raise
+            finally:
+                if moved_old and backup_dir.exists():
+                    shutil.rmtree(backup_dir, ignore_errors=True)
+        except Exception:
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            raise
 
-        rec = BranchRecord(
-            branch_id=branch_id,
-            parent_l2_world_id=self.base_spec.meta.world_id,
-            parent_l2_dir=str(self.l2_dir or ""),
-            branch_dir=str(b_dir),
-            seed=branch_seed,
-            disaster_preset_or_ops=eff_disaster,
-            severity=round(float(eff_severity), 4),
-            target_room_id=eff_target_room,
-            trigger_time_s=float(ov["trigger_time_s"]),
-            interventions=ov["applied_interventions"],
-            causal_summary={
-                "events_count": len(causal_plan.get("events", [])),
-                "structural_changes_count": len(causal_plan.get("structural_changes", [])),
-                "secondary_hazards_count": len(causal_plan.get("secondary_hazards", [])),
-                "baked_bodies_count": len(causal_plan.get("baked_body_ids", [])),
-            },
-        )
-        (b_dir / "branch_meta.json").write_text(rec.model_dump_json(indent=2), encoding="utf-8")
         self.branches[branch_id] = rec
         return out_spec, rec
 
@@ -311,25 +398,89 @@ def verify_counterfactual_isolation(
     branch_b_dir: str | Path,
     *,
     expected_affected_rooms: set[str] | list[str] | None = None,
+    expected_affected_elevators: set[str] | list[str] | None = None,
+    expected_affected_doors: set[str] | list[str] | None = None,
 ) -> dict[str, Any]:
-    """Verify strict counterfactual isolation: unaffected rooms MUST have 0 discrete state diffs."""
-    from sillage.queries.offline import diff_branches
+    """Verify strict counterfactual isolation across rooms, objects, doors & elevators.
 
-    diff = diff_branches(branch_a_dir, branch_b_dir)
-    expected = set(expected_affected_rooms or [])
+    Never self-certifies: if `expected_affected_rooms` is not provided, returns a descriptive
+    diff with `isolation_checked=False` and `isolation_passed=None`. When expected sets ARE
+    provided, verifies zero unexpected leaks across rooms, objects, doors, and elevators, and
+    explicitly reports whether non-empty negative-control rooms were actually tested.
+    """
+    from sillage.queries.offline import OfflineWorldQuery, diff_loaded_branches
+
+    q_a = OfflineWorldQuery(branch_a_dir)
+    q_b = OfflineWorldQuery(branch_b_dir)
+    diff = diff_loaded_branches(q_a, q_b)
+
+    all_rooms = sorted(set(q_a.rooms_by_id) | set(q_b.rooms_by_id))
     changed_rooms = set(diff["affected_rooms"])
-    unexpected_leak_rooms = sorted(changed_rooms - expected) if expected_affected_rooms is not None else []
-    unaffected_rooms = diff["unaffected_rooms"]
+    changed_elevators = {str(ed["elevator_id"]) for ed in diff.get("elevator_deltas", [])}
+    changed_doors = {str(dd["opening_id"]) for dd in diff.get("door_deltas", [])}
+
+    if expected_affected_rooms is None:
+        return {
+            "branch_a": diff["branch_a_world_id"],
+            "branch_b": diff["branch_b_world_id"],
+            "isolation_checked": False,
+            "has_negative_control_rooms": False,
+            "affected_rooms": sorted(changed_rooms),
+            "checked_unaffected_rooms": [],
+            "unaffected_rooms_count": len(diff["unaffected_rooms"]),
+            "unexpected_leak_rooms": [],
+            "unexpected_leak_elevators": [],
+            "unexpected_leak_doors": [],
+            "unexpected_leak_objects": [],
+            "unaffected_rooms_discrete_diff_count": None,
+            "isolation_passed": None,
+            "diff": diff,
+        }
+
+    expected_rooms = set(expected_affected_rooms)
+    expected_elevs = set(expected_affected_elevators or ())
+    expected_doors_set = set(expected_affected_doors or ())
+
+    # If doors weren't explicitly enumerated, doors touching expected_rooms are allowed to change
+    if expected_affected_doors is None:
+        for dd in diff.get("door_deltas", []):
+            side = dd.get("after") or dd.get("before")
+            if side and any(cid in expected_rooms for cid in side[2]):
+                expected_doors_set.add(str(dd["opening_id"]))
+
+    unexpected_leak_rooms = sorted(changed_rooms - expected_rooms)
+    unexpected_leak_elevators = sorted(changed_elevators - expected_elevs)
+    unexpected_leak_doors = sorted(changed_doors - expected_doors_set)
+    unexpected_leak_objects = sorted(
+        {
+            str(o["object_id"])
+            for o in diff.get("objects", [])
+            if (o.get("room_id_after") or o.get("room_id") or o.get("room_id_before")) not in expected_rooms
+        }
+    )
+
+    checked_unaffected_rooms = sorted(r for r in all_rooms if r not in expected_rooms)
+    has_neg_ctrl = len(checked_unaffected_rooms) > 0
+    leak_count = (
+        len(unexpected_leak_rooms)
+        + len(unexpected_leak_elevators)
+        + len(unexpected_leak_doors)
+        + len(unexpected_leak_objects)
+    )
 
     return {
         "branch_a": diff["branch_a_world_id"],
         "branch_b": diff["branch_b_world_id"],
+        "isolation_checked": True,
+        "has_negative_control_rooms": has_neg_ctrl,
         "affected_rooms": sorted(changed_rooms),
-        "unaffected_rooms_count": len(unaffected_rooms),
-        "unaffected_rooms_discrete_diff_count": diff["unaffected_rooms_discrete_diff_count"],
+        "checked_unaffected_rooms": checked_unaffected_rooms,
+        "unaffected_rooms_count": len(checked_unaffected_rooms),
         "unexpected_leak_rooms": unexpected_leak_rooms,
-        "isolation_passed": (
-            diff["unaffected_rooms_discrete_diff_count"] == 0 and len(unexpected_leak_rooms) == 0
-        ),
+        "unexpected_leak_elevators": unexpected_leak_elevators,
+        "unexpected_leak_doors": unexpected_leak_doors,
+        "unexpected_leak_objects": unexpected_leak_objects,
+        "unaffected_rooms_discrete_diff_count": leak_count,
+        "isolation_passed": (leak_count == 0),
         "diff": diff,
     }

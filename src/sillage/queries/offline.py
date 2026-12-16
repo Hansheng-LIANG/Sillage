@@ -220,7 +220,7 @@ class OfflineWorldQuery:
         """Posture-aware 3D reachability query (`standing`, `step_over`, `crouch`, `quadruped_low`, `prone`, `push`)."""
         res = self.path_3d(start_xy, goal_xy, floor_index=floor_index, resolution_m=resolution_m)
         p = str(posture).lower()
-        req = res.get("required_tier", "blocked")
+        req = str(res.get("min_required_tier", "blocked"))
         allowed_by_posture = {
             "standing": {"clear"},
             "step_over": {"clear", "step_over"},
@@ -237,10 +237,13 @@ class OfflineWorldQuery:
             "start_xy": [round(float(start_xy[0]), 3), round(float(start_xy[1]), 3)],
             "goal_xy": [round(float(goal_xy[0]), 3), round(float(goal_xy[1]), 3)],
             "reachable": reachable,
+            "min_required_tier": req,
             "required_tier": req,
             "path_length_m": res.get("path_length_m"),
-            "blocking_objects": res.get("blocking_objects", []),
-            "tiers": res.get("tiers", {}),
+            "weighted_cost_m": res.get("weighted_cost_m"),
+            "path_waypoints": int(res.get("path_waypoints", 0)),
+            "blocking_objects": list(res.get("encountered_obstacles", [])),
+            "tiers": dict(res.get("tier_counts", {})),
         }
 
     def query_visibility(
@@ -251,7 +254,7 @@ class OfflineWorldQuery:
         fov_deg: float = 78.0,
         max_range_m: float = 14.0,
     ) -> dict[str, Any]:
-        """Offline frustum + line-of-sight AABB occlusion visibility query with smoke attenuation."""
+        """Offline frustum + line-of-sight occlusion query including floor slabs, ceilings, walls, closed doors & props."""
         cx, cy, cz = [float(v) for v in cam_pose_xyz]
         lx, ly, lz = [float(v) for v in lookat_xyz]
         fx, fy, fz = lx - cx, ly - cy, lz - cz
@@ -262,6 +265,142 @@ class OfflineWorldQuery:
         cam_room = self.room_at(cx, cy, cz)
         fields = _room_field_summary(self.spec)
         smoke_d = float(fields.get(cam_room, {}).get("smoke_density", 0.0)) if cam_room else 0.0
+
+        # Precompute architectural planes (floors + ceilings) and room wall segments + openings
+        rooms_by_floor: dict[int, list[Any]] = {}
+        room_outlines: dict[str, list[tuple[float, float]]] = {}
+        wall_segments: list[tuple[str, int, float, float, float, float, float, float]] = []
+        for r in self.spec.structure.rooms:
+            rooms_by_floor.setdefault(r.floor_index, []).append(r)
+            poly = outline(r)
+            room_outlines[r.room_id] = poly
+            n_v = len(poly)
+            z0 = float(r.elevation_z)
+            z1 = float(r.elevation_z + r.ceiling_height)
+            for i in range(n_v):
+                ax, ay = poly[i]
+                bx, by = poly[(i + 1) % n_v]
+                if math.hypot(bx - ax, by - ay) > 1e-4:
+                    wall_segments.append((r.room_id, r.floor_index, z0, z1, float(ax), float(ay), float(bx), float(by)))
+
+        floor_planes: list[tuple[int, float, float]] = []
+        for fl, fl_rooms in sorted(rooms_by_floor.items()):
+            fl_z = min(float(r.elevation_z) for r in fl_rooms)
+            ceil_z = max(float(r.elevation_z + r.ceiling_height) for r in fl_rooms)
+            floor_planes.append((fl, fl_z, ceil_z))
+
+        openings_by_floor: dict[int, list[Any]] = {}
+        for op in self.spec.structure.openings:
+            fl_idx: int | None = None
+            for cid in op.connects:
+                if cid in self.rooms_by_id:
+                    fl_idx = self.rooms_by_id[cid].floor_index
+                    break
+            if fl_idx is not None:
+                openings_by_floor.setdefault(fl_idx, []).append(op)
+
+        def _seg_intersect_2d(
+            p0x: float, p0y: float, p1x: float, p1y: float,
+            q0x: float, q0y: float, q1x: float, q1y: float,
+        ) -> tuple[float, float] | None:
+            rx, ry = p1x - p0x, p1y - p0y
+            sx, sy = q1x - q0x, q1y - q0y
+            denom = rx * sy - ry * sx
+            if abs(denom) < 1e-9:
+                return None
+            qpx, qpy = q0x - p0x, q0y - p0y
+            t = (qpx * sy - qpy * sx) / denom
+            u = (qpx * ry - qpy * rx) / denom
+            if 0.015 < t < 0.985 and -1e-4 <= u <= 1.0 + 1e-4:
+                return t, u
+            return None
+
+        def _architectural_blockers(
+            p0: tuple[float, float, float],
+            p1: tuple[float, float, float],
+        ) -> list[str]:
+            arch_hits: list[str] = []
+            dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+            z_lo, z_hi = min(p0[2], p1[2]), max(p0[2], p1[2])
+
+            # 1. Horizontal floor slabs & ceiling planes (respecting cutouts, stairwells & atria)
+            if abs(dz) > 1e-6:
+                for fl, fl_z, ceil_z in floor_planes:
+                    for plane_tag, zp in ((f"arch:floor_slab_f{fl}", fl_z), (f"arch:ceiling_f{fl}", ceil_z)):
+                        if not (z_lo < zp < z_hi):
+                            continue
+                        t = (zp - p0[2]) / dz
+                        if not (0.015 < t < 0.985):
+                            continue
+                        ix = p0[0] + t * dx
+                        iy = p0[1] + t * dy
+                        # Check whether an explicit cutout / atrium / stairwell leaves this plane open at (ix, iy)
+                        rm_fl = next((r for r in rooms_by_floor.get(fl, []) if contains(room_outlines[r.room_id], ix, iy)), None)
+                        rm_above = next((r for r in rooms_by_floor.get(fl + 1, []) if contains(room_outlines[r.room_id], ix, iy)), None)
+                        is_open = False
+                        if plane_tag.startswith("arch:floor_slab"):
+                            if rm_fl is None:
+                                is_open = True
+                            elif rm_fl.room_type in ("stairwell", "atrium"):
+                                is_open = True
+                            elif point_in_floor_cutout(self.spec, rm_fl, ix, iy, margin_m=0.02):
+                                is_open = True
+                        else:
+                            # Ceiling of floor `fl` is open only if upper floor has a floor cutout/stairwell/atrium there
+                            if rm_fl is None:
+                                is_open = True
+                            elif rm_fl.room_type in ("stairwell", "atrium"):
+                                is_open = True
+                            elif rm_above is not None and (
+                                rm_above.room_type in ("stairwell", "atrium")
+                                or point_in_floor_cutout(self.spec, rm_above, ix, iy, margin_m=0.02)
+                            ):
+                                is_open = True
+                        if not is_open and plane_tag not in arch_hits:
+                            arch_hits.append(plane_tag)
+
+            # 2. Room wall segments & closed door leaves
+            for rid, fl, wz0, wz1, ax, ay, bx, by in wall_segments:
+                if wz1 < z_lo - 0.05 or wz0 > z_hi + 0.05:
+                    continue
+                hit = _seg_intersect_2d(p0[0], p0[1], p1[0], p1[1], ax, ay, bx, by)
+                if hit is None:
+                    continue
+                t, _ = hit
+                ix = p0[0] + t * dx
+                iy = p0[1] + t * dy
+                iz = p0[2] + t * dz
+                if not (wz0 - 0.05 <= iz <= wz1 + 0.05):
+                    continue
+                # Check whether (ix, iy, iz) passes through an opening on this wall
+                matched_op = None
+                for op in openings_by_floor.get(fl, ()):
+                    if rid not in op.connects:
+                        continue
+                    ox, oy = float(op.center_xy[0]), float(op.center_xy[1])
+                    half_w = 0.5 * float(op.width_m) + 0.08
+                    if math.hypot(ix - ox, iy - oy) <= half_w:
+                        is_win = getattr(op, "opening_type", "door") == "window" or "exterior" in op.connects and op.door_mode == "none" and op.height_m < 1.9
+                        if is_win:
+                            if wz0 + 0.85 <= iz <= wz0 + 0.85 + float(op.height_m):
+                                matched_op = op
+                                break
+                        else:
+                            if wz0 - 0.05 <= iz <= wz0 + float(op.height_m) + 0.05:
+                                matched_op = op
+                                break
+                if matched_op is None:
+                    tag = f"arch:wall:{rid}"
+                    if tag not in arch_hits:
+                        arch_hits.append(tag)
+                else:
+                    # Solid closed door leaf blocks line-of-sight
+                    if matched_op.door_mode not in ("none", "open") and abs(float(matched_op.initial_angle_deg)) < 18.0:
+                        dtag = f"door:{matched_op.opening_id}"
+                        if dtag not in arch_hits:
+                            arch_hits.append(dtag)
+
+            return arch_hits
 
         # Precompute candidate objects within frustum & range
         in_frustum: list[tuple[float, ObjectGroundTruth, tuple[float, float, float]]] = []
@@ -305,8 +444,9 @@ class OfflineWorldQuery:
         visible_ids: list[str] = []
         occluded_by: dict[str, list[str]] = {}
         for idx, (dist, obj, oc) in enumerate(in_frustum):
+            # Check architectural occlusion (floor slabs, ceilings, solid walls, closed doors) first
+            blockers: list[str] = _architectural_blockers((cx, cy, cz), oc)
             # Check occlusion by closer objects or covering debris
-            blockers: list[str] = []
             for d_prev, prev_o, _ in in_frustum[:idx]:
                 if prev_o.object_id == obj.object_id:
                     continue
@@ -361,10 +501,14 @@ def diff_loaded_worlds(
     *,
     resolution_m: float = 0.20,
 ) -> dict[str, Any]:
-    """Core before/after world diff operating on two OfflineWorldQuery instances."""
+    """Core before/after world diff operating on two OfflineWorldQuery instances (strict net changes)."""
     before_objs = q_before.objects_by_id
     after_objs = q_after.objects_by_id
-    causal_by_id = {}
+    before_causal_by_id: dict[str, dict[str, Any]] = {}
+    if q_before.causal_manifest:
+        for row in q_before.causal_manifest.get("objects", []):
+            before_causal_by_id[row["prop_id"]] = row
+    causal_by_id: dict[str, dict[str, Any]] = {}
     if q_after.causal_manifest:
         for row in q_after.causal_manifest.get("objects", []):
             causal_by_id[row["prop_id"]] = row
@@ -377,52 +521,105 @@ def diff_loaded_worlds(
             status = "removed"
             status_counts[status] = status_counts.get(status, 0) + 1
             object_changes.append(
-                {"object_id": oid, "room_id": b_obj.room_id, "category": b_obj.category, "status": status}
+                {
+                    "object_id": oid,
+                    "room_id": b_obj.room_id,
+                    "room_id_before": b_obj.room_id,
+                    "category": b_obj.category,
+                    "status": status,
+                }
             )
             continue
         a_obj = after_objs[oid]
         bc = _aabb_center(b_obj)
         ac = _aabb_center(a_obj)
         disp = round(math.dist(bc, ac), 4)
+        aabb_delta = max(
+            max(abs(a_obj.aabb_min[i] - b_obj.aabb_min[i]), abs(a_obj.aabb_max[i] - b_obj.aabb_max[i]))
+            for i in range(3)
+        )
+        b_c_row = before_causal_by_id.get(oid, {})
         c_row = causal_by_id.get(oid, {})
-        tilt = float(c_row.get("tilt_deg", a_obj.attributes.get("baked_tilt_deg", 0.0)))
+        tilt_before = float(b_c_row.get("tilt_deg", b_obj.attributes.get("baked_tilt_deg", 0.0)))
+        tilt_after = float(c_row.get("tilt_deg", a_obj.attributes.get("baked_tilt_deg", 0.0)))
+        tilt_delta = round(abs(tilt_after - tilt_before), 2)
         support_before = b_obj.attributes.get("supported_by")
         support_after = a_obj.attributes.get("supported_by")
+        support_changed = support_before != support_after
         support_broken = bool(support_before and not support_after)
-        covering = _is_buried(a_obj, q_after.manifest.objects) if (disp > 0.02 or support_broken) else []
+        room_before = q_before.room_at(*bc) or b_obj.room_id
+        room_after = q_after.room_at(*ac) or a_obj.room_id
+        room_changed = room_before != room_after
+        buoyant_changed = bool(b_obj.attributes.get("buoyant_displaced", False)) != bool(
+            a_obj.attributes.get("buoyant_displaced", False)
+        )
+        physics_changed = b_obj.physics_mode != a_obj.physics_mode
 
-        if covering:
+        buried_before = set(_is_buried(b_obj, q_before.manifest.objects))
+        buried_after = set(_is_buried(a_obj, q_after.manifest.objects))
+        newly_buried = sorted(buried_after - buried_before)
+        buried_changed = buried_before != buried_after
+
+        has_net_change = (
+            disp > 0.04
+            or aabb_delta > 0.04
+            or tilt_delta >= 5.0
+            or support_changed
+            or room_changed
+            or bool(newly_buried)
+            or buried_changed
+            or buoyant_changed
+            or physics_changed
+        )
+
+        if not has_net_change:
+            status = "intact"
+            status_counts[status] = status_counts.get(status, 0) + 1
+            continue
+
+        historical_status = c_row.get("status")
+        if newly_buried:
             status = "buried"
-        elif c_row.get("status"):
-            status = c_row["status"]
-        elif tilt >= 35.0:
+        elif historical_status and (
+            q_before.causal_manifest is None
+            or b_c_row.get("status") != historical_status
+            or disp > 0.04
+            or tilt_delta >= 5.0
+        ):
+            status = str(historical_status)
+        elif tilt_delta >= 20.0 and tilt_after >= 35.0:
             status = "toppled"
         elif support_broken and disp > 0.05:
             status = "scattered_from_support"
-        elif disp > 0.04:
+        elif disp > 0.04 or aabb_delta > 0.04:
             status = "shifted"
+        elif support_changed:
+            status = "support_changed"
         else:
-            status = "intact"
+            status = "state_changed"
 
         status_counts[status] = status_counts.get(status, 0) + 1
-        if status != "intact" or support_broken:
-            object_changes.append(
-                {
-                    "object_id": oid,
-                    "room_id_before": b_obj.room_id,
-                    "room_id_after": q_after.room_at(*ac) or a_obj.room_id,
-                    "category": a_obj.category,
-                    "status": status,
-                    "before_center_xyz": [round(v, 4) for v in bc],
-                    "after_center_xyz": [round(v, 4) for v in ac],
-                    "displacement_m": disp,
-                    "tilt_deg": round(tilt, 2),
-                    "support_broken": support_broken,
-                    "former_supported_by": support_before,
-                    "covered_by": covering,
-                    "provenance": a_obj.attributes.get("provenance") or c_row.get("provenance"),
-                }
-            )
+        object_changes.append(
+            {
+                "object_id": oid,
+                "room_id_before": room_before,
+                "room_id_after": room_after,
+                "category": a_obj.category,
+                "status": status,
+                "historical_status": historical_status,
+                "before_center_xyz": [round(v, 4) for v in bc],
+                "after_center_xyz": [round(v, 4) for v in ac],
+                "displacement_m": disp,
+                "tilt_deg": round(tilt_after, 2),
+                "tilt_delta_deg": tilt_delta,
+                "support_broken": support_broken,
+                "former_supported_by": support_before,
+                "covered_by": sorted(buried_after),
+                "newly_covered_by": newly_buried,
+                "buoyant_displaced": bool(a_obj.attributes.get("buoyant_displaced", False)),
+                "provenance": a_obj.attributes.get("provenance") or c_row.get("provenance"),
+            }
+        )
 
     # Newly spawned objects: distinguish L2 daily-life items, disaster debris, metastable drops, and generic spawns
     _DEBRIS_CATEGORIES = frozenset({"slab_debris", "brick_fragment", "rubble", "ceiling_tile", "glass_shard"})
@@ -488,10 +685,12 @@ def diff_loaded_worlds(
     conn_after = analyze_multifloor_connectivity(
         q_after.spec, q_after.manifest, resolution_m=resolution_m
     )
+    changed_ids = {o["object_id"] for o in object_changes}
     cross_floor_falls = [
         o
         for o in (q_after.causal_manifest or {}).get("objects", [])
-        if o.get("in_bounds", True)
+        if o.get("prop_id") in changed_ids
+        and o.get("in_bounds", True)
         and o.get("resting_floor") is not None
         and o.get("origin_floor") is not None
         and int(o["resting_floor"]) < int(o["origin_floor"])
@@ -683,39 +882,164 @@ def diff_loaded_branches(
         for fl in sorted(set(voids_a) | set(voids_b))
     }
 
-    # Explicit upstream causal attribution edges
+    # Explicit per-effect upstream causal attribution edges (never blindly assigning causes[0])
     causal_edges: list[dict[str, Any]] = []
+    meta_a_path = q_a.world_dir / "branch_meta.json"
     meta_b_path = q_b.world_dir / "branch_meta.json"
+    meta_a = json.loads(meta_a_path.read_text(encoding="utf-8")) if meta_a_path.is_file() else {}
     meta_b = json.loads(meta_b_path.read_text(encoding="utf-8")) if meta_b_path.is_file() else {}
-    interventions_b = meta_b.get("interventions", [])
-    causes = [f"intervention:{iv.get('kind')}:{iv.get('opening_id') or iv.get('prop_id') or iv.get('room_id') or iv.get('preset_or_ops') or iv.get('trigger_time_s')}" for iv in interventions_b]
-    for ev in (q_b.causal_manifest or {}).get("events", []):
-        causes.append(f"disaster:{ev.get('kind')}@{ev.get('target_room_id')}")
-    primary_cause = causes[0] if causes else f"branch_diff:{q_b.spec.meta.world_id}"
 
+    def _iv_sig(iv: dict[str, Any]) -> str:
+        return json.dumps({k: v for k, v in iv.items() if k != "intervention_id"}, sort_keys=True)
+
+    sigs_a = {_iv_sig(iv) for iv in meta_a.get("interventions", [])}
+    sigs_b = {_iv_sig(iv) for iv in meta_b.get("interventions", [])}
+    diff_ivs_b = [iv for iv in meta_b.get("interventions", []) if _iv_sig(iv) not in sigs_a]
+    diff_ivs_a = [iv for iv in meta_a.get("interventions", []) if _iv_sig(iv) not in sigs_b]
+
+    def _iv_label(iv: dict[str, Any], prefix: str = "intervention") -> str:
+        target = iv.get("opening_id") or iv.get("prop_id") or iv.get("room_id") or iv.get("preset_or_ops") or iv.get("trigger_time_s")
+        return f"{prefix}:{iv.get('kind')}:{target}"
+
+    # Differential disaster events between branch A and branch B
+    def _ev_sig(ev: dict[str, Any]) -> tuple[Any, ...]:
+        return (ev.get("event_id"), ev.get("kind"), ev.get("target_room_id"), ev.get("intensity"))
+
+    ev_sigs_a = {_ev_sig(ev) for ev in (q_a.causal_manifest or {}).get("events", [])}
+    diff_events_b = [
+        ev for ev in (q_b.causal_manifest or {}).get("events", []) if _ev_sig(ev) not in ev_sigs_a
+    ]
+    ev_by_id = {str(ev.get("event_id")): ev for ev in diff_events_b if ev.get("event_id")}
+    events_by_kind: dict[str, list[dict[str, Any]]] = {}
+    for ev in diff_events_b:
+        events_by_kind.setdefault(str(ev.get("kind", "")), []).append(ev)
+
+    def _ev_label(ev: dict[str, Any]) -> str:
+        eid = ev.get("event_id") or f"{ev.get('kind')}@{ev.get('target_room_id')}"
+        return f"event:{eid}({ev.get('kind')}@{ev.get('target_room_id')})"
+
+    # Index spatial fields in B by (room_id, channel) -> event_ids
+    field_event_ids: dict[tuple[str, str], list[str]] = {}
+    for sf in q_b.spec.disturbances.spatial_fields:
+        eid = sf.params.get("event_id")
+        if eid and str(eid) in ev_by_id:
+            key = (sf.host_unit_id, sf.channel)
+            lbl = _ev_label(ev_by_id[str(eid)])
+            if lbl not in field_event_ids.setdefault(key, []):
+                field_event_ids[key].append(lbl)
+
+    door_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "door_angle"]
+    outage_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "power_elevator_outage"]
+    time_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "trigger_time"]
+    move_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "l2_prop_move"]
+
+    fire_labels = [_ev_label(e) for e in events_by_kind.get("fire_smoke", [])]
+    outage_labels = [_ev_label(e) for e in events_by_kind.get("power_outage", [])]
+    flood_labels = [_ev_label(e) for e in events_by_kind.get("flood_water", [])]
+    quake_labels = [
+        _ev_label(e)
+        for k in ("earthquake_irregular", "earthquake", "slab_collapse", "ceiling_collapse")
+        for e in events_by_kind.get(k, [])
+    ]
+    custom_labels = [
+        _ev_label(e)
+        for e in diff_events_b
+        if e.get("kind") not in ("fire_smoke", "power_outage", "flood_water", "earthquake_irregular", "earthquake", "slab_collapse", "ceiling_collapse")
+    ]
+
+    # 1. Door deltas
+    for dd in door_deltas:
+        matched = [
+            _iv_label(iv) for iv in door_ivs if str(iv.get("opening_id")) == str(dd["opening_id"])
+        ]
+        for cause in matched or ["unattributed_branch_diff"]:
+            causal_edges.append(
+                {"cause": cause, "effect_type": "door_state", "target": dd["opening_id"], "delta": dd}
+            )
+
+    # 2. Room spatial field deltas (attributed strictly by physical channel!)
     for rid, fd in sorted(field_deltas.items()):
         for ch, vals in fd.items():
-            causal_edges.append({"cause": primary_cause, "effect_type": f"field:{ch}", "target": rid, "delta": vals})
+            causes_for_ch: list[str] = []
+            if ch == "smoke_density":
+                causes_for_ch.extend(field_event_ids.get((rid, "smoke_diffusion"), []) or fire_labels)
+                causes_for_ch.extend(_iv_label(iv) for iv in door_ivs)
+                causes_for_ch.extend(_iv_label(iv) for iv in time_ivs)
+            elif ch in ("power_outage", "light_factor", "flicker"):
+                causes_for_ch.extend(outage_labels)
+                causes_for_ch.extend(_iv_label(iv) for iv in outage_ivs)
+                if not causes_for_ch and ch == "light_factor":
+                    causes_for_ch.extend(custom_labels)
+            elif ch in ("water_depth_m", "friction_dynamic"):
+                causes_for_ch.extend(
+                    field_event_ids.get((rid, "flood_water"), [])
+                    or field_event_ids.get((rid, "surface_friction"), [])
+                    or flood_labels
+                )
+                causes_for_ch.extend(_iv_label(iv) for iv in door_ivs)
+            else:
+                causes_for_ch.extend(custom_labels)
+            dedup = list(dict.fromkeys(causes_for_ch)) or ["unattributed_branch_diff"]
+            for cause in dedup:
+                causal_edges.append(
+                    {"cause": cause, "effect_type": f"field:{ch}", "target": rid, "delta": vals}
+                )
+
+    # 3. Elevator fault deltas (attributed strictly to power_outage / outage interventions!)
     for ed in elevator_deltas:
-        causal_edges.append({"cause": primary_cause, "effect_type": "elevator_fault", "target": ed["elevator_id"], "delta": ed})
-    for obj_c in base_diff["objects"][:60]:
-        causal_edges.append(
-            {
-                "cause": primary_cause,
-                "effect_type": f"object:{obj_c.get('status')}",
-                "target": obj_c["object_id"],
-                "room_id": obj_c.get("room_id_after") or obj_c.get("room_id"),
-            }
-        )
+        e_causes: list[str] = []
+        for ev in events_by_kind.get("power_outage", []):
+            e_causes.append(_ev_label(ev))
+        for iv in outage_ivs:
+            e_causes.append(_iv_label(iv))
+        for cause in list(dict.fromkeys(e_causes)) or ["unattributed_branch_diff"]:
+            causal_edges.append(
+                {"cause": cause, "effect_type": "elevator_fault", "target": ed["elevator_id"], "delta": ed}
+            )
+
+    # 4. Object changes (ALL objects — no arbitrary [:60] truncation — attributed by provenance & event_id)
+    baked_ids_b = set((q_b.causal_manifest or {}).get("baked_body_ids", []))
+    for obj_c in base_diff["objects"]:
+        oid = str(obj_c["object_id"])
+        o_causes: list[str] = []
+        prov = obj_c.get("provenance")
+        if isinstance(prov, dict) and prov.get("event_id"):
+            eid = str(prov["event_id"])
+            o_causes.append(_ev_label(ev_by_id[eid]) if eid in ev_by_id else f"event:{eid}")
+        elif isinstance(prov, str) and prov in ev_by_id:
+            o_causes.append(_ev_label(ev_by_id[prov]))
+        # Match event_id embedded in generated debris/hazard prop_id
+        if not o_causes:
+            for eid, ev in ev_by_id.items():
+                if eid in oid:
+                    o_causes.append(_ev_label(ev))
+        # Match l2_prop_move intervention
+        if not o_causes:
+            for iv in move_ivs:
+                if str(iv.get("prop_id") or "") == oid:
+                    o_causes.append(_iv_label(iv))
+                else:
+                    for entry in iv.get("log", []) or []:
+                        if isinstance(entry, dict) and (entry.get("prop_id") == oid or entry.get("target_id") == oid):
+                            o_causes.append(_iv_label(iv))
+        # Match flood buoyant displacement
+        if not o_causes and obj_c.get("buoyant_displaced"):
+            o_causes.extend(flood_labels)
+        # Match earthquake baked bodies / secondary drops
+        if not o_causes and (oid in baked_ids_b or obj_c.get("status") in ("spawned_debris", "metastable_drop", "toppled", "buried", "fell_through_floor")):
+            o_causes.extend(quake_labels or custom_labels)
+
+        for cause in list(dict.fromkeys(o_causes)) or ["unattributed_branch_diff"]:
+            causal_edges.append(
+                {
+                    "cause": cause,
+                    "effect_type": f"object:{obj_c.get('status')}",
+                    "target": oid,
+                    "room_id": obj_c.get("room_id_after") or obj_c.get("room_id"),
+                }
+            )
 
     unaffected_rooms = sorted(r for r in all_rooms if r not in affected_rooms)
-    # Count any discrete diff in unaffected rooms (guaranteed 0 by construction unless state leaks)
-    unaffected_diff_count = sum(
-        1
-        for rid in unaffected_rooms
-        if rid in field_deltas
-        or any((o.get("room_id_after") or o.get("room_id")) == rid for o in base_diff["objects"])
-    )
 
     return {
         "branch_a_world_id": q_a.spec.meta.world_id,
@@ -732,7 +1056,6 @@ def diff_loaded_branches(
         "multifloor_connectivity_b": base_diff["multifloor_connectivity_after"],
         "affected_rooms": sorted(affected_rooms),
         "unaffected_rooms": unaffected_rooms,
-        "unaffected_rooms_discrete_diff_count": unaffected_diff_count,
         "causal_attribution_edges": causal_edges,
     }
 

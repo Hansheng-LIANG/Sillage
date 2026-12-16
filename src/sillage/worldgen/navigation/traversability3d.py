@@ -628,6 +628,15 @@ def query_path_3d(
     else:
         req_tier, chosen_path, cost = "blocked", [], float("inf")
 
+    geom_length_m: float | None = None
+    if chosen_path:
+        geom_length_m = 0.0
+        for idx in range(len(chosen_path) - 1):
+            x0, y0 = chosen_path[idx]
+            x1, y1 = chosen_path[idx + 1]
+            geom_length_m += math.hypot(x1 - x0, y1 - y0) * res
+        geom_length_m = round(geom_length_m, 3)
+
     encountered_objs: list[str] = []
     seen_objs: set[str] = set()
     for cell in chosen_path:
@@ -635,6 +644,14 @@ def query_path_3d(
             if oid not in seen_objs:
                 seen_objs.add(oid)
                 encountered_objs.append(oid)
+
+    # When completely blocked, also record blockers at start/goal cells for diagnostics
+    if req_tier == "blocked":
+        for endpoint in (_to_idx(start_xy), _to_idx(goal_xy)):
+            for oid in blockers.get(endpoint, []):
+                if oid not in seen_objs:
+                    seen_objs.add(oid)
+                    encountered_objs.append(oid)
 
     return {
         "floor_index": floor_index,
@@ -645,6 +662,7 @@ def query_path_3d(
         "reachable_with_low_clearance": ok_crawl,
         "reachable_with_push_clear": ok_push,
         "min_required_tier": req_tier,
+        "path_length_m": geom_length_m,
         "weighted_cost_m": None if math.isinf(cost) else round(cost, 3),
         "path_waypoints": len(chosen_path),
         "encountered_obstacles": encountered_objs,

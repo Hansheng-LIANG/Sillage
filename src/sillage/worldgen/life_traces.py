@@ -505,8 +505,26 @@ def apply_life_traces(
     Guarantees 0 floating, 0 clipping, and 0 out-of-bounds items across all 36 room roles.
     """
     out = spec.model_copy(deep=True)
-    # Always strip previous life_traces items cleanly so applying a new level is idempotent
+    # Always strip previous life_traces items and restore saved baseline chair yaws & room light factors
+    # so repeated calls are strictly idempotent and `clean` restores the exact original state.
     out.props = [p for p in out.props if p.attributes.get("provenance") != "life_traces"]
+    for p in out.props:
+        if "_life_traces_base_yaw" in p.attributes and p.pose_xyz_yaw is not None:
+            bx, by, bz, _ = [float(v) for v in p.pose_xyz_yaw]
+            base_yaw = float(p.attributes["_life_traces_base_yaw"])
+            p.pose_xyz_yaw = (bx, by, bz, base_yaw)
+            p.attributes.pop("life_trace_rotated_rad", None)
+            if level == "clean":
+                p.attributes.pop("_life_traces_base_yaw", None)
+    for rm in out.structure.rooms:
+        if "_life_traces_base_light_factor" in rm.attributes:
+            base_lf = rm.attributes["_life_traces_base_light_factor"]
+            if base_lf == "__unset__":
+                rm.attributes.pop("l2_light_factor", None)
+            else:
+                rm.attributes["l2_light_factor"] = float(base_lf)
+            if level == "clean":
+                rm.attributes.pop("_life_traces_base_light_factor", None)
     out.meta.tags = [t for t in out.meta.tags if not t.startswith("life_traces:")]
     out.meta.tags.append(f"life_traces:{level}")
 
@@ -663,15 +681,24 @@ def apply_life_traces(
                     out.structure.openings, room.room_id, cx, cy, sx, sy, new_yaw, extra_margin_m=0.10
                 )
             ):
+                p.attributes.setdefault("_life_traces_base_yaw", cyaw)
                 p.pose_xyz_yaw = (cx, cy, cz, new_yaw)
                 p.attributes["life_trace_rotated_rad"] = round(delta, 4)
                 angled_chairs += 1
 
         # 4. Post-shift evening dimming for secondary work/exam/study rooms
         if level == "post_shift" and rng.random() < 0.45:
+            room.attributes.setdefault(
+                "_life_traces_base_light_factor",
+                room.attributes["l2_light_factor"] if "l2_light_factor" in room.attributes else "__unset__",
+            )
             room.attributes["l2_light_factor"] = round(rng.uniform(0.24, 0.42), 2)
             dimmed_rooms += 1
         elif level == "lived_in":
+            room.attributes.setdefault(
+                "_life_traces_base_light_factor",
+                room.attributes["l2_light_factor"] if "l2_light_factor" in room.attributes else "__unset__",
+            )
             room.attributes["l2_light_factor"] = 1.0
         room.attributes["life_traces_state"] = level
 

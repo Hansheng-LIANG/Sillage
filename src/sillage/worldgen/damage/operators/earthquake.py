@@ -331,122 +331,181 @@ def extract_locomotion_recon_voids(
         cells_g = grid["cells"]
         crooms_g = grid["cell_rooms"]
 
-        # Group exact continuous-OBB `low_clearance` cells by room
-        cells_by_room: dict[str, list[tuple[float, float]]] = {}
+        # Group exact continuous-OBB `low_clearance` grid cells by room, then split into 8-neighbor connected components
+        cell_coords_by_room: dict[str, set[tuple[int, int]]] = {}
         for iy in range(ny_g):
-            wy = oy_g + (iy + 0.5) * resolution_m
             for ix in range(nx_g):
                 if cells_g[iy][ix] == "low_clearance":
                     rid = crooms_g[iy][ix]
                     if rid:
-                        wx = ox_g + (ix + 0.5) * resolution_m
-                        cells_by_room.setdefault(rid, []).append((wx, wy))
+                        cell_coords_by_room.setdefault(rid, set()).add((ix, iy))
 
-        for p_idx, (room_id, cells) in enumerate(sorted(cells_by_room.items())):
+        def _split_components_8(coords: set[tuple[int, int]]) -> list[list[tuple[int, int]]]:
+            rem = set(coords)
+            comps: list[list[tuple[int, int]]] = []
+            while rem:
+                start = min(rem)
+                queue = [start]
+                rem.remove(start)
+                comp: list[tuple[int, int]] = []
+                while queue:
+                    gx, gy = queue.pop()
+                    comp.append((gx, gy))
+                    for dx in (-1, 0, 1):
+                        for dy in (-1, 0, 1):
+                            if dx == 0 and dy == 0:
+                                continue
+                            nb = (gx + dx, gy + dy)
+                            if nb in rem:
+                                rem.remove(nb)
+                                queue.append(nb)
+                comps.append(sorted(comp))
+            comps.sort(key=lambda c: (-len(c), c[0]))
+            return comps
+
+        p_idx = 0
+        for room_id, room_coord_set in sorted(cell_coords_by_room.items()):
             rm = rooms_by_id.get(room_id, fl_rooms[0])
+            for comp_coords in _split_components_8(room_coord_set):
+                comp_set = set(comp_coords)
+                world_pts = [
+                    (ox_g + (gx + 0.5) * resolution_m, oy_g + (gy + 0.5) * resolution_m, gx, gy)
+                    for gx, gy in comp_coords
+                ]
 
-            # Sample exact continuous headroom across interior void cells
-            headroom_samples: list[dict[str, Any]] = []
-            slab_ids: set[str] = set()
-            for x, y in cells[:32]:
-                if point_in_floor_cutout(spec, rm, x, y, margin_m=0.05):
-                    continue
-                tier, hits, h_m = classify_point_3d(x, y, fz, fl_objs, radius_m=robot_radius_m, use_obb_slices=True)
-                if tier == "low_clearance":
-                    headroom_samples.append({"xy": [round(x, 3), round(y, 3)], "headroom_m": round(float(h_m), 3), "tier": tier})
-                    for hid in hits:
-                        slab_ids.add(hid)
-
-            if not headroom_samples:
-                continue
-
-            hrs = sorted(s["headroom_m"] for s in headroom_samples)
-            min_hr = hrs[0]
-            med_hr = hrs[len(hrs) // 2]
-            max_hr = hrs[-1]
-
-            xs = [s["xy"][0] for s in headroom_samples]
-            ys = [s["xy"][1] for s in headroom_samples]
-            cx, cy = round(sum(xs) / len(xs), 3), round(sum(ys) / len(ys), 3)
-            span_x = max(xs) - min(xs) + resolution_m
-            span_y = max(ys) - min(ys) + resolution_m
-            entry_width_m = round(max(resolution_m, min(span_x, span_y)), 3)
-
-            # Find clear approach pose outside the void looking into the cavity centroid
-            obs_poses: list[dict[str, Any]] = []
-            for dist_m in (0.75, 1.15, 1.55):
-                for ang_deg in range(0, 360, 45):
-                    ang = math.radians(ang_deg)
-                    ox = round(cx + dist_m * math.cos(ang), 3)
-                    oy = round(cy + dist_m * math.sin(ang), 3)
-                    if not contains(outline(rm), ox, oy):
+                # Sample exact continuous headroom uniformly across the entire connected component
+                stride = max(1, len(world_pts) // 32)
+                sample_pts = world_pts[::stride]
+                headroom_samples: list[dict[str, Any]] = []
+                slab_ids: set[str] = set()
+                for x, y, _gx, _gy in sample_pts:
+                    if point_in_floor_cutout(spec, rm, x, y, margin_m=0.05):
                         continue
-                    if point_in_floor_cutout(spec, rm, ox, oy, margin_m=0.15):
-                        continue
-                    t_obs, _, h_obs = classify_point_3d(ox, oy, fz, fl_objs, radius_m=robot_radius_m, use_obb_slices=True)
-                    if t_obs == "clear" and h_obs >= 0.85:
-                        cam_z = round(fz + min(0.55, max(0.28, med_hr * 0.65)), 3)
-                        target_z = round(fz + max(0.20, min_hr * 0.50), 3)
-                        pitch_deg = round(math.degrees(math.atan2(target_z - cam_z, max(0.2, dist_m))), 1)
-                        obs_poses.append(
-                            {
-                                "pose_xyz": [ox, oy, cam_z],
-                                "lookat_xyz": [cx, cy, target_z],
-                                "pitch_deg": pitch_deg,
-                                "posture": "crouch_recon" if cam_z < fz + 0.65 else "standing_recon",
-                                "ground_clearance_m": round(h_obs, 3),
-                            }
-                        )
-                        if len(obs_poses) >= 3:
-                            break
-                if len(obs_poses) >= 3:
-                    break
+                    tier, hits, h_m = classify_point_3d(x, y, fz, fl_objs, radius_m=robot_radius_m, use_obb_slices=True)
+                    if tier == "low_clearance":
+                        headroom_samples.append({"xy": [round(x, 3), round(y, 3)], "headroom_m": round(float(h_m), 3), "tier": tier})
+                        for hid in hits:
+                            slab_ids.add(hid)
 
-            # Visible target props inside/near void pocket
-            visible_targets: list[str] = []
-            for o in fl_objs:
-                if o.object_id in slab_ids or o.category in ("slab_debris", "rubble", "brick_fragment", "ceiling_tile"):
+                if not headroom_samples:
                     continue
-                ocx = 0.5 * (o.aabb_min[0] + o.aabb_max[0])
-                ocy = 0.5 * (o.aabb_min[1] + o.aabb_max[1])
-                if math.hypot(ocx - cx, ocy - cy) <= max(1.6, 0.5 * math.hypot(span_x, span_y) + 0.8):
-                    visible_targets.append(o.object_id)
 
-            postures = ["prone"]
-            if med_hr >= 0.52:
-                postures.append("quadruped_low")
-            if med_hr >= 0.85:
-                postures.append("crouch")
+                hrs = sorted(s["headroom_m"] for s in headroom_samples)
+                min_hr = hrs[0]
+                med_hr = hrs[len(hrs) // 2]
+                max_hr = hrs[-1]
 
-            tilt_degs = [
-                float(o.attributes.get("baked_tilt_deg", max((abs(float(t)) for t in o.attributes.get("tilt_deg", [0.0])), default=0.0)))
-                for o in fl_objs
-                if o.object_id in slab_ids
-            ]
-            void_records.append(
-                {
-                    "void_id": f"void_f{fl}_{room_id}_{p_idx}",
-                    "floor_index": fl,
-                    "room_id": room_id,
-                    "floor_z_m": round(fz, 4),
-                    "centroid_xy": [cx, cy],
-                    "entry_width_m": entry_width_m,
-                    "area_m2": round(len(cells) * resolution_m * resolution_m, 4),
-                    "internal_headroom_profile_m": {
-                        "min_m": round(min_hr, 3),
-                        "median_m": round(med_hr, 3),
-                        "max_m": round(max_hr, 3),
-                        "samples": headroom_samples[:12],
-                    },
-                    "slanted_slab_ids": sorted(slab_ids),
-                    "slanted_slab_tilt_deg": round(max(tilt_degs, default=0.0), 2),
-                    "recommended_observation_poses": obs_poses,
-                    "visible_targets_inside_void": sorted(visible_targets)[:12],
-                    "traversable_postures": postures,
-                    "terrain_tags": ["low_clearance", "slanted_slab_cavity"]
-                    + (["step_over_rubble"] if grid["tier_counts"].get("step_over", 0) > 0 else []),
-                }
-            )
+                # Compute component centroid snapped to the closest interior low_clearance cell (never blocked!)
+                mean_x = sum(p[0] for p in world_pts) / len(world_pts)
+                mean_y = sum(p[1] for p in world_pts) / len(world_pts)
+                best_interior = min(headroom_samples, key=lambda s: math.hypot(s["xy"][0] - mean_x, s["xy"][1] - mean_y))
+                cx, cy = float(best_interior["xy"][0]), float(best_interior["xy"][1])
+
+                all_xs = [p[0] for p in world_pts]
+                all_ys = [p[1] for p in world_pts]
+                span_x = max(all_xs) - min(all_xs) + resolution_m
+                span_y = max(all_ys) - min(all_ys) + resolution_m
+
+                # Measure real accessible entry width from contiguous perimeter cells adjacent to clear/step_over cells
+                entry_boundary: set[tuple[int, int]] = set()
+                for gx, gy in comp_coords:
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx_, ny_ = gx + dx, gy + dy
+                        if 0 <= nx_ < nx_g and 0 <= ny_ < ny_g:
+                            if cells_g[ny_][nx_] in ("clear", "step_over"):
+                                entry_boundary.add((gx, gy))
+                                break
+                if entry_boundary:
+                    entry_segs = _split_components_8(entry_boundary)
+                    widest_entry = 0.0
+                    for seg in entry_segs:
+                        sxs = [ox_g + (gx + 0.5) * resolution_m for gx, _ in seg]
+                        sys_ = [oy_g + (gy + 0.5) * resolution_m for _, gy in seg]
+                        w_seg = math.hypot(max(sxs) - min(sxs), max(sys_) - min(sys_)) + resolution_m
+                        widest_entry = max(widest_entry, w_seg)
+                    entry_width_m = round(widest_entry, 3)
+                else:
+                    entry_width_m = 0.0
+
+                # Find clear approach pose outside this connected component looking into the cavity centroid
+                obs_poses: list[dict[str, Any]] = []
+                for dist_m in (0.65, 1.05, 1.45):
+                    for ang_deg in range(0, 360, 45):
+                        ang = math.radians(ang_deg)
+                        ox = round(cx + dist_m * math.cos(ang), 3)
+                        oy = round(cy + dist_m * math.sin(ang), 3)
+                        if not contains(outline(rm), ox, oy):
+                            continue
+                        if point_in_floor_cutout(spec, rm, ox, oy, margin_m=0.15):
+                            continue
+                        t_obs, _, h_obs = classify_point_3d(ox, oy, fz, fl_objs, radius_m=robot_radius_m, use_obb_slices=True)
+                        if t_obs == "clear" and h_obs >= 0.85:
+                            cam_z = round(fz + min(0.55, max(0.28, med_hr * 0.65)), 3)
+                            target_z = round(fz + max(0.20, min_hr * 0.50), 3)
+                            pitch_deg = round(math.degrees(math.atan2(target_z - cam_z, max(0.2, dist_m))), 1)
+                            obs_poses.append(
+                                {
+                                    "pose_xyz": [ox, oy, cam_z],
+                                    "lookat_xyz": [cx, cy, target_z],
+                                    "pitch_deg": pitch_deg,
+                                    "posture": "crouch_recon" if cam_z < fz + 0.65 else "standing_recon",
+                                    "ground_clearance_m": round(h_obs, 3),
+                                }
+                            )
+                            if len(obs_poses) >= 3:
+                                break
+                    if len(obs_poses) >= 3:
+                        break
+
+                # Visible target props strictly inside/adjacent to THIS connected component
+                visible_targets: list[str] = []
+                for o in fl_objs:
+                    if o.object_id in slab_ids or o.category in ("slab_debris", "rubble", "brick_fragment", "ceiling_tile"):
+                        continue
+                    ocx = 0.5 * (o.aabb_min[0] + o.aabb_max[0])
+                    ocy = 0.5 * (o.aabb_min[1] + o.aabb_max[1])
+                    min_dist_to_comp = min(math.hypot(ocx - px, ocy - py) for px, py, _, _ in world_pts)
+                    if min_dist_to_comp <= max(0.65, resolution_m * 3.0):
+                        visible_targets.append(o.object_id)
+
+                postures = ["prone"]
+                if med_hr >= 0.52:
+                    postures.append("quadruped_low")
+                if med_hr >= 0.85:
+                    postures.append("crouch")
+
+                tilt_degs = [
+                    float(o.attributes.get("baked_tilt_deg", max((abs(float(t)) for t in o.attributes.get("tilt_deg", [0.0])), default=0.0)))
+                    for o in fl_objs
+                    if o.object_id in slab_ids
+                ]
+                void_records.append(
+                    {
+                        "void_id": f"void_f{fl}_{room_id}_{p_idx}",
+                        "floor_index": fl,
+                        "room_id": room_id,
+                        "floor_z_m": round(fz, 4),
+                        "centroid_xy": [round(cx, 3), round(cy, 3)],
+                        "component_cell_count": len(comp_set),
+                        "entry_width_m": entry_width_m,
+                        "has_accessible_entry": bool(entry_boundary),
+                        "area_m2": round(len(comp_set) * resolution_m * resolution_m, 4),
+                        "internal_headroom_profile_m": {
+                            "min_m": round(min_hr, 3),
+                            "median_m": round(med_hr, 3),
+                            "max_m": round(max_hr, 3),
+                            "samples": headroom_samples[:12],
+                        },
+                        "slanted_slab_ids": sorted(slab_ids),
+                        "slanted_slab_tilt_deg": round(max(tilt_degs, default=0.0), 2),
+                        "recommended_observation_poses": obs_poses,
+                        "visible_targets_inside_void": sorted(visible_targets)[:12],
+                        "traversable_postures": postures,
+                        "terrain_tags": ["low_clearance", "slanted_slab_cavity"]
+                        + (["step_over_rubble"] if grid["tier_counts"].get("step_over", 0) > 0 else []),
+                    }
+                )
+                p_idx += 1
 
     return {
         "world_id": spec.meta.world_id,
@@ -476,7 +535,18 @@ def verify_recon_voids_on_usd(
         void_report = extract_locomotion_recon_voids(q.spec, q.manifest)
 
     props_usd = wdir / "02_interactive_props.usd"
-    colliders = _extract_usd_prop_colliders(props_usd) if props_usd.is_file() else []
+    if not props_usd.is_file():
+        return {
+            "world_dir": str(wdir),
+            "void_count": int(void_report.get("void_count", 0)),
+            "checked_samples": 0,
+            "checked_observation_poses": 0,
+            "penetration_count": 0,
+            "penetrations": [],
+            "error": f"Missing required USD collider layer: {props_usd}",
+            "passed": False,
+        }
+    colliders = _extract_usd_prop_colliders(props_usd)
     rooms_by_id = {r.room_id: r for r in q.spec.structure.rooms}
 
     def _cylinder_hits_collider(x: float, y: float, z_lo: float, z_hi: float, radius: float) -> list[str]:
@@ -515,6 +585,18 @@ def verify_recon_voids_on_usd(
     for v in void_report.get("voids", []):
         fz = float(v["floor_z_m"])
         rm = rooms_by_id.get(v["room_id"])
+        # Verify void centroid itself is inside room, outside cutouts, and free of USD collider penetration
+        vcx, vcy = float(v["centroid_xy"][0]), float(v["centroid_xy"][1])
+        v_min_hr = float(v.get("internal_headroom_profile_m", {}).get("min_m", 0.30))
+        if rm is not None and not contains(outline(rm), vcx, vcy):
+            penetrations.append({"void_id": v["void_id"], "kind": "centroid_outside_room", "xy": [vcx, vcy]})
+        elif rm is not None and point_in_floor_cutout(q.spec, rm, vcx, vcy, margin_m=0.0):
+            penetrations.append({"void_id": v["void_id"], "kind": "centroid_over_cutout", "xy": [vcx, vcy]})
+        elif v_min_hr >= 0.20:
+            c_hits = _cylinder_hits_collider(vcx, vcy, fz + 0.05, fz + max(0.18, v_min_hr - 0.06), robot_radius_m * 0.85)
+            if c_hits:
+                penetrations.append({"void_id": v["void_id"], "kind": "centroid_collider_hit", "xy": [vcx, vcy], "hits": c_hits})
+
         # Verify void interior headroom samples (up to reported min_m - 0.04 m)
         for smp in v.get("internal_headroom_profile_m", {}).get("samples", []):
             checked_samples += 1

@@ -29,9 +29,73 @@ from sillage.worldgen.damage.operator_base import (
 from sillage.worldgen.rng import entity_rng
 
 
-def _room_area_m2(room: RoomSpec) -> float:
+def _polygon_area_m2(poly: list[tuple[float, float]]) -> float:
+    """Exact 2D simple-polygon area via the shoelace formula."""
+    n = len(poly)
+    if n < 3:
+        return 0.0
+    acc = 0.0
+    for i in range(n):
+        x0, y0 = poly[i]
+        x1, y1 = poly[(i + 1) % n]
+        acc += float(x0) * float(y1) - float(x1) * float(y0)
+    return 0.5 * abs(acc)
+
+
+def decompose_room_floor_rects(
+    spec: WorldSpec | None,
+    room: RoomSpec,
+    *,
+    min_span: float = 0.04,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Decompose an arbitrary orthogonal room polygon minus floor cutouts into exact non-overlapping rects."""
+    from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
+
+    poly = outline(room)
+    cutouts = room_floor_cutouts(spec, room) if spec is not None else []
+    xs = sorted({round(float(px), 4) for px, _ in poly} | {round(v, 4) for (x0, _), (x1, _) in cutouts for v in (x0, x1)})
+    ys = sorted({round(float(py), 4) for _, py in poly} | {round(v, 4) for (_, y0), (_, y1) in cutouts for v in (y0, y1)})
+
+    rects: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for j in range(len(ys) - 1):
+        ya, yb = ys[j], ys[j + 1]
+        if yb - ya < min_span:
+            continue
+        ym = 0.5 * (ya + yb)
+        run_start: float | None = None
+        run_end: float | None = None
+        for i in range(len(xs) - 1):
+            xa, xb = xs[i], xs[i + 1]
+            if xb - xa < 1e-4:
+                continue
+            xm = 0.5 * (xa + xb)
+            in_poly = contains(poly, xm, ym)
+            in_cut = any(cx0 <= xm <= cx1 and cy0 <= ym <= cy1 for (cx0, cy0), (cx1, cy1) in cutouts)
+            if in_poly and not in_cut:
+                if run_start is None:
+                    run_start = xa
+                run_end = xb
+            else:
+                if run_start is not None and run_end is not None and (run_end - run_start) >= min_span:
+                    rects.append(((run_start, ya), (run_end, yb)))
+                run_start = run_end = None
+        if run_start is not None and run_end is not None and (run_end - run_start) >= min_span:
+            rects.append(((run_start, ya), (run_end, yb)))
+    return rects
+
+
+def _room_area_m2(room: RoomSpec, spec: WorldSpec | None = None) -> float:
+    """Compute true floor area from the room polygon minus explicit floor cutouts (never bbox overestimate)."""
+    poly = outline(room)
+    if spec is not None:
+        rects = decompose_room_floor_rects(spec, room, min_span=0.01)
+        if rects:
+            return max(0.25, sum((x1 - x0) * (y1 - y0) for (x0, y0), (x1, y1) in rects))
+    area = _polygon_area_m2(poly)
+    if area > 1e-4:
+        return max(0.25, area)
     (x0, y0), (x1, y1) = room.bounds_xy
-    return max(0.5, abs((x1 - x0) * (y1 - y0)))
+    return max(0.25, abs((x1 - x0) * (y1 - y0)))
 
 
 def solve_flood_water_depths(
@@ -57,7 +121,7 @@ def solve_flood_water_depths(
         raise KeyError(f"Unknown flood source room: {source_room_id!r}")
 
     total_vol = max(0.0, float(total_water_volume_m3))
-    areas = {r.room_id: _room_area_m2(r) for r in spec.structure.rooms}
+    areas = {r.room_id: _room_area_m2(r, spec) for r in spec.structure.rooms}
     # Optional micro-elevation offsets per room (`room.attributes["floor_elevation_offset_m"]`)
     base_z = {
         r.room_id: float(r.elevation_z) + float(r.attributes.get("floor_elevation_offset_m", 0.0))
@@ -107,7 +171,10 @@ def solve_flood_water_depths(
     vol[source_room_id] = total_vol
 
     for _ in range(max(10, int(steps))):
-        delta: dict[str, float] = {rid: 0.0 for rid in vol}
+        # Collect proposed directed transfers so multi-edge outflows from one room are capped proportionally
+        # against its available volume — guaranteeing strict non-negativity & exact mass conservation per step.
+        transfers: list[tuple[str, str, float]] = []
+
         # Horizontal sill-gated equalization on same floor
         for lk in horiz_links:
             a, b = lk["a"], lk["b"]
@@ -118,37 +185,40 @@ def solve_flood_water_depths(
             sill = lk["sill_z"]
             if za > zb + 1e-6 and za > sill:
                 head = min(za - zb, za - sill)
-                # Conservative transfer capped at available volume above sill and 35% per step for stability
                 max_avail = max(0.0, (za - sill) * areas[a])
                 eq_transfer = head * (areas[a] * areas[b]) / (areas[a] + areas[b])
                 flux = min(max_avail * 0.45, eq_transfer * min(0.45, lk["cond"]))
-                delta[a] -= flux
-                delta[b] += flux
+                if flux > 0.0:
+                    transfers.append((a, b, flux))
             elif zb > za + 1e-6 and zb > sill:
                 head = min(zb - za, zb - sill)
                 max_avail = max(0.0, (zb - sill) * areas[b])
                 eq_transfer = head * (areas[a] * areas[b]) / (areas[a] + areas[b])
                 flux = min(max_avail * 0.45, eq_transfer * min(0.45, lk["cond"]))
-                delta[b] -= flux
-                delta[a] += flux
+                if flux > 0.0:
+                    transfers.append((b, a, flux))
 
         # Downward breach drainage (strictly upper -> lower, never upward)
         for upper_id, lower_id in down_breaches:
             if vol[upper_id] > 1e-5:
                 drain = vol[upper_id] * 0.25
-                delta[upper_id] -= drain
-                delta[lower_id] += drain
+                transfers.append((upper_id, lower_id, drain))
 
-        # Apply conservative step (clamp negative outflows proportionally so volume stays exact)
-        for rid, dv in delta.items():
-            vol[rid] = max(0.0, vol[rid] + dv)
+        # Cap total outgoing volume per source room proportionally so vol never goes negative
+        out_by_src: dict[str, float] = {}
+        for src, _dst, flux in transfers:
+            out_by_src[src] = out_by_src.get(src, 0.0) + flux
+        scale_by_src = {
+            src: (vol[src] / tot if tot > vol[src] and tot > 1e-12 else 1.0)
+            for src, tot in out_by_src.items()
+        }
+        for src, dst, flux in transfers:
+            eff_flux = flux * scale_by_src[src]
+            vol[src] -= eff_flux
+            vol[dst] += eff_flux
 
-    # Exact volume normalization safeguard (eliminates floating-point drift while preserving ratios)
-    sum_vol = sum(vol.values())
-    if sum_vol > 1e-12 and total_vol > 0.0:
-        scale = total_vol / sum_vol
-        for rid in vol:
-            vol[rid] *= scale
+    pre_norm_vol = sum(vol.values())
+    pre_norm_conservation_err = abs(total_vol - pre_norm_vol)
 
     room_depths: dict[str, float] = {}
     room_surfaces_z: dict[str, float] = {}
@@ -156,17 +226,24 @@ def solve_flood_water_depths(
     for r in spec.structure.rooms:
         d = vol[r.room_id] / areas[r.room_id]
         if d > 0.002:
-            room_depths[r.room_id] = round(d, 4)
-            room_surfaces_z[r.room_id] = round(base_z[r.room_id] + d, 4)
+            room_depths[r.room_id] = round(d, 5)
+            room_surfaces_z[r.room_id] = round(base_z[r.room_id] + d, 5)
             flooded_floors.add(r.floor_index)
 
-    accounted_vol = sum(vol.values())
+    # Recompute total volume directly from exported depths * true polygon areas (honest audit metric)
+    exported_polygon_vol = sum(room_depths[rid] * areas[rid] for rid in room_depths)
+    sub_threshold_vol = sum(v for rid, v in vol.items() if rid not in room_depths)
     return {
         "source_room_id": source_room_id,
         "source_floor": rooms_by_id[source_room_id].floor_index,
         "input_volume_m3": round(total_vol, 6),
-        "accounted_volume_m3": round(accounted_vol, 6),
-        "conservation_error_m3": round(abs(total_vol - accounted_vol), 9),
+        "accounted_volume_m3": round(pre_norm_vol, 6),
+        "pre_norm_conservation_error_m3": round(pre_norm_conservation_err, 9),
+        "exported_polygon_volume_m3": round(exported_polygon_vol, 6),
+        "sub_threshold_volume_m3": round(sub_threshold_vol, 6),
+        "exported_volume_residual_m3": round(abs(total_vol - (exported_polygon_vol + sub_threshold_vol)), 6),
+        "conservation_error_m3": round(pre_norm_conservation_err, 9),
+        "room_polygon_areas_m2": {rid: round(areas[rid], 4) for rid in room_depths},
         "flooded_floors": sorted(flooded_floors),
         "room_depths_m": room_depths,
         "room_surface_z_m": room_surfaces_z,
@@ -184,8 +261,8 @@ def op_flood_water(
 ) -> None:
     """M11 Indoor Flood operator: quasi-static water spread, wet friction/drag, buoyancy & wet stains."""
     intensity = max(0.1, min(1.0, float(ev.intensity)))
-    # Scale water volume smoothly with intensity and source room floor area
-    room_area = _room_area_m2(room)
+    # Scale water volume smoothly with intensity and source room true polygon area
+    room_area = _room_area_m2(room, ctx.out)
     default_vol = round(room_area * (0.09 + 0.34 * intensity), 3)
     total_vol = float(ev.params.get("water_volume_m3", default_vol))
     threshold_m = float(ev.params.get("threshold_height_m", 0.035))
@@ -216,7 +293,11 @@ def op_flood_water(
         rm.attributes["water_surface_z_m"] = surf_z
         rm.attributes["wet_stain_height_m"] = wet_stain_h
 
-        # 1. Translucent/specular water surface + drag spatial field
+        # 1. Translucent/specular water surface + drag spatial field (carrying true room polygon & cutouts)
+        from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
+
+        poly_pts = [[round(float(px), 4), round(float(py), 4)] for px, py in outline(rm)]
+        cutout_list = [[[round(a, 4), round(b, 4)], [round(c, 4), round(d, 4)]] for (a, b), (c, d) in room_floor_cutouts(ctx.out, rm)]
         ctx.out.disturbances.spatial_fields.append(
             SpatialFieldSpec(
                 field_id=f"flood_water_{ev.event_id}_{rid}",
@@ -231,6 +312,8 @@ def op_flood_water(
                     "friction_static": fric_static,
                     "friction_dynamic": fric_dynamic,
                     "wet_stain_height_m": wet_stain_h,
+                    "polygon_xy": poly_pts,
+                    "floor_cutouts": cutout_list,
                     "event_id": ev.event_id,
                 },
             )
@@ -247,6 +330,8 @@ def op_flood_water(
                     "friction_static": fric_static,
                     "friction_dynamic": fric_dynamic,
                     "water_depth_m": depth_m,
+                    "polygon_xy": poly_pts,
+                    "floor_cutouts": cutout_list,
                     "event_id": ev.event_id,
                 },
             )

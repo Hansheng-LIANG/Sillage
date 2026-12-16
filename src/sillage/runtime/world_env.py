@@ -9,6 +9,7 @@ wrappers that still construct an internal Isaac Lab ManagerBasedRLEnv declare
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import math
 from pathlib import Path
 from typing import Any
@@ -137,8 +138,63 @@ class WorldEnv:
 
         self.rigid_views = {}
         self.initial_bodies = None
+        self._initial_prop_state: dict[str, dict[str, Any]] | None = None
+        self._capture_initial_stage_props()
         self.query = WorldQueries(self)
         return self
+
+    def _capture_initial_stage_props(self) -> None:
+        if self.stage is None:
+            return
+        from pxr import UsdGeom
+
+        props_root = self.stage.GetPrimAtPath(f"{self.world_root}/Props")
+        if not props_root or not props_root.IsValid():
+            self._initial_prop_state = {}
+            return
+        snap: dict[str, dict[str, Any]] = {}
+        for prim in props_root.GetChildren():
+            xf = UsdGeom.Xformable(prim)
+            ops: list[tuple[str, Any]] = []
+            for op in xf.GetOrderedXformOps():
+                ops.append((op.GetOpName(), op.Get()))
+            vis_attr = UsdGeom.Imageable(prim).GetVisibilityAttr()
+            snap[prim.GetName()] = {
+                "path": str(prim.GetPath()),
+                "active": bool(prim.IsActive()),
+                "visibility": vis_attr.Get() if vis_attr else None,
+                "ops": ops,
+            }
+        self._initial_prop_state = snap
+
+    def _restore_initial_stage_props(self) -> None:
+        if self.stage is None or self._initial_prop_state is None:
+            return
+        from pxr import Sdf, UsdGeom
+
+        # Clear any session-layer overrides under /World/Props first
+        session_layer = self.stage.GetSessionLayer()
+        if session_layer is not None:
+            props_spec = session_layer.GetPrimAtPath(Sdf.Path(f"{self.world_root}/Props"))
+            if props_spec is not None and props_spec.nameParent is not None:
+                del props_spec.nameParent.nameChildren[props_spec.name]
+
+        props_root = self.stage.GetPrimAtPath(f"{self.world_root}/Props")
+        if not props_root or not props_root.IsValid():
+            return
+        for prim in list(props_root.GetChildren()):
+            name = prim.GetName()
+            if name not in self._initial_prop_state:
+                self.stage.RemovePrim(prim.GetPath())
+                continue
+            saved = self._initial_prop_state[name]
+            prim.SetActive(saved["active"])
+            if saved["visibility"] is not None:
+                UsdGeom.Imageable(prim).GetVisibilityAttr().Set(saved["visibility"])
+            for op_name, val in saved["ops"]:
+                attr = prim.GetAttribute(op_name)
+                if attr and val is not None:
+                    attr.Set(val)
 
     def attach_camera(
         self,
@@ -194,6 +250,8 @@ class WorldEnv:
             self.engine.reset_stage(self.stage, world_root=self.world_root)
             if self._stage_owner is None and self.initial_bodies is not None:
                 write_bodies(self, self.initial_bodies)
+            if self._stage_owner is None:
+                self._restore_initial_stage_props()
         self.clock.tick = 0
         from .events.scheduler import Scheduler
 
@@ -542,7 +600,10 @@ class WorldEnv:
         self._curriculum_severity = sev
 
         if branch_manager is not None and disaster_preset is not None:
-            br_id = f"curr_{disaster_preset}_s{int(round(sev * 100))}"
+            sig = hashlib.sha1(
+                f"{disaster_preset}|{sev:.4f}|{target_room_id or ''}|{seed}".encode("utf-8")
+            ).hexdigest()[:8]
+            br_id = f"curr_{disaster_preset}_s{int(round(sev * 100))}_{sig}"
             _, rec = branch_manager.fork_branch(
                 br_id,
                 disaster=disaster_preset,
@@ -550,9 +611,10 @@ class WorldEnv:
                 target_room_id=target_room_id,
                 seed=seed,
                 compile_usd=True,
+                overwrite=True,
             )
             info = self.switch_branch(rec.branch_dir, reset_after=True)
-            return {"mode": "branch_fork", "severity": sev, "preset": disaster_preset, **info}
+            return {"mode": "branch_fork", "severity": sev, "preset": disaster_preset, "branch_id": br_id, **info}
 
         # Live in-place disturbance scaling on the loaded stage/engine
         scaled_smoke = 0
@@ -588,6 +650,158 @@ class WorldEnv:
             self._offline_query = OfflineWorldQuery(self.directory)
         return self._offline_query
 
+    def _live_floor_objects(
+        self,
+        q: Any,
+        fz: float,
+        ceil_max: float,
+    ) -> tuple[list[Any], dict[str, Any]]:
+        """Merge compile-time manifest objects with live USD stage transforms, visibility, and runtime spawns."""
+        from sillage.specs.manifest import ObjectGroundTruth
+
+        base_objs = list(q.manifest.objects)
+        if self.stage is None:
+            fl_objs = [o for o in base_objs if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max]
+            return fl_objs, {o.object_id: o for o in fl_objs}
+
+        from pxr import Usd, UsdGeom
+
+        props_root = self.stage.GetPrimAtPath(f"{self.world_root}/Props")
+        if not props_root or not props_root.IsValid():
+            fl_objs = [o for o in base_objs if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max]
+            return fl_objs, {o.object_id: o for o in fl_objs}
+
+        bbox_cache = UsdGeom.BBoxCache(
+            Usd.TimeCode.Default(),
+            [UsdGeom.Tokens.default_, UsdGeom.Tokens.render, UsdGeom.Tokens.guide],
+            useExtentsHint=True,
+        )
+        xform_cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+
+        stage_prims: dict[str, Any] = {child.GetName(): child for child in props_root.GetChildren()}
+        live_objs: list[ObjectGroundTruth] = []
+        seen_ids: set[str] = set()
+
+        for o in base_objs:
+            oid = o.object_id
+            seen_ids.add(oid)
+            prim = stage_prims.get(oid)
+            if prim is None or not prim.IsValid():
+                # Keep non-stage virtual objects only if they were never under /Props
+                if o.prim_path.startswith(f"{self.world_root}/Props/"):
+                    continue
+                if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max:
+                    live_objs.append(o)
+                continue
+            if not prim.IsActive():
+                continue
+            if UsdGeom.Imageable(prim).ComputeVisibility() == UsdGeom.Tokens.invisible:
+                continue
+
+            wb = bbox_cache.ComputeWorldBound(prim).ComputeAlignedRange()
+            if wb.IsEmpty():
+                if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max:
+                    live_objs.append(o)
+                continue
+
+            mn, mx = wb.GetMin(), wb.GetMax()
+            new_min = (float(mn[0]), float(mn[1]), float(mn[2]))
+            new_max = (float(mx[0]), float(mx[1]), float(mx[2]))
+            if new_max[2] <= fz + 0.02 or new_min[2] >= ceil_max:
+                continue
+
+            moved = (
+                abs(new_min[0] - o.aabb_min[0]) > 1e-4
+                or abs(new_min[1] - o.aabb_min[1]) > 1e-4
+                or abs(new_min[2] - o.aabb_min[2]) > 1e-4
+                or abs(new_max[0] - o.aabb_max[0]) > 1e-4
+                or abs(new_max[1] - o.aabb_max[1]) > 1e-4
+                or abs(new_max[2] - o.aabb_max[2]) > 1e-4
+            )
+            if not moved:
+                live_objs.append(o)
+                continue
+
+            mat = xform_cache.GetLocalToWorldTransform(prim)
+            flat_mat = [round(float(mat[r][c]), 6) for r in range(4) for c in range(4)]
+            attrs = dict(o.attributes)
+            attrs["compiled_matrix"] = flat_mat
+            if "baked_matrix" in attrs:
+                attrs["baked_matrix"] = flat_mat
+            if "local_bounds" not in attrs:
+                lb = bbox_cache.ComputeLocalBound(prim).ComputeAlignedRange()
+                if not lb.IsEmpty():
+                    lmn, lmx = lb.GetMin(), lb.GetMax()
+                    attrs["local_bounds"] = [
+                        [round(float(lmn[0]), 5), round(float(lmn[1]), 5), round(float(lmn[2]), 5)],
+                        [round(float(lmx[0]), 5), round(float(lmx[1]), 5), round(float(lmx[2]), 5)],
+                    ]
+            # Derive live tilt from world up-axis alignment
+            up_z = max(-1.0, min(1.0, float(mat[2][2]) / max(1e-6, math.sqrt(float(mat[2][0]) ** 2 + float(mat[2][1]) ** 2 + float(mat[2][2]) ** 2))))
+            attrs["baked_tilt_deg"] = round(math.degrees(math.acos(abs(up_z))), 2)
+            live_center = (
+                round(0.5 * (new_min[0] + new_max[0]), 5),
+                round(0.5 * (new_min[1] + new_max[1]), 5),
+                round(float(new_min[2]), 5),
+            )
+            live_objs.append(
+                o.model_copy(
+                    update={
+                        "pose_xyz": live_center,
+                        "aabb_min": new_min,
+                        "aabb_max": new_max,
+                        "attributes": attrs,
+                    }
+                )
+            )
+
+        # Include dynamically spawned runtime props under /World/Props not present at compile time
+        for pname, prim in stage_prims.items():
+            if pname in seen_ids or not prim.IsActive():
+                continue
+            if UsdGeom.Imageable(prim).ComputeVisibility() == UsdGeom.Tokens.invisible:
+                continue
+            wb = bbox_cache.ComputeWorldBound(prim).ComputeAlignedRange()
+            if wb.IsEmpty():
+                continue
+            mn, mx = wb.GetMin(), wb.GetMax()
+            new_min = (float(mn[0]), float(mn[1]), float(mn[2]))
+            new_max = (float(mx[0]), float(mx[1]), float(mx[2]))
+            if new_max[2] <= fz + 0.02 or new_min[2] >= ceil_max:
+                continue
+            mat = xform_cache.GetLocalToWorldTransform(prim)
+            flat_mat = [round(float(mat[r][c]), 6) for r in range(4) for c in range(4)]
+            attrs: dict[str, Any] = {"compiled_matrix": flat_mat, "runtime_spawned": True}
+            lb = bbox_cache.ComputeLocalBound(prim).ComputeAlignedRange()
+            if not lb.IsEmpty():
+                lmn, lmx = lb.GetMin(), lb.GetMax()
+                attrs["local_bounds"] = [
+                    [round(float(lmn[0]), 5), round(float(lmn[1]), 5), round(float(lmn[2]), 5)],
+                    [round(float(lmx[0]), 5), round(float(lmx[1]), 5), round(float(lmx[2]), 5)],
+                ]
+            live_objs.append(
+                ObjectGroundTruth(
+                    object_id=pname,
+                    category=str(prim.GetCustomDataByKey("category") or "dynamic_prop"),
+                    room_id=str(prim.GetCustomDataByKey("room_id") or ""),
+                    prim_path=str(prim.GetPath()),
+                    asset_id=None,
+                    pose_xyz=(
+                        round(0.5 * (new_min[0] + new_max[0]), 5),
+                        round(0.5 * (new_min[1] + new_max[1]), 5),
+                        round(float(new_min[2]), 5),
+                    ),
+                    quat_wxyz=(1.0, 0.0, 0.0, 0.0),
+                    canonical_front_w=(1.0, 0.0, 0.0),
+                    aabb_min=new_min,
+                    aabb_max=new_max,
+                    physics_mode="dynamic_pushable",
+                    attributes=attrs,
+                )
+            )
+
+        return live_objs, {o.object_id: o for o in live_objs}
+
     def query_local_elevation_and_clearance_slice(
         self,
         xy: tuple[float, float],
@@ -608,9 +822,7 @@ class WorldEnv:
             raise ValueError(f"Unknown floor_index={floor_index}")
         fz = float(fl_rooms[0].elevation_z)
         ceil_max = max(r.elevation_z + r.ceiling_height for r in fl_rooms)
-        fl_objs = [
-            o for o in q.manifest.objects if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max
-        ]
+        fl_objs, live_by_id = self._live_floor_objects(q, fz, ceil_max)
 
         cx, cy = float(xy[0]), float(xy[1])
         half_n = max(1, int(math.ceil(radius_m / resolution_m)))
@@ -640,7 +852,7 @@ class WorldEnv:
                 )
                 obs_h = 0.0
                 for hid in hits:
-                    obj = q.objects_by_id.get(hid)
+                    obj = live_by_id.get(hid) or q.objects_by_id.get(hid)
                     if obj is not None:
                         if obj.aabb_min[2] < fz + 0.45:
                             obs_h = max(obs_h, max(0.0, obj.aabb_max[2] - fz))

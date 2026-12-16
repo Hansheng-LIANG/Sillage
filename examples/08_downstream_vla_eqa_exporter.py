@@ -64,7 +64,10 @@ def main() -> None:
             frames.append(
                 {
                     "timestamp_s": info["sim_time_s"],
+                    "world_id": adapter.env.spec.meta.world_id,
+                    "branch_id": "composite_quake_fire",
                     "cam_pose_xyz": obs["agent_xyz"],
+                    "lookat_xyz": [obs["agent_xyz"][0] + 2.0, obs["agent_xyz"][1], 0.9],
                     "clean_rgb": dual["clean_rgb"],
                     "degraded_rgb": dual["degraded_rgb"],
                     "clean_depth": dual["clean_depth"],
@@ -79,22 +82,23 @@ def main() -> None:
             )
         adapter.close()
 
-        # 2. Export synchronized HDF5 trajectory + 5-task EQA JSONL + 100% traceability audit
-        h5_rep = export_trajectory_hdf5(frames, root / "exports/episode.h5", metadata={"theme": "hospital_clinic"})
+        # 2. Export synchronized HDF5 trajectory + 5-task EQA JSONL + strict traceability audit
+        h5_path = root / "exports/episode.h5"
+        h5_rep = export_trajectory_hdf5(frames, h5_path, metadata={"theme": "hospital_clinic"})
         eqa_rep = export_eqa_jsonl_dataset(
             l1_dir=l1_dir,
             l2_dir=l2_dir,
             branch_a_dir=b_norm.branch_dir,
             branch_b_dir=b_comp.branch_dir,
             out_jsonl=root / "exports/eqa.jsonl",
-            num_frames=len(frames),
+            hdf5_path=h5_path,
         )
         trace = verify_eqa_evidence_traceability(
             root / "exports/eqa.jsonl",
             [l1_dir, l2_dir, b_norm.branch_dir, b_comp.branch_dir],
-            num_frames=len(frames),
+            hdf5_path=h5_path,
         )
-        assert trace["passed"] and trace["traceability_rate"] == 1.0
+        assert trace["passed"] and trace["traceability_rate"] == 1.0 and trace["frame_grounding_rate"] == 1.0
         print(
             f"[Example 08 OK] hdf5={h5_rep['num_frames']} frames ({h5_rep['file_size_bytes']} B) "
             f"eqa={eqa_rep['sample_count']} tasks traceability={trace['traceability_rate']:.0%}"

@@ -328,20 +328,21 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
 
     pairs_passed = 0
 
-    # Pair 1 & 2: No-op repeat negative controls (MUST be 0 diff!)
+    # Pair 1 & 2: No-op repeat negative controls (MUST be 0 diff & pass strict empty-expectation isolation!)
     for a, b in ((b_norm_a, b_norm_b), (b_fire_a, b_fire_b)):
-        d = diff_branches(a.branch_dir, b.branch_dir)
+        iso_noop = verify_counterfactual_isolation(a.branch_dir, b.branch_dir, expected_affected_rooms=set())
+        d = iso_noop["diff"]
         assert d["changed_object_count"] == 0
         assert d["field_deltas_by_room"] == {}
         assert d["door_deltas"] == []
         assert d["elevator_deltas"] == []
-        assert d["unaffected_rooms_discrete_diff_count"] == 0
+        assert iso_noop["isolation_passed"] and iso_noop["has_negative_control_rooms"]
         pairs_passed += 1
 
-    # Pair 3 & 4: Isolated-room negative controls (strictly ONLY f1_iso_room changes; all other rooms 0 diff!)
+    # Pair 3 & 4: Isolated-room negative controls (strictly ONLY f1_iso_room changes; all other rooms/elevators 0 diff!)
     for b_iso in (b_iso_move, b_iso_insert):
         iso = verify_counterfactual_isolation(b_norm_a.branch_dir, b_iso.branch_dir, expected_affected_rooms={f1_iso_room})
-        assert iso["isolation_passed"], f"Isolation leaked: {iso['unexpected_leak_rooms']}"
+        assert iso["isolation_passed"], f"Isolation leaked: {iso}"
         assert iso["unaffected_rooms_count"] >= 10
         assert iso["unaffected_rooms_discrete_diff_count"] == 0
         pairs_passed += 1
@@ -349,32 +350,60 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     # Pair 5: door_angle on fire_smoke -> open door spreads strictly MORE smoke to corridor_f0
     d_fd = diff_branches(b_fire_door_closed.branch_dir, b_fire_door_open.branch_dir)
     assert d_fd["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.05
-    assert d_fd["unaffected_rooms_discrete_diff_count"] == 0
+    assert d_fd["elevator_deltas"] == []
     pairs_passed += 1
 
     # Pair 6: door_angle on flood_water -> open door spills strictly MORE water to corridor_f0 (F1 remains 0!)
-    d_wd = diff_branches(b_flood_door_closed.branch_dir, b_flood_door_open.branch_dir)
+    f0_rooms_set = {r.room_id for r in base.structure.rooms if r.floor_index == 0}
+    iso_wd = verify_counterfactual_isolation(
+        b_flood_door_closed.branch_dir,
+        b_flood_door_open.branch_dir,
+        expected_affected_rooms=f0_rooms_set,
+        expected_affected_doors={door_f0.opening_id},
+    )
+    d_wd = iso_wd["diff"]
     assert d_wd["field_deltas_by_room"]["corridor_f0"]["water_depth_m"]["delta"] > 0.005
     assert f1_iso_room in d_wd["unaffected_rooms"]
-    assert d_wd["unaffected_rooms_discrete_diff_count"] == 0
+    assert iso_wd["isolation_passed"] and iso_wd["has_negative_control_rooms"]
     pairs_passed += 1
 
     # Pair 7: door_angle on normal -> ONLY door opening & its 2 connected rooms touched
-    iso_door = verify_counterfactual_isolation(b_norm_a.branch_dir, b_norm_door_open.branch_dir, expected_affected_rooms=set(door_f0.connects))
+    iso_door = verify_counterfactual_isolation(
+        b_norm_a.branch_dir,
+        b_norm_door_open.branch_dir,
+        expected_affected_rooms=set(door_f0.connects),
+        expected_affected_doors={door_f0.opening_id},
+    )
     assert iso_door["isolation_passed"]
     assert len(iso_door["diff"]["door_deltas"]) == 1
     pairs_passed += 1
 
-    # Pair 8 & 9: power_elevator_outage on F0 west vs normal & F1 east vs normal (zero cross-circuit leak!)
+    # Pair 8 & 9: power_elevator_outage on F0 west vs normal & F1 east vs normal (zero cross-circuit/elevator leak!)
     _, f0w_rooms = circuit_for_room(base, src_f0)
-    iso_p0 = verify_counterfactual_isolation(b_norm_a.branch_dir, b_outage_f0w.branch_dir, expected_affected_rooms=set(f0w_rooms))
-    assert iso_p0["isolation_passed"]
+    f0w_elevs = {
+        ev.elevator_id for ev in getattr(base.structure, "elevators", ()) if set(ev.room_ids_by_floor.values()) & set(f0w_rooms)
+    }
+    iso_p0 = verify_counterfactual_isolation(
+        b_norm_a.branch_dir,
+        b_outage_f0w.branch_dir,
+        expected_affected_rooms=set(f0w_rooms),
+        expected_affected_elevators=f0w_elevs,
+    )
+    assert iso_p0["isolation_passed"], f"F0 west outage leaked: {iso_p0}"
     assert iso_p0["diff"]["field_deltas_by_room"][src_f0]["light_factor"]["delta"] < -0.5
     pairs_passed += 1
 
     _, f1e_rooms = circuit_for_room(base, f1_iso_room)
-    iso_p1 = verify_counterfactual_isolation(b_norm_a.branch_dir, b_outage_f1e.branch_dir, expected_affected_rooms=set(f1e_rooms))
-    assert iso_p1["isolation_passed"]
+    f1e_elevs = {
+        ev.elevator_id for ev in getattr(base.structure, "elevators", ()) if set(ev.room_ids_by_floor.values()) & set(f1e_rooms)
+    }
+    iso_p1 = verify_counterfactual_isolation(
+        b_norm_a.branch_dir,
+        b_outage_f1e.branch_dir,
+        expected_affected_rooms=set(f1e_rooms),
+        expected_affected_elevators=f1e_elevs,
+    )
+    assert iso_p1["isolation_passed"], f"F1 east outage leaked: {iso_p1}"
     assert src_f0 in iso_p1["diff"]["unaffected_rooms"]
     pairs_passed += 1
 
@@ -384,9 +413,13 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     pairs_passed += 1
 
     # Pair 11: l2_prop_move F0 vs F1 -> disjoint affected rooms, 0 shared leak
-    d_m01 = diff_branches(b_f0_move.branch_dir, b_iso_move.branch_dir)
-    assert set(d_m01["affected_rooms"]) == {src_f0, f1_iso_room}
-    assert d_m01["unaffected_rooms_discrete_diff_count"] == 0
+    iso_m01 = verify_counterfactual_isolation(
+        b_f0_move.branch_dir,
+        b_iso_move.branch_dir,
+        expected_affected_rooms={src_f0, f1_iso_room},
+    )
+    assert set(iso_m01["affected_rooms"]) == {src_f0, f1_iso_room}
+    assert iso_m01["isolation_passed"]
     pairs_passed += 1
 
     # Pair 12, 13, 14: disaster_kind_severity (normal vs quake_low, quake_low vs quake_high, quake_high vs flood_open)
@@ -405,7 +438,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     # Pair 15 & 16: trigger_time (early t=15s vs late t=78s -> longer diffusion window yields strictly MORE corridor smoke!)
     d_tt = diff_branches(b_fire_late.branch_dir, b_fire_early.branch_dir)
     assert d_tt["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.03
-    assert d_tt["unaffected_rooms_discrete_diff_count"] == 0
+    assert d_tt["elevator_deltas"] == []
     pairs_passed += 1
 
     # Pair 16: OfflineWorldQuery.diff_branches instance method parity

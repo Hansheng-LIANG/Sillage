@@ -18,6 +18,7 @@ Provides task-agnostic reference exporters downstream VLA/EQA teams can use dire
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +57,10 @@ def export_trajectory_hdf5(
 
     timestamps = np.asarray([float(f.get("timestamp_s", i / 30.0)) for i, f in enumerate(frames)], dtype=np.float64)
     poses = np.asarray([f.get("cam_pose_xyz", [0.0, 0.0, 1.4]) for f in frames], dtype=np.float32)
+    lookats = np.asarray(
+        [f.get("lookat_xyz", [float(f.get("cam_pose_xyz", [0.0, 0.0, 1.4])[0]) + 1.0, float(f.get("cam_pose_xyz", [0.0, 0.0, 1.4])[1]), float(f.get("cam_pose_xyz", [0.0, 0.0, 1.4])[2])]) for f in frames],
+        dtype=np.float32,
+    )
     clean_rgb = np.stack([np.asarray(f["clean_rgb"], dtype=np.uint8)[..., :3] for f in frames], axis=0)
     clean_depth = np.stack([np.asarray(f["clean_depth"], dtype=np.float32) for f in frames], axis=0)
     deg_rgb = np.stack(
@@ -76,6 +81,7 @@ def export_trajectory_hdf5(
 
         hf.create_dataset("timestamps_s", data=timestamps)
         hf.create_dataset("camera_poses_xyz", data=poses)
+        hf.create_dataset("camera_lookat_xyz", data=lookats)
         obs_g = hf.create_group("observations")
         obs_g.create_dataset("clean_rgb", data=clean_rgb, compression="gzip", compression_opts=4)
         obs_g.create_dataset("degraded_rgb", data=deg_rgb, compression="gzip", compression_opts=4)
@@ -90,6 +96,16 @@ def export_trajectory_hdf5(
 
         str_dt = h5py.string_dtype(encoding="utf-8")
         states_g = hf.create_group("world_states")
+        states_g.create_dataset(
+            "world_ids",
+            data=np.asarray([str(f.get("world_id") or "") for f in frames], dtype=object),
+            dtype=str_dt,
+        )
+        states_g.create_dataset(
+            "branch_ids",
+            data=np.asarray([str(f.get("branch_id") or "") for f in frames], dtype=object),
+            dtype=str_dt,
+        )
         states_g.create_dataset(
             "room_ids",
             data=np.asarray([str(f.get("room_id") or "") for f in frames], dtype=object),
@@ -122,6 +138,52 @@ def export_trajectory_hdf5(
     }
 
 
+def _load_frame_records(
+    *,
+    frames: list[dict[str, Any]] | None = None,
+    hdf5_path: str | Path | None = None,
+) -> list[dict[str, Any]]:
+    """Extract lightweight per-frame world/branch/room/camera metadata from memory or HDF5."""
+    if frames is not None:
+        out: list[dict[str, Any]] = []
+        for idx, f in enumerate(frames):
+            out.append(
+                {
+                    "index": idx,
+                    "world_id": str(f.get("world_id") or ""),
+                    "branch_id": str(f.get("branch_id") or ""),
+                    "room_id": str(f.get("room_id") or ""),
+                    "cam_pose_xyz": [float(v) for v in f.get("cam_pose_xyz", [0.0, 0.0, 1.4])],
+                    "lookat_xyz": [float(v) for v in f["lookat_xyz"]] if f.get("lookat_xyz") is not None else None,
+                    "timestamp_s": float(f.get("timestamp_s", idx / 30.0)),
+                }
+            )
+        return out
+    if hdf5_path is not None and Path(hdf5_path).is_file():
+        with h5py.File(hdf5_path, "r") as hf:
+            n = int(hf.attrs.get("num_frames", len(hf["timestamps_s"])))
+            poses = hf["camera_poses_xyz"][:]
+            lookats = hf["camera_lookat_xyz"][:] if "camera_lookat_xyz" in hf else None
+            ts = hf["timestamps_s"][:]
+            ws = hf["world_states"]
+            wids = ws["world_ids"].asstr()[:] if "world_ids" in ws else [""] * n
+            bids = ws["branch_ids"].asstr()[:] if "branch_ids" in ws else [""] * n
+            rids = ws["room_ids"].asstr()[:] if "room_ids" in ws else [""] * n
+            return [
+                {
+                    "index": idx,
+                    "world_id": str(wids[idx]),
+                    "branch_id": str(bids[idx]),
+                    "room_id": str(rids[idx]),
+                    "cam_pose_xyz": [float(v) for v in poses[idx]],
+                    "lookat_xyz": [float(v) for v in lookats[idx]] if lookats is not None else None,
+                    "timestamp_s": float(ts[idx]),
+                }
+                for idx in range(n)
+            ]
+    return []
+
+
 def export_eqa_jsonl_dataset(
     *,
     l1_dir: str | Path,
@@ -130,8 +192,15 @@ def export_eqa_jsonl_dataset(
     branch_b_dir: str | Path,
     out_jsonl: str | Path,
     num_frames: int = 10,
+    frames: list[dict[str, Any]] | None = None,
+    hdf5_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Generate all 5 evidence-grounded EQA task types from compiled world bundles into JSONL."""
+    """Generate all 5 evidence-grounded EQA task types from compiled world bundles into JSONL.
+
+    When `frames` or `hdf5_path` is provided, visual/viewpoint questions bind strictly to recorded
+    frames from the matching world and camera pose; snapshot-only questions cite only frames actually
+    recorded in their `world_ids` (or remain explicitly `snapshot_grounded` with `frame_indices=[]`).
+    """
     q_l1 = OfflineWorldQuery(l1_dir)
     q_l2 = OfflineWorldQuery(l2_dir)
     q_a = OfflineWorldQuery(branch_a_dir)
@@ -139,34 +208,50 @@ def export_eqa_jsonl_dataset(
 
     d_12 = diff_worlds(l1_dir, l2_dir)
     d_ab = diff_branches(branch_a_dir, branch_b_dir)
+    frame_records = _load_frame_records(frames=frames, hdf5_path=hdf5_path)
+
+    def _frames_for_worlds(world_ids: list[str], *, room_id: str | None = None) -> list[int]:
+        if not frame_records:
+            return []
+        wset = set(world_ids)
+        matches = [
+            fr["index"]
+            for fr in frame_records
+            if (fr["world_id"] in wset) and (room_id is None or not fr["room_id"] or fr["room_id"] == room_id)
+        ]
+        if len(matches) <= 3:
+            return matches
+        return sorted(set([matches[0], matches[len(matches) // 2], matches[-1]]))
 
     samples: list[dict[str, Any]] = []
-    f_last = max(0, int(num_frames) - 1)
-    f_mid = f_last // 2
 
     # ------------------------------------------------------------------
     # 1. Spatial Topology & Posture-Dependent Reachability
     # ------------------------------------------------------------------
     f0_rooms = [r for r in q_a.spec.structure.rooms if r.floor_index == 0]
-    r_start = f0_rooms[0]
-    r_goal = f0_rooms[-1] if len(f0_rooms) > 1 else f0_rooms[0]
+    r_start = next((r for r in f0_rooms if r.room_type == "corridor"), f0_rooms[0])
+    r_goal = next((r for r in f0_rooms if r.room_id != r_start.room_id and r.room_type != "stairwell"), f0_rooms[-1])
     s_xy = (0.5 * (r_start.bounds_xy[0][0] + r_start.bounds_xy[1][0]), 0.5 * (r_start.bounds_xy[0][1] + r_start.bounds_xy[1][1]))
     g_xy = (0.5 * (r_goal.bounds_xy[0][0] + r_goal.bounds_xy[1][0]), 0.5 * (r_goal.bounds_xy[0][1] + r_goal.bounds_xy[1][1]))
     reach_stand = q_a.query_reachability(s_xy, g_xy, posture="standing", floor_index=0)
     reach_prone = q_a.query_reachability(s_xy, g_xy, posture="prone", floor_index=0)
+    wids_1 = [q_a.spec.meta.world_id]
+    fidxs_1 = _frames_for_worlds(wids_1)
     samples.append(
         {
             "sample_id": "eqa_01_spatial_reachability",
             "task_type": "spatial_topology_reachability",
+            "evidence_mode": "trajectory_grounded" if fidxs_1 else "snapshot_grounded",
             "question": f"In world {q_a.spec.meta.world_id}, is {r_goal.room_id} reachable from {r_start.room_id} in standing vs prone posture?",
             "ground_truth_answer": {
                 "standing_reachable": reach_stand["reachable"],
                 "prone_reachable": reach_prone["reachable"],
                 "required_tier": reach_stand["required_tier"],
+                "path_length_m": reach_stand["path_length_m"],
             },
             "evidence_ids": [r_start.room_id, r_goal.room_id] + list(reach_stand.get("blocking_objects", [])[:4]),
-            "frame_indices": [0, f_mid],
-            "world_ids": [q_a.spec.meta.world_id],
+            "frame_indices": fidxs_1,
+            "world_ids": wids_1,
             "ground_truth_payload": {"standing": reach_stand, "prone": reach_prone},
         }
     )
@@ -178,10 +263,13 @@ def export_eqa_jsonl_dataset(
     ev_ids_2 = [o["object_id"] for o in changed_objs[:6]]
     if not ev_ids_2 and q_l2.manifest.objects:
         ev_ids_2 = [q_l2.manifest.objects[0].object_id]
+    wids_2 = [q_l1.spec.meta.world_id, q_l2.spec.meta.world_id]
+    fidxs_2 = _frames_for_worlds(wids_2)
     samples.append(
         {
             "sample_id": "eqa_02_cross_timepoint_change",
             "task_type": "cross_timepoint_object_change",
+            "evidence_mode": "trajectory_grounded" if fidxs_2 else "snapshot_grounded",
             "question": f"How many objects changed between {q_l1.spec.meta.world_id} and {q_l2.spec.meta.world_id}, and which object IDs changed?",
             "ground_truth_answer": {
                 "changed_object_count": d_12["changed_object_count"],
@@ -189,29 +277,52 @@ def export_eqa_jsonl_dataset(
                 "sample_object_ids": ev_ids_2,
             },
             "evidence_ids": ev_ids_2,
-            "frame_indices": [0, f_last],
-            "world_ids": [q_l1.spec.meta.world_id, q_l2.spec.meta.world_id],
+            "frame_indices": fidxs_2,
+            "world_ids": wids_2,
             "ground_truth_payload": {"changed_object_count": d_12["changed_object_count"], "status_counts": d_12["status_counts"]},
         }
     )
 
     # ------------------------------------------------------------------
-    # 3. Occlusion & Object Permanence (Low-Clearance Voids / Visibility)
+    # 3. Occlusion & Object Permanence (Viewpoint-Grounded Visibility + Voids)
     # ------------------------------------------------------------------
     voids_b = extract_locomotion_recon_voids(q_b.spec, q_b.manifest)
-    vis_room = f0_rooms[0]
-    (vx0, vy0), (vx1, vy1) = vis_room.bounds_xy
-    vis_q = q_b.query_visibility(
-        (vx0 + 0.5, vy0 + 0.5, vis_room.elevation_z + 1.45),
-        (0.5 * (vx0 + vx1), 0.5 * (vy0 + vy1), vis_room.elevation_z + 0.75),
-    )
+    wids_3 = [q_b.spec.meta.world_id]
+    b_frames = [fr for fr in frame_records if fr["world_id"] == q_b.spec.meta.world_id]
+    if b_frames:
+        chosen_fr = b_frames[len(b_frames) // 2]
+        cam_pose = tuple(chosen_fr["cam_pose_xyz"])
+        if chosen_fr["lookat_xyz"] is not None:
+            lookat = tuple(chosen_fr["lookat_xyz"])
+        else:
+            rm_fr = q_b.rooms_by_id.get(chosen_fr["room_id"]) or f0_rooms[0]
+            (vx0, vy0), (vx1, vy1) = rm_fr.bounds_xy
+            lookat = (0.5 * (vx0 + vx1), 0.5 * (vy0 + vy1), rm_fr.elevation_z + 0.75)
+        vis_room_id = chosen_fr["room_id"] or q_b.room_at(*cam_pose) or f0_rooms[0].room_id
+        fidxs_3 = [
+            fr["index"]
+            for fr in b_frames
+            if math.dist(fr["cam_pose_xyz"], cam_pose) <= 0.10
+        ]
+        ev_mode_3 = "trajectory_grounded"
+    else:
+        vis_room = f0_rooms[0]
+        (vx0, vy0), (vx1, vy1) = vis_room.bounds_xy
+        cam_pose = (vx0 + 0.5, vy0 + 0.5, vis_room.elevation_z + 1.45)
+        lookat = (0.5 * (vx0 + vx1), 0.5 * (vy0 + vy1), vis_room.elevation_z + 0.75)
+        vis_room_id = vis_room.room_id
+        fidxs_3 = []
+        ev_mode_3 = "snapshot_grounded"
+
+    vis_q = q_b.query_visibility(cam_pose, lookat)
     void_targets = [tid for v in voids_b.get("voids", []) for tid in v.get("visible_targets_inside_void", [])]
-    ev_ids_3 = list(dict.fromkeys([vis_room.room_id] + vis_q["visible_object_ids"][:4] + vis_q["occluded_object_ids"][:4] + void_targets[:4]))
+    ev_ids_3 = list(dict.fromkeys([vis_room_id] + vis_q["visible_object_ids"][:4] + vis_q["occluded_object_ids"][:4] + void_targets[:4]))
     samples.append(
         {
             "sample_id": "eqa_03_occlusion_permanence",
             "task_type": "occlusion_object_permanence",
-            "question": f"From the entry viewpoint of {vis_room.room_id} in {q_b.spec.meta.world_id}, which objects remain directly visible vs occluded, and how many low-clearance recon voids exist?",
+            "evidence_mode": ev_mode_3,
+            "question": f"From viewpoint {vis_q['cam_pose_xyz']} in {vis_room_id} ({q_b.spec.meta.world_id}), which objects remain directly visible vs occluded, and how many low-clearance recon voids exist?",
             "ground_truth_answer": {
                 "visible_count": len(vis_q["visible_object_ids"]),
                 "occluded_count": len(vis_q["occluded_object_ids"]),
@@ -220,8 +331,8 @@ def export_eqa_jsonl_dataset(
                 "occluded_object_ids": vis_q["occluded_object_ids"][:8],
             },
             "evidence_ids": ev_ids_3,
-            "frame_indices": [f_mid, f_last],
-            "world_ids": [q_b.spec.meta.world_id],
+            "frame_indices": fidxs_3,
+            "world_ids": wids_3,
             "ground_truth_payload": {"visibility": vis_q, "void_count": voids_b["void_count"]},
         }
     )
@@ -236,10 +347,13 @@ def export_eqa_jsonl_dataset(
     ev_ids_4.extend(o["object_id"] for o in d_ab.get("objects", [])[:4])
     if not ev_ids_4:
         ev_ids_4 = [q_b.spec.structure.rooms[0].room_id]
+    wids_4 = [q_a.spec.meta.world_id, q_b.spec.meta.world_id]
+    fidxs_4 = _frames_for_worlds(wids_4)
     samples.append(
         {
             "sample_id": "eqa_04_causal_attribution",
             "task_type": "causal_attribution",
+            "evidence_mode": "trajectory_grounded" if fidxs_4 else "snapshot_grounded",
             "question": f"Which upstream disaster/intervention events caused the physical state changes in {q_b.spec.meta.world_id}?",
             "ground_truth_answer": {
                 "upstream_events": [{"event_id": e.get("event_id"), "kind": e.get("kind"), "target_room_id": e.get("target_room_id")} for e in causal_events],
@@ -247,8 +361,8 @@ def export_eqa_jsonl_dataset(
                 "causal_edges_count": len(causal_edges),
             },
             "evidence_ids": list(dict.fromkeys(ev_ids_4)),
-            "frame_indices": [0, f_mid, f_last],
-            "world_ids": [q_a.spec.meta.world_id, q_b.spec.meta.world_id],
+            "frame_indices": fidxs_4,
+            "world_ids": wids_4,
             "ground_truth_payload": {"causal_edges_sample": causal_edges[:12]},
         }
     )
@@ -259,22 +373,25 @@ def export_eqa_jsonl_dataset(
     ev_ids_5 = list(dict.fromkeys(d_ab["affected_rooms"][:6] + [dd["opening_id"] for dd in d_ab.get("door_deltas", [])]))
     if not ev_ids_5:
         ev_ids_5 = [q_a.spec.structure.rooms[0].room_id]
+    wids_5 = [q_a.spec.meta.world_id, q_b.spec.meta.world_id]
+    fidxs_5 = _frames_for_worlds(wids_5)
     samples.append(
         {
             "sample_id": "eqa_05_counterfactual_comparison",
             "task_type": "counterfactual_comparison",
+            "evidence_mode": "trajectory_grounded" if fidxs_5 else "snapshot_grounded",
             "question": f"Compare counterfactual branches {q_a.spec.meta.world_id} and {q_b.spec.meta.world_id}: what changed in room fields, doors, objects, and which rooms stayed unaffected?",
             "ground_truth_answer": {
                 "affected_rooms": d_ab["affected_rooms"],
                 "unaffected_rooms_count": len(d_ab["unaffected_rooms"]),
-                "unaffected_rooms_discrete_diff_count": d_ab["unaffected_rooms_discrete_diff_count"],
                 "changed_object_count": d_ab["changed_object_count"],
                 "field_deltas_by_room": d_ab["field_deltas_by_room"],
                 "door_deltas": d_ab["door_deltas"],
+                "elevator_deltas": d_ab["elevator_deltas"],
             },
             "evidence_ids": ev_ids_5,
-            "frame_indices": [0, f_last],
-            "world_ids": [q_a.spec.meta.world_id, q_b.spec.meta.world_id],
+            "frame_indices": fidxs_5,
+            "world_ids": wids_5,
             "ground_truth_payload": {
                 "void_deltas_by_floor": d_ab["void_deltas_by_floor"],
                 "elevator_deltas": d_ab["elevator_deltas"],
@@ -300,32 +417,36 @@ def verify_eqa_evidence_traceability(
     world_dirs: list[str | Path],
     *,
     num_frames: int | None = None,
+    frames: list[dict[str, Any]] | None = None,
+    hdf5_path: str | Path | None = None,
+    viewpoint_tol_m: float = 0.15,
 ) -> dict[str, Any]:
-    """Independently verify 100% evidence ID, world ID, and frame index traceability on disk."""
-    known_world_ids: set[str] = set()
-    known_entity_ids: set[str] = set()
+    """Independently verify per-world entity traceability and trajectory frame/viewpoint grounding on disk."""
+    entities_by_world: dict[str, set[str]] = {}
 
     for wd in world_dirs:
         q = OfflineWorldQuery(wd)
-        known_world_ids.add(q.spec.meta.world_id)
+        wid = q.spec.meta.world_id
+        ents = entities_by_world.setdefault(wid, set())
         for r in q.spec.structure.rooms:
-            known_entity_ids.add(r.room_id)
+            ents.add(r.room_id)
+            ents.add(f"floor_cutout:{r.room_id}")
         for o in q.spec.structure.openings:
-            known_entity_ids.add(o.opening_id)
+            ents.add(o.opening_id)
         for e in getattr(q.spec.structure, "elevators", ()):
-            known_entity_ids.add(e.elevator_id)
+            ents.add(e.elevator_id)
         for obj in q.manifest.objects:
-            known_entity_ids.add(obj.object_id)
+            ents.add(obj.object_id)
         if q.causal_manifest:
             for ev in q.causal_manifest.get("events", []):
                 if "event_id" in ev:
-                    known_entity_ids.add(str(ev["event_id"]))
+                    ents.add(str(ev["event_id"]))
             for sc in q.causal_manifest.get("structural_changes", []):
                 if "event_id" in sc:
-                    known_entity_ids.add(str(sc["event_id"]))
-        # Also allow synthetic cutout identifiers from traversability blockers
-        for r in q.spec.structure.rooms:
-            known_entity_ids.add(f"floor_cutout:{r.room_id}")
+                    ents.add(str(sc["event_id"]))
+
+    frame_records = _load_frame_records(frames=frames, hdf5_path=hdf5_path)
+    effective_num_frames = len(frame_records) if frame_records else num_frames
 
     rows = [
         json.loads(line)
@@ -333,39 +454,85 @@ def verify_eqa_evidence_traceability(
         if line.strip()
     ]
     missing_refs: list[dict[str, Any]] = []
+    frame_mismatches: list[dict[str, Any]] = []
     seen_task_types: set[str] = set()
+    frame_citing_samples = 0
+    frame_matched_samples = 0
 
     for row in rows:
         sid = row.get("sample_id")
         tt = row.get("task_type")
         seen_task_types.add(str(tt))
+        row_wids = [str(w) for w in (row.get("world_ids") or [])]
+        if not row_wids:
+            missing_refs.append({"sample_id": sid, "error": "empty_world_ids"})
+        allowed_entities: set[str] = set()
+        for wid in row_wids:
+            if wid not in entities_by_world:
+                missing_refs.append({"sample_id": sid, "unknown_world_id": wid})
+            else:
+                allowed_entities |= entities_by_world[wid]
+
         ev_ids = row.get("evidence_ids") or []
         if not ev_ids:
             missing_refs.append({"sample_id": sid, "error": "empty_evidence_ids"})
         for eid in ev_ids:
-            if str(eid) not in known_entity_ids:
-                missing_refs.append({"sample_id": sid, "unknown_evidence_id": eid})
-        for wid in row.get("world_ids") or []:
-            if str(wid) not in known_world_ids:
-                missing_refs.append({"sample_id": sid, "unknown_world_id": wid})
-        fidxs = row.get("frame_indices") or []
-        if not fidxs:
-            missing_refs.append({"sample_id": sid, "error": "empty_frame_indices"})
-        if num_frames is not None:
+            if str(eid) not in allowed_entities:
+                missing_refs.append({"sample_id": sid, "unknown_evidence_id_for_world_ids": eid, "world_ids": row_wids})
+
+        fidxs = row.get("frame_indices")
+        if fidxs is None:
+            fidxs = []
+        ev_mode = row.get("evidence_mode")
+        if ev_mode == "trajectory_grounded" and not fidxs:
+            frame_mismatches.append({"sample_id": sid, "error": "trajectory_grounded_without_frames"})
+
+        if fidxs:
+            frame_citing_samples += 1
+            sample_frame_ok = True
+            vis_payload = (row.get("ground_truth_payload") or {}).get("visibility")
+            vis_cam = vis_payload.get("cam_pose_xyz") if isinstance(vis_payload, dict) else None
             for fi in fidxs:
-                if not (0 <= int(fi) < int(num_frames)):
-                    missing_refs.append({"sample_id": sid, "invalid_frame_index": fi})
+                fi_i = int(fi)
+                if effective_num_frames is not None and not (0 <= fi_i < int(effective_num_frames)):
+                    frame_mismatches.append({"sample_id": sid, "invalid_frame_index": fi_i})
+                    sample_frame_ok = False
+                    continue
+                if frame_records and 0 <= fi_i < len(frame_records):
+                    fr = frame_records[fi_i]
+                    if fr["world_id"] and fr["world_id"] not in row_wids:
+                        frame_mismatches.append(
+                            {"sample_id": sid, "frame_index": fi_i, "frame_world_id": fr["world_id"], "expected_world_ids": row_wids}
+                        )
+                        sample_frame_ok = False
+                    if vis_cam is not None:
+                        d_cam = math.dist(fr["cam_pose_xyz"], [float(v) for v in vis_cam])
+                        if d_cam > viewpoint_tol_m:
+                            frame_mismatches.append(
+                                {"sample_id": sid, "frame_index": fi_i, "viewpoint_error_m": round(d_cam, 4), "frame_pose": fr["cam_pose_xyz"], "question_pose": vis_cam}
+                            )
+                            sample_frame_ok = False
+            if sample_frame_ok:
+                frame_matched_samples += 1
 
     missing_task_types = sorted(set(EQA_TASK_TYPES) - seen_task_types)
-    traceable_count = len(rows) - len({m["sample_id"] for m in missing_refs})
-    traceability_rate = round(traceable_count / max(1, len(rows)), 4)
+    bad_entity_sids = {m["sample_id"] for m in missing_refs}
+    bad_frame_sids = {m["sample_id"] for m in frame_mismatches}
+    entity_rate = round((len(rows) - len(bad_entity_sids)) / max(1, len(rows)), 4)
+    frame_rate = round(frame_matched_samples / frame_citing_samples, 4) if frame_citing_samples > 0 else 1.0
+    combined_bad = bad_entity_sids | bad_frame_sids
+    traceability_rate = round((len(rows) - len(combined_bad)) / max(1, len(rows)), 4)
 
     return {
         "jsonl_path": str(jsonl_path),
         "sample_count": len(rows),
         "task_types_covered": sorted(seen_task_types),
         "missing_task_types": missing_task_types,
+        "entity_traceability_rate": entity_rate,
+        "frame_grounding_rate": frame_rate,
+        "frame_citing_samples": frame_citing_samples,
         "traceability_rate": traceability_rate,
         "missing_refs": missing_refs,
-        "passed": len(missing_refs) == 0 and len(missing_task_types) == 0 and len(rows) >= 5,
+        "frame_mismatches": frame_mismatches,
+        "passed": len(missing_refs) == 0 and len(frame_mismatches) == 0 and len(missing_task_types) == 0 and len(rows) >= 5,
     }

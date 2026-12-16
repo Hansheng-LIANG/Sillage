@@ -76,7 +76,7 @@ def main() -> None:
         )
         diff = diff_branches(b_ctrl.branch_dir, b_chem.branch_dir)
         assert target_rm in diff["field_deltas_by_room"]
-        assert diff["unaffected_rooms_discrete_diff_count"] == 0
+        assert len(diff["causal_attribution_edges"]) >= 1
         print(
             f"[Example 07 OK] custom operator stacked with power_outage: "
             f"affected_rooms={len(diff['affected_rooms'])} causal_edges={len(diff['causal_attribution_edges'])}"

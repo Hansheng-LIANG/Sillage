@@ -185,7 +185,7 @@ def test_m12_offline_sdk_hdf5_and_five_task_eqa_100pct_traceability(tmp_path: Pa
     assert st_diff["changed_object_count"] >= 5
     assert len(br_diff["causal_attribution_edges"]) >= 5
 
-    # 2. Synchronized HDF5 trajectory export
+    # 2. Synchronized HDF5 trajectory export (with per-frame world_id, branch_id, room_id, cam_pose & lookat)
     frames = []
     for fi in range(6):
         rgb = np.full((32, 32, 3), 100 + fi * 10, dtype=np.uint8)
@@ -193,7 +193,10 @@ def test_m12_offline_sdk_hdf5_and_five_task_eqa_100pct_traceability(tmp_path: Pa
         frames.append(
             {
                 "timestamp_s": fi * 0.1,
+                "world_id": q_qf.spec.meta.world_id if fi >= 3 else q_l2.spec.meta.world_id,
+                "branch_id": "quake_fire" if fi >= 3 else "normal",
                 "cam_pose_xyz": [p0[0], p0[1], 1.4],
+                "lookat_xyz": [p1[0], p1[1], 0.9],
                 "clean_rgb": rgb,
                 "degraded_rgb": (rgb * 0.7).astype(np.uint8),
                 "clean_depth": depth,
@@ -214,8 +217,9 @@ def test_m12_offline_sdk_hdf5_and_five_task_eqa_100pct_traceability(tmp_path: Pa
         assert hf["observations/degraded_depth"].shape == (6, 32, 32)
         assert hf["observations/semantic_ids"].shape == (6, 32, 32)
         assert hf["timestamps_s"].shape == (6,)
+        assert "world_ids" in hf["world_states"]
 
-    # 3. 5-family EQA JSONL export + 100% independent evidence traceability verification
+    # 3. 5-family EQA JSONL export + strict per-world & frame/viewpoint traceability verification
     jsonl_path = tmp_path / "eqa_samples.jsonl"
     eqa_rep = export_eqa_jsonl_dataset(
         l1_dir=bundle["l1_dir"],
@@ -223,7 +227,7 @@ def test_m12_offline_sdk_hdf5_and_five_task_eqa_100pct_traceability(tmp_path: Pa
         branch_a_dir=bundle["b_norm"],
         branch_b_dir=bundle["b_quake_fire"],
         out_jsonl=jsonl_path,
-        num_frames=6,
+        hdf5_path=h5_path,
     )
     assert eqa_rep["sample_count"] == 5
     assert set(eqa_rep["task_types"]) == set(EQA_TASK_TYPES)
@@ -231,8 +235,11 @@ def test_m12_offline_sdk_hdf5_and_five_task_eqa_100pct_traceability(tmp_path: Pa
     trace = verify_eqa_evidence_traceability(
         jsonl_path,
         [bundle["l1_dir"], bundle["l2_dir"], bundle["b_norm"], bundle["b_quake_fire"]],
-        num_frames=6,
+        hdf5_path=h5_path,
     )
     assert trace["passed"], f"EQA traceability failed: {trace}"
     assert trace["traceability_rate"] == 1.0
+    assert trace["entity_traceability_rate"] == 1.0
+    assert trace["frame_grounding_rate"] == 1.0
     assert trace["missing_refs"] == []
+    assert trace["frame_mismatches"] == []

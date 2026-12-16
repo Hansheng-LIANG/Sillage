@@ -349,7 +349,12 @@ class WorldEditor:
                 rid = patch.room_id or patch.target_id
                 style_id = p.get("style_id")
                 style_obj = get_building_style(out.meta.theme or "office_lab", style_id=style_id) if style_id else None
-                targets = [rooms_by_id[rid]] if (rid and rid in rooms_by_id) else list(out.structure.rooms)
+                if rid:
+                    if rid not in rooms_by_id:
+                        raise ValueError(f"restyle room not found: {rid!r}")
+                    targets = [rooms_by_id[rid]]
+                else:
+                    targets = list(out.structure.rooms)
                 for rm in targets:
                     if style_obj is not None:
                         role = str(rm.attributes.get("role") or rm.room_type)
