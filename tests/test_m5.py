@@ -313,7 +313,8 @@ def test_p4_3d_traversability_and_offline_before_after_diff(tmp_path):
     assert p_res["reachable_with_push_clear"] is True
 
     diff = diff_worlds(intact_dir, damaged_dir)
-    assert diff["status_counts"]["spawned_debris"] == 3
+    assert diff["status_counts"]["spawned_debris"] == 2
+    assert diff["status_counts"]["spawned_object"] == 1
     assert diff["traversability_3d_delta"]["floor_0"]["new_step_over_cells"] > 0
     assert diff["traversability_3d_delta"]["floor_0"]["new_low_clearance_cells"] > 0
 

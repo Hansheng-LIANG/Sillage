@@ -59,23 +59,23 @@ Measured in a single consistent batch (`batch_20261216_131929_6b23fe9e`, **6/6 t
 
 All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and verified in Isaac Sim 5.1 (RTX + 30 s PhysX settle + independent re-opened disk-USD recon-void collision audit).
 
-| Source Building (`L2_t60`) | Branch Preset | Independent USD Recon-Void Audit (`Voids / Penetrations`) | Dynamic Bodies | 30 s PhysX Drift | OOB Escapes | Sensor Degradation (`Depth Dropout / Transmittance`) or Floor Isolation | Status |
+| Source Building (`L2_t60`) | Branch Preset | Independent USD Recon-Void Audit (`Voids / Penetrations`) | Dynamic Bodies | 30 s PhysX Drift | OOB Escapes | Field-Driven Sensor Degradation (`Smoke/Dropout` or `Floor Water/Reflection`) | Status |
 |---|---|---:|---:|---:|---:|---|:---:|
 | `hospital_clinic` | `normal` | — | 24 | **0.0 mm** | **0** | Clean baseline | **PASS** |
-| `hospital_clinic` | `earthquake` | **12 / 0** | 47 | **0.0 mm** | **0** | Serrated breach + slanted slab + connected-component voids | **PASS** |
-| `hospital_clinic` | `fire_outage` | — | 24 | **0.0 mm** | **0** | **23.4%** dropout / **0.328** trans. | **PASS** |
-| `hospital_clinic` | `flood` | — | 24 | **0.0 mm** | **0** | **0** upper-floor leaks (polygon area `< 1e-6 m³` pre-norm err) | **PASS** |
-| `hospital_clinic` | `composite_quake_fire` | **12 / 0** | 47 | **0.0 mm** | **0** | **21.9%** dropout / **0.346** trans. | **PASS** |
+| `hospital_clinic` | `earthquake` | **11 / 0** | 56 | **0.0 mm** | **0** | Serrated interior breach + slanted slab + connected-component voids | **PASS** |
+| `hospital_clinic` | `fire_outage` | — | 24 | **0.0 mm** | **0** | `smoke=0.69` / **0.857** trans. (`closed_pushable` door `25°→75°`) | **PASS** |
+| `hospital_clinic` | `flood` | — | 24 | **0.0 mm** | **0** | `5.34 cm` floor water / **8.5%** reflection / **0** upper-floor leaks | **PASS** |
+| `hospital_clinic` | `composite_quake_fire` | **11 / 0** | 56 | **0.0 mm** | **0** | `smoke=0.68` / **0.859** trans. | **PASS** |
 | `office_lab` | `normal` | — | 29 | **0.0 mm** | **0** | Clean baseline | **PASS** |
-| `office_lab` | `earthquake` | **10 / 0** | 52 | **0.0 mm** | **0** | Serrated breach + slanted slab + connected-component voids | **PASS** |
-| `office_lab` | `fire_outage` | — | 29 | **0.0 mm** | **0** | **23.8%** dropout / **0.323** trans. | **PASS** |
-| `office_lab` | `flood` | — | 29 | **0.0 mm** | **0** | **0** upper-floor leaks (polygon area `< 1e-6 m³` pre-norm err) | **PASS** |
-| `office_lab` | `composite_quake_fire` | **10 / 0** | 52 | **0.0 mm** | **0** | **21.8%** dropout / **0.349** trans. | **PASS** |
+| `office_lab` | `earthquake` | **14 / 0** | 62 | **0.0 mm** | **0** | Serrated interior breach + slanted slab + connected-component voids | **PASS** |
+| `office_lab` | `fire_outage` | — | 29 | **0.0 mm** | **0** | `smoke=0.67` / **3.0%** dropout / **0.747** trans. | **PASS** |
+| `office_lab` | `flood` | — | 29 | **0.0 mm** | **0** | `5.90 cm` floor water / **9.4%** reflection / **0** upper-floor leaks | **PASS** |
+| `office_lab` | `composite_quake_fire` | **14 / 0** | 62 | **0.0 mm** | **0** | `smoke=0.66` / **2.9%** dropout / **0.750** trans. | **PASS** |
 | `hotel_residence` | `normal` | — | 25 | **0.0 mm** | **0** | Clean baseline | **PASS** |
-| `hotel_residence` | `earthquake` | **4 / 0** | 48 | **0.0 mm** | **0** | Serrated breach + slanted slab + connected-component voids | **PASS** |
-| `hotel_residence` | `fire_outage` | — | 25 | **0.0 mm** | **0** | **21.9%** dropout / **0.347** trans. | **PASS** |
-| `hotel_residence` | `flood` | — | 25 | **0.0 mm** | **0** | **0** upper-floor leaks (polygon area `< 1e-6 m³` pre-norm err) | **PASS** |
-| `hotel_residence` | `composite_quake_flood` | **4 / 0** | 48 | **0.0 mm** | **0** | **11.7%** dropout / **0.496** trans. | **PASS** |
+| `hotel_residence` | `earthquake` | **6 / 0** | 54 | **0.0 mm** | **0** | Serrated interior breach + slanted slab + connected-component voids | **PASS** |
+| `hotel_residence` | `fire_outage` | — | 25 | **0.0 mm** | **0** | `smoke=1.11` / **23.1%** dropout / **0.401** trans. | **PASS** |
+| `hotel_residence` | `flood` | — | 25 | **0.0 mm** | **0** | `5.63 cm` floor water / **9.0%** reflection / **0** upper-floor leaks | **PASS** |
+| `hotel_residence` | `composite_quake_flood` | **6 / 0** | 54 | **0.0 mm** | **0** | `smoke=0.0` (no fire) / `5.38 cm` water / **8.6%** reflection | **PASS** |
 
 ### 3.2 Unified 3D Spatial Fields & Single-Variable Counterfactual Isolation Controls
 
@@ -85,7 +85,7 @@ All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and 
 | **Floor-Bound Friction** (`surface_friction`) | Wet spill patch (`μ = 0.22`) on 2F corridor (`corridor_f1`) | 2F query `μ_s = 0.22`; 1F same-XY query `μ_s = 2.0` | Zero cross-floor friction bleed |
 | **Door-Gated Smoke Diffusion** (`smoke_diffusion`) | Identical smoke source connected to 1F corridor via hinged door at `0°` (closed) vs `75°` (open) | Door `0°`: density **0.040** (RGB MAE **0.098**); Door `75°`: density **0.605** (RGB MAE **72.149**) | Real door angle controls optical & depth haze |
 | **Concave Window Glare** (`window_glare`) | Recessed exterior wall normal computed from true 2D room polygon | Outward normal accurately oriented on recessed walls | Polygon-exact azimuth alignment |
-| **16-Pair Counterfactual Suite** (`BranchManager`) | 5 intervention axes (`door_angle`, `power_elevator_outage`, `l2_prop_move`, `disaster_kind_severity`, `trigger_time`) + no-op repeat & isolated-room negative controls | **16 / 16 pairs PASS**; unaffected-room discrete diffs = **0**; GPU isolated-circuit negative control = **0** diffs across **17** untouched rooms | Deterministic entity RNG & zero cross-branch bleed |
+| **16-Pair Strict Counterfactual Suite** (`BranchManager`) | 16 distinct single-variable pairs across all 5 intervention axes (`door_angle` ×3, `power_elevator_outage` ×3, `l2_prop_move` ×4, `disaster_kind_severity` ×3, `trigger_time` ×1) + 2 no-op negative controls | **16 / 16 pairs PASS `verify_counterfactual_isolation()`** with explicit negative-control rooms (`0` discrete diffs); GPU isolated-circuit control = **0** diffs across **17** untouched rooms | Deterministic entity RNG & conductance-gated causal edges |
 
 ---
 
@@ -94,10 +94,10 @@ All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and 
 | Benchmark | Execution Tier | Measured Result |
 |---|---|---|
 | **High-Frequency `reset()` Leak Test** | Tier 1 CPU (`50×`) & Tier 2 Isaac Sim GPU (`20×` on `hospital_clinic`) | **0** `/World` Prim leaks (`5085 == 5085` on GPU), **0** stage cache leaks |
-| **Multi-Branch `switch_branch()` Stress** | Tier 1 CPU (`50×` alternating) & Tier 2 GPU (`normal → fire_outage → flood → composite → normal → fire_outage → normal`) | **0** warm-cycle Prim leaks (`5091 == 5091`, `5124 == 5124`), **0** stage leaks |
-| **Perception-Locomotion Realtime APIs** | `WorldEnv` + `IsaacLabWorldAdapter` (`elevation/clearance slice`, `friction/water`, `door/elevator`, `dual RGB-D`, `contact forces`, `set_curriculum`) | **100% pass** (CPU + GPU `13 × 13` local clearance slice & dual-channel RTX RGB-D) |
-| **Multimodal Trajectory HDF5 & 5-Family EQA JSONL** | Tier 1 CPU (`3` pre-baked bundles) + Tier 2 GPU (`episode_m12_gpu.h5`, `12.00 MB`, `6` frames `360 × 640` across `normal` & `composite`) | **5 / 5 EQA task families** covered, **100%** per-world entity traceability & **100%** frame/viewpoint grounding (`missing_refs = []`, `frame_mismatches = []`) |
-| **Clean Packaging, CLI & Examples** | Fresh editable install of `sillage==1.0.0`, CLI (`themes`, `inspect --diff`), examples `01..08`, full `pytest -q` | **8 / 8 examples PASS**, **`143 / 143` pytest PASS** (both repos, `0` sync drift, `0` privacy leaks) |
+| **Multi-Branch `switch_branch()` Stress** | Tier 1 CPU (`50×` alternating) & Tier 2 GPU (`normal → fire_outage → flood → composite → normal → fire_outage → normal`) | **0** warm-cycle Prim leaks (`5091 == 5091`, `5120 == 5120`), **0** stage leaks |
+| **Perception-Locomotion Realtime APIs** | `WorldEnv` + `IsaacLabWorldAdapter` (`elevation/clearance slice` incl. runtime USD spawns, `floor-height friction/water`, `door/elevator`, `dual RGB-D`, `contact forces`, `set_curriculum`) | **100% pass** (CPU + GPU `13 × 13` local clearance slice & dual-channel RTX RGB-D) |
+| **Multimodal Trajectory HDF5 & 5-Family EQA JSONL** | Tier 1 CPU (`3` pre-baked bundles) + Tier 2 GPU (`episode_m12_gpu.h5`, `12.31 MB`, `6` frames `360 × 640` across `normal` & `composite`) | **5 / 5 EQA task families** covered, **100%** per-world entity traceability & **100%** checked frame/branch/view-angle grounding (`4` `trajectory_grounded` + `1` `hybrid_trajectory_and_snapshot` with per-world provenance; `missing_refs = []`, `frame_mismatches = []`) |
+| **Clean Packaging, CLI & Examples** | Fresh editable install of `sillage==1.0.0`, CLI (`themes`, `inspect --diff`), examples `01..08`, full `pytest -q` | **8 / 8 examples PASS**, **`148 / 148` pytest PASS** (`0` sync drift, `0` privacy leaks) |
 
 ---
 

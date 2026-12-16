@@ -16,11 +16,11 @@
     "earthquake": {
       "preset": "earthquake",
       "severity": 0.78,
-      "dynamic_bodies": 52,
+      "dynamic_bodies": 62,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": null,
-      "void_count": 10,
+      "void_count": 14,
       "void_penetrations": 0,
       "passed": true
     },
@@ -31,10 +31,11 @@
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": {
-        "smoke_density": 1.106,
-        "light_factor": 0.089,
-        "mean_transmittance": 0.3229,
-        "depth_dropout_ratio": 0.2381
+        "smoke_density": 0.6676,
+        "light_factor": 1.0,
+        "mean_transmittance": 0.7468,
+        "depth_dropout_ratio": 0.0302,
+        "water_depth_m": 0.0
       },
       "void_count": null,
       "void_penetrations": null,
@@ -46,7 +47,14 @@
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
-      "degradation_metrics": null,
+      "degradation_metrics": {
+        "smoke_density": 0.0,
+        "light_factor": 1.0,
+        "mean_transmittance": 1.0,
+        "depth_dropout_ratio": 0.0,
+        "water_reflection_ratio": 0.0939,
+        "water_depth_m": 0.059
+      },
       "void_count": null,
       "void_penetrations": null,
       "passed": true
@@ -54,16 +62,17 @@
     "composite": {
       "preset": "composite_quake_fire",
       "severity": 0.8,
-      "dynamic_bodies": 52,
+      "dynamic_bodies": 62,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": {
-        "smoke_density": 1.09,
-        "light_factor": 0.092,
-        "mean_transmittance": 0.3489,
-        "depth_dropout_ratio": 0.218
+        "smoke_density": 0.6573,
+        "light_factor": 1.0,
+        "mean_transmittance": 0.7498,
+        "depth_dropout_ratio": 0.0288,
+        "water_depth_m": 0.0
       },
-      "void_count": 10,
+      "void_count": 14,
       "void_penetrations": 0,
       "passed": true
     }
@@ -71,6 +80,8 @@
   "eqa_traceability": {
     "sample_count": 5,
     "entity_traceability_rate": 1.0,
+    "frame_grounding_checked": false,
+    "frame_grounding_rate": null,
     "traceability_rate": 1.0,
     "passed": true
   }

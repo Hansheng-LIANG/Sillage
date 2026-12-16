@@ -254,14 +254,20 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     _, b_fire_a = bm.fork_branch("b_fire_a", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601)
     _, b_fire_b = bm.fork_branch("b_fire_b", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601)
 
-    # 1) door_angle pairs (closed 0° vs open 85°)
+    # 1) door_angle pairs (closed 0° vs open 85°, bounded 12s fire diffusion so closed F1 interior rooms stay negative controls)
     _, b_fire_door_closed = bm.fork_branch(
         "b_fire_door_closed", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601,
-        interventions=[InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 0.0, "door_mode": "closed_pushable"})],
+        interventions=[
+            InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 0.0, "door_mode": "closed_pushable"}),
+            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 78.0, "horizon_s": 90.0}),
+        ],
     )
     _, b_fire_door_open = bm.fork_branch(
         "b_fire_door_open", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601,
-        interventions=[InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 85.0, "door_mode": "open"})],
+        interventions=[
+            InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 85.0, "door_mode": "open"}),
+            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 78.0, "horizon_s": 90.0}),
+        ],
     )
     _, b_flood_door_closed = bm.fork_branch(
         "b_flood_door_closed", disaster="flood", severity=0.85, target_room_id=src_f0, seed=11601,
@@ -276,7 +282,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         interventions=[InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
     )
 
-    # 2) power_elevator_outage pairs
+    # 2) power_elevator_outage pairs (including toggling outage inside fire_outage while holding fire fixed)
     _, b_outage_f0w = bm.fork_branch(
         "b_outage_f0w", disaster="normal", severity=0.0, seed=11601,
         interventions=[InterventionSpec(kind="power_elevator_outage", room_id=src_f0, params={"outage_enabled": True})],
@@ -284,6 +290,14 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     _, b_outage_f1e = bm.fork_branch(
         "b_outage_f1e", disaster="normal", severity=0.0, seed=11601,
         interventions=[InterventionSpec(kind="power_elevator_outage", room_id=f1_iso_room, params={"outage_enabled": True})],
+    )
+    _, b_fire_outage_off = bm.fork_branch(
+        "b_fire_outage_off", disaster="fire_outage", severity=0.8, target_room_id=src_f0, seed=11601,
+        interventions=[InterventionSpec(kind="power_elevator_outage", room_id=src_f0, params={"outage_enabled": False})],
+    )
+    _, b_fire_outage_on = bm.fork_branch(
+        "b_fire_outage_on", disaster="fire_outage", severity=0.8, target_room_id=src_f0, seed=11601,
+        interventions=[InterventionSpec(kind="power_elevator_outage", room_id=src_f0, params={"outage_enabled": True})],
     )
 
     # 3) l2_prop_move pairs (including isolated-room negative controls!)
@@ -300,7 +314,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         interventions=[InterventionSpec(kind="l2_prop_move", target_id=f0_prop.prop_id, params={"dx": 0.22, "dy": 0.08})],
     )
 
-    # 4) disaster_kind_severity pairs
+    # 4) disaster_kind_severity pairs (all hold door_f0 closed at 0° -> strict single-variable comparisons)
     _, b_quake_low = bm.fork_branch(
         "b_quake_low", disaster="normal", severity=0.0, seed=11601,
         interventions=[InterventionSpec(kind="disaster_kind_severity", room_id=src_f0, params={"preset_or_ops": "earthquake", "severity": 0.25})],
@@ -310,21 +324,40 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         interventions=[InterventionSpec(kind="disaster_kind_severity", room_id=src_f0, params={"preset_or_ops": "earthquake", "severity": 0.90})],
     )
 
-    # 5) trigger_time pairs
+    # 5) trigger_time pairs (same open door; t=86s vs t=76s -> 4s vs 14s diffusion, keeping closed F1 rooms untouched)
     _, b_fire_early = bm.fork_branch(
         "b_fire_early", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601,
         interventions=[
             InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 80.0, "door_mode": "open"}),
-            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 15.0, "horizon_s": 90.0}),
+            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 76.0, "horizon_s": 90.0}),
         ],
     )
     _, b_fire_late = bm.fork_branch(
         "b_fire_late", disaster="fire_smoke", severity=0.8, target_room_id=src_f0, seed=11601,
         interventions=[
             InterventionSpec(kind="door_angle", target_id=door_f0.opening_id, params={"initial_angle_deg": 80.0, "door_mode": "open"}),
-            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 78.0, "horizon_s": 90.0}),
+            InterventionSpec(kind="trigger_time", params={"trigger_time_s": 86.0, "horizon_s": 90.0}),
         ],
     )
+
+    f0_rooms_set = {r.room_id for r in base.structure.rooms if r.floor_index == 0}
+    f1_circ_set = {
+        r.room_id
+        for r in base.structure.rooms
+        if r.floor_index == 1 and r.room_type in ("corridor", "concourse", "stairwell")
+    }
+    f1_interior_set = {
+        r.room_id for r in base.structure.rooms if r.floor_index == 1 and r.room_id not in f1_circ_set
+    }
+    src_rm_obj = next(r for r in base.structure.rooms if r.room_id == src_f0)
+    (sx0, sy0), (sx1, sy1) = src_rm_obj.bounds_xy
+    f1_above_src_set = {
+        r.room_id
+        for r in base.structure.rooms
+        if r.floor_index == 1
+        and min(r.bounds_xy[1][0], sx1) - max(r.bounds_xy[0][0], sx0) > 0.5
+        and min(r.bounds_xy[1][1], sy1) - max(r.bounds_xy[0][1], sy0) > 0.5
+    }
 
     pairs_passed = 0
 
@@ -342,19 +375,27 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     # Pair 3 & 4: Isolated-room negative controls (strictly ONLY f1_iso_room changes; all other rooms/elevators 0 diff!)
     for b_iso in (b_iso_move, b_iso_insert):
         iso = verify_counterfactual_isolation(b_norm_a.branch_dir, b_iso.branch_dir, expected_affected_rooms={f1_iso_room})
-        assert iso["isolation_passed"], f"Isolation leaked: {iso}"
+        assert iso["isolation_passed"] and iso["has_negative_control_rooms"], f"Isolation leaked: {iso}"
         assert iso["unaffected_rooms_count"] >= 10
         assert iso["unaffected_rooms_discrete_diff_count"] == 0
         pairs_passed += 1
 
-    # Pair 5: door_angle on fire_smoke -> open door spreads strictly MORE smoke to corridor_f0
-    d_fd = diff_branches(b_fire_door_closed.branch_dir, b_fire_door_open.branch_dir)
-    assert d_fd["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.05
+    # Pair 5: door_angle on fire_smoke -> open door spreads strictly MORE smoke to corridor_f0 while closed F1 rooms stay 0-diff
+    iso_fd = verify_counterfactual_isolation(
+        b_fire_door_closed.branch_dir,
+        b_fire_door_open.branch_dir,
+        expected_affected_rooms=f0_rooms_set | f1_circ_set,
+        expected_affected_doors={door_f0.opening_id},
+    )
+    d_fd = iso_fd["diff"]
+    assert iso_fd["isolation_passed"] and iso_fd["has_negative_control_rooms"], f"Fire door leaked: {iso_fd}"
+    assert f1_interior_set.issubset(set(d_fd["unaffected_rooms"]))
+    assert d_fd["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.15
     assert d_fd["elevator_deltas"] == []
+    assert any("door_angle" in e["cause"] for e in d_fd["causal_attribution_edges"] if e["effect_type"] == "field:smoke_density")
     pairs_passed += 1
 
     # Pair 6: door_angle on flood_water -> open door spills strictly MORE water to corridor_f0 (F1 remains 0!)
-    f0_rooms_set = {r.room_id for r in base.structure.rooms if r.floor_index == 0}
     iso_wd = verify_counterfactual_isolation(
         b_flood_door_closed.branch_dir,
         b_flood_door_open.branch_dir,
@@ -374,8 +415,9 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         expected_affected_rooms=set(door_f0.connects),
         expected_affected_doors={door_f0.opening_id},
     )
-    assert iso_door["isolation_passed"]
+    assert iso_door["isolation_passed"] and iso_door["has_negative_control_rooms"]
     assert len(iso_door["diff"]["door_deltas"]) == 1
+    assert iso_door["diff"]["field_deltas_by_room"] == {}
     pairs_passed += 1
 
     # Pair 8 & 9: power_elevator_outage on F0 west vs normal & F1 east vs normal (zero cross-circuit/elevator leak!)
@@ -389,7 +431,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         expected_affected_rooms=set(f0w_rooms),
         expected_affected_elevators=f0w_elevs,
     )
-    assert iso_p0["isolation_passed"], f"F0 west outage leaked: {iso_p0}"
+    assert iso_p0["isolation_passed"] and iso_p0["has_negative_control_rooms"], f"F0 west outage leaked: {iso_p0}"
     assert iso_p0["diff"]["field_deltas_by_room"][src_f0]["light_factor"]["delta"] < -0.5
     pairs_passed += 1
 
@@ -403,13 +445,13 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         expected_affected_rooms=set(f1e_rooms),
         expected_affected_elevators=f1e_elevs,
     )
-    assert iso_p1["isolation_passed"], f"F1 east outage leaked: {iso_p1}"
+    assert iso_p1["isolation_passed"] and iso_p1["has_negative_control_rooms"], f"F1 east outage leaked: {iso_p1}"
     assert src_f0 in iso_p1["diff"]["unaffected_rooms"]
     pairs_passed += 1
 
     # Pair 10: l2_prop_move on F0 room isolated strictly to src_f0
     iso_m0 = verify_counterfactual_isolation(b_norm_a.branch_dir, b_f0_move.branch_dir, expected_affected_rooms={src_f0})
-    assert iso_m0["isolation_passed"]
+    assert iso_m0["isolation_passed"] and iso_m0["has_negative_control_rooms"]
     pairs_passed += 1
 
     # Pair 11: l2_prop_move F0 vs F1 -> disjoint affected rooms, 0 shared leak
@@ -419,32 +461,77 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
         expected_affected_rooms={src_f0, f1_iso_room},
     )
     assert set(iso_m01["affected_rooms"]) == {src_f0, f1_iso_room}
-    assert iso_m01["isolation_passed"]
+    assert iso_m01["isolation_passed"] and iso_m01["has_negative_control_rooms"]
     pairs_passed += 1
 
-    # Pair 12, 13, 14: disaster_kind_severity (normal vs quake_low, quake_low vs quake_high, quake_high vs flood_open)
-    d_nq = diff_branches(b_norm_a.branch_dir, b_quake_low.branch_dir)
+    # Pair 12: disaster_kind_severity (normal vs earthquake severity=0.25) strictly isolated to F0 + vertical column over src_f0
+    quake_scope = f0_rooms_set | f1_above_src_set
+    iso_nq = verify_counterfactual_isolation(
+        b_norm_a.branch_dir,
+        b_quake_low.branch_dir,
+        expected_affected_rooms=quake_scope,
+    )
+    d_nq = iso_nq["diff"]
+    assert iso_nq["isolation_passed"] and iso_nq["has_negative_control_rooms"], f"Quake low leaked: {iso_nq}"
+    assert f1_iso_room in d_nq["unaffected_rooms"]
     assert d_nq["changed_object_count"] >= 5 and len(d_nq["causal_attribution_edges"]) >= 1
     pairs_passed += 1
 
-    d_qlh = diff_branches(b_quake_low.branch_dir, b_quake_high.branch_dir)
+    # Pair 13: disaster_kind_severity (earthquake severity 0.25 vs 0.90) strictly isolated to earthquake zone
+    iso_qlh = verify_counterfactual_isolation(
+        b_quake_low.branch_dir,
+        b_quake_high.branch_dir,
+        expected_affected_rooms=quake_scope,
+    )
+    d_qlh = iso_qlh["diff"]
+    assert iso_qlh["isolation_passed"] and iso_qlh["has_negative_control_rooms"], f"Quake severity delta leaked: {iso_qlh}"
+    assert f1_iso_room in d_qlh["unaffected_rooms"]
     assert d_qlh["changed_object_count"] >= 1
     pairs_passed += 1
 
-    d_qf = diff_branches(b_quake_high.branch_dir, b_flood_door_open.branch_dir)
-    assert src_f0 in d_qf["field_deltas_by_room"] and "water_depth_m" in d_qf["field_deltas_by_room"][src_f0]
+    # Pair 14: disaster_kind_severity (single-variable disaster-kind switch: earthquake vs flood, BOTH closed door at 0°)
+    iso_qf = verify_counterfactual_isolation(
+        b_quake_high.branch_dir,
+        b_flood_door_closed.branch_dir,
+        expected_affected_rooms=quake_scope,
+    )
+    d_qf = iso_qf["diff"]
+    assert iso_qf["isolation_passed"] and iso_qf["has_negative_control_rooms"], f"Quake vs flood leaked: {iso_qf}"
+    assert f1_iso_room in d_qf["unaffected_rooms"]
+    assert d_qf["door_deltas"] == []  # Single-variable guarantee: door state held identical!
+    assert d_qf["field_deltas_by_room"][src_f0]["water_depth_m"]["delta"] > 0.05
     pairs_passed += 1
 
-    # Pair 15 & 16: trigger_time (early t=15s vs late t=78s -> longer diffusion window yields strictly MORE corridor smoke!)
-    d_tt = diff_branches(b_fire_late.branch_dir, b_fire_early.branch_dir)
-    assert d_tt["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.03
-    assert d_tt["elevator_deltas"] == []
+    # Pair 15: trigger_time (late t=86s vs early t=76s, identical open door -> longer diffusion yields MORE corridor smoke; closed F1 untouched)
+    iso_tt = verify_counterfactual_isolation(
+        b_fire_late.branch_dir,
+        b_fire_early.branch_dir,
+        expected_affected_rooms=f0_rooms_set | f1_circ_set,
+    )
+    d_tt = iso_tt["diff"]
+    assert iso_tt["isolation_passed"] and iso_tt["has_negative_control_rooms"], f"Trigger time leaked: {iso_tt}"
+    assert f1_interior_set.issubset(set(d_tt["unaffected_rooms"]))
+    assert d_tt["field_deltas_by_room"]["corridor_f0"]["smoke_density"]["delta"] > 0.05
+    assert d_tt["door_deltas"] == [] and d_tt["elevator_deltas"] == []
     pairs_passed += 1
 
-    # Pair 16: OfflineWorldQuery.diff_branches instance method parity
-    q_a = OfflineWorldQuery(b_norm_a.branch_dir)
-    d_method = q_a.diff_branches(b_outage_f0w.branch_dir)
-    assert d_method["field_deltas_by_room"][src_f0]["power_outage"] == {"a": False, "b": True}
+    # Pair 16: power_elevator_outage toggle inside fire_outage (outage_enabled=False vs True -> smoke 0-diff, strict circuit isolation!)
+    iso_p_fire = verify_counterfactual_isolation(
+        b_fire_outage_off.branch_dir,
+        b_fire_outage_on.branch_dir,
+        expected_affected_rooms=set(f0w_rooms),
+        expected_affected_elevators=f0w_elevs,
+    )
+    d_pf = iso_p_fire["diff"]
+    assert iso_p_fire["isolation_passed"] and iso_p_fire["has_negative_control_rooms"], f"Fire+outage toggle leaked: {iso_p_fire}"
+    assert d_pf["field_deltas_by_room"][src_f0]["power_outage"] == {"a": False, "b": True}
+    assert d_pf["field_deltas_by_room"][src_f0]["light_factor"]["delta"] < -0.25
+    assert all("smoke_density" not in deltas for deltas in d_pf["field_deltas_by_room"].values())
     pairs_passed += 1
 
     assert pairs_passed == 16
+
+    # Separate API parity check (not counted among the 16 strict counterfactual isolation pairs)
+    q_a = OfflineWorldQuery(b_norm_a.branch_dir)
+    d_method = q_a.diff_branches(b_outage_f0w.branch_dir)
+    assert d_method["field_deltas_by_room"][src_f0]["power_outage"] == {"a": False, "b": True}

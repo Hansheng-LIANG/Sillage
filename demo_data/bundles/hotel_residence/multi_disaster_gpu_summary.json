@@ -16,11 +16,11 @@
     "earthquake": {
       "preset": "earthquake",
       "severity": 0.78,
-      "dynamic_bodies": 48,
+      "dynamic_bodies": 54,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": null,
-      "void_count": 4,
+      "void_count": 6,
       "void_penetrations": 0,
       "passed": true
     },
@@ -33,8 +33,9 @@
       "degradation_metrics": {
         "smoke_density": 1.106,
         "light_factor": 0.089,
-        "mean_transmittance": 0.3472,
-        "depth_dropout_ratio": 0.219
+        "mean_transmittance": 0.4007,
+        "depth_dropout_ratio": 0.231,
+        "water_depth_m": 0.0
       },
       "void_count": null,
       "void_penetrations": null,
@@ -46,7 +47,14 @@
       "dynamic_bodies": 25,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
-      "degradation_metrics": null,
+      "degradation_metrics": {
+        "smoke_density": 0.0,
+        "light_factor": 1.0,
+        "mean_transmittance": 1.0,
+        "depth_dropout_ratio": 0.0,
+        "water_reflection_ratio": 0.0898,
+        "water_depth_m": 0.0563
+      },
       "void_count": null,
       "void_penetrations": null,
       "passed": true
@@ -54,16 +62,18 @@
     "composite": {
       "preset": "composite_quake_flood",
       "severity": 0.8,
-      "dynamic_bodies": 48,
+      "dynamic_bodies": 54,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
       "degradation_metrics": {
-        "smoke_density": 0.72,
-        "light_factor": 0.35,
-        "mean_transmittance": 0.496,
-        "depth_dropout_ratio": 0.1169
+        "smoke_density": 0.0,
+        "light_factor": 1.0,
+        "mean_transmittance": 1.0,
+        "depth_dropout_ratio": 0.0,
+        "water_reflection_ratio": 0.0857,
+        "water_depth_m": 0.0538
       },
-      "void_count": 4,
+      "void_count": 6,
       "void_penetrations": 0,
       "passed": true
     }
@@ -71,6 +81,8 @@
   "eqa_traceability": {
     "sample_count": 5,
     "entity_traceability_rate": 1.0,
+    "frame_grounding_checked": false,
+    "frame_grounding_rate": null,
     "traceability_rate": 1.0,
     "passed": true
   }

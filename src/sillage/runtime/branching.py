@@ -377,11 +377,17 @@ class BranchManager:
                 moved_old = True
             try:
                 staging_dir.rename(b_dir)
-            except Exception:
+            except Exception as publish_exc:
                 if moved_old and backup_dir.exists() and not b_dir.exists():
-                    backup_dir.rename(b_dir)
+                    try:
+                        backup_dir.rename(b_dir)
+                    except Exception as rollback_exc:
+                        raise RuntimeError(
+                            f"Branch publish failed ({publish_exc}) and rollback failed ({rollback_exc}); "
+                            f"original branch preserved at {backup_dir}"
+                        ) from rollback_exc
                 raise
-            finally:
+            else:
                 if moved_old and backup_dir.exists():
                     shutil.rmtree(backup_dir, ignore_errors=True)
         except Exception:

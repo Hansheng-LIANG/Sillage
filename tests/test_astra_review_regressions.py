@@ -698,3 +698,469 @@ def test_p2_11_to_15_all_p2_regressions(tmp_path: Path) -> None:
     clean_lights = {r.room_id: r.attributes.get("l2_light_factor") for r in cleaned.structure.rooms}
     assert clean_yaws == orig_yaws, "clean did not restore original chair yaws!"
     assert clean_lights == orig_lights, "clean did not restore original room light factors!"
+
+
+# ---------------------------------------------------------------------------
+# R1: No-op open->open door intervention MUST emit 0 field causal edges
+# ---------------------------------------------------------------------------
+def test_r1_noop_open_door_emits_zero_field_causal_edges(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=21001)
+    open_op = next(o for o in spec.structure.openings if o.door_mode == "open" and "exterior" not in o.connects)
+    closed_op = next(o for o in spec.structure.openings if o.door_mode == "closed_pushable" and "exterior" not in o.connects)
+    target_rm = next(r for r in closed_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(spec, tmp_path / "r1_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=21001)
+
+    # No-op intervention: already-open opening changed from open 0° -> open 75° (0 conductance delta!)
+    _, b_fire_noop = bm.fork_branch(
+        "fire_noop_door",
+        disaster="fire_outage",
+        severity=0.80,
+        target_room_id=target_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=open_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=21001,
+    )
+    _, b_flood_noop = bm.fork_branch(
+        "flood_noop_door",
+        disaster="flood",
+        severity=0.85,
+        target_room_id=target_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=open_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=21001,
+    )
+
+    for br in (b_fire_noop, b_flood_noop):
+        diff = diff_branches(b_norm.branch_dir, br.branch_dir)
+        spurious = [
+            e
+            for e in diff["causal_attribution_edges"]
+            if e["effect_type"] in ("field:smoke_density", "field:water_depth_m", "field:surface_friction")
+            and "door_angle" in e["cause"]
+        ]
+        assert spurious == [], f"No-op open->open door emitted spurious field causal edges: {spurious[:5]}"
+
+    # Positive control: real closed_pushable 0° -> open 75° MUST emit door_angle field edges
+    _, b_fire_real = bm.fork_branch(
+        "fire_real_door",
+        disaster="fire_outage",
+        severity=0.80,
+        target_room_id=target_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=closed_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=21001,
+    )
+    diff_real = diff_branches(b_norm.branch_dir, b_fire_real.branch_dir)
+    real_door_smoke = [
+        e
+        for e in diff_real["causal_attribution_edges"]
+        if e["effect_type"] == "field:smoke_density" and "door_angle" in e["cause"]
+    ]
+    assert len(real_door_smoke) >= 1, "Real closed->open door should emit smoke causal edges"
+
+
+# ---------------------------------------------------------------------------
+# R2: EQA verifier rejects missing HDF5, reversed lookat, wrong branch, & fake 1.0
+# ---------------------------------------------------------------------------
+def test_r2_eqa_verifier_rejects_missing_hdf5_reversed_lookat_and_wrong_branch(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=21002)
+    l1_dir = tmp_path / "L1"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l1_dir)
+    l2_spec, _ = apply_life_traces(spec, level="lived_in", seed=21002, density_scale=0.6)
+    door_op = next(o for o in l2_spec.structure.openings if o.door_mode == "closed_pushable" and "exterior" not in o.connects)
+    src_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(l2_spec, tmp_path / "r2_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=21002)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=src_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=21002,
+    )
+
+    q_l1 = OfflineWorldQuery(l1_dir)
+    q_norm = OfflineWorldQuery(b_norm.branch_dir)
+    q_comp = OfflineWorldQuery(b_comp.branch_dir)
+    corr = q_norm.rooms_by_id["corridor_f0"]
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    eye = [round(x0 + 0.55, 3), round(y0 + 0.55, 3), round(corr.elevation_z + 1.45, 3)]
+    lookat = [round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), round(corr.elevation_z + 0.75, 3)]
+
+    def _make_frames(*, reverse_comp: bool = False, wrong_branch_comp: bool = False) -> list[dict]:
+        out = []
+        for idx, (wid, bid) in enumerate(
+            [(q_norm.spec.meta.world_id, "normal")] * 3 + [(q_comp.spec.meta.world_id, "composite")] * 3
+        ):
+            la = list(lookat)
+            eff_bid = bid
+            if idx >= 3 and reverse_comp:
+                la = [round(2 * eye[0] - lookat[0], 3), round(2 * eye[1] - lookat[1], 3), lookat[2]]
+            if idx >= 3 and wrong_branch_comp:
+                eff_bid = "normal"
+            out.append(
+                {
+                    "timestamp_s": idx * 0.1,
+                    "world_id": wid,
+                    "branch_id": eff_bid,
+                    "cam_pose_xyz": eye,
+                    "lookat_xyz": la,
+                    "clean_rgb": np.full((16, 16, 3), 120, dtype=np.uint8),
+                    "degraded_rgb": np.full((16, 16, 3), 100, dtype=np.uint8),
+                    "clean_depth": np.full((16, 16), 2.5, dtype=np.float32),
+                    "degraded_depth": np.full((16, 16), 2.6, dtype=np.float32),
+                    "room_id": "corridor_f0",
+                    "field_sample": {},
+                    "door_states": {},
+                    "events": [],
+                }
+            )
+        return out
+
+    h5_ok = tmp_path / "ok.h5"
+    export_trajectory_hdf5(_make_frames(), h5_ok)
+    eqa_path = tmp_path / "eqa.jsonl"
+    export_eqa_jsonl_dataset(
+        l1_dir=l1_dir,
+        l2_dir=b_norm.branch_dir,
+        branch_a_dir=b_norm.branch_dir,
+        branch_b_dir=b_comp.branch_dir,
+        out_jsonl=eqa_path,
+        hdf5_path=h5_ok,
+    )
+
+    # Check honest per-world hybrid mode on eqa_02 (L1 has no trajectory frames, L2 has frames)
+    rows = [json.loads(line) for line in eqa_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    eqa02 = next(r for r in rows if r["sample_id"] == "eqa_02_cross_timepoint_change")
+    assert eqa02["evidence_mode"] == "hybrid_trajectory_and_snapshot"
+    assert eqa02["evidence_sources_by_world"][q_l1.spec.meta.world_id]["mode"] == "world_snapshot"
+    assert eqa02["evidence_sources_by_world"][q_norm.spec.meta.world_id]["mode"] == "trajectory_frames"
+
+    worlds = [l1_dir, b_norm.branch_dir, b_comp.branch_dir]
+    tr_ok = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_ok)
+    assert tr_ok["passed"] is True and tr_ok["frame_grounding_checked"] is True and tr_ok["frame_grounding_rate"] == 1.0
+
+    # Negative 1: Missing HDF5 file MUST fail cleanly (never silently pass!)
+    tr_missing = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=tmp_path / "nonexistent.h5")
+    assert tr_missing["passed"] is False and tr_missing["frame_grounding_rate"] == 0.0 and tr_missing["traceability_rate"] == 0.0
+    with pytest.raises(FileNotFoundError):
+        export_eqa_jsonl_dataset(
+            l1_dir=l1_dir,
+            l2_dir=b_norm.branch_dir,
+            branch_a_dir=b_norm.branch_dir,
+            branch_b_dir=b_comp.branch_dir,
+            out_jsonl=tmp_path / "should_fail.jsonl",
+            hdf5_path=tmp_path / "nonexistent.h5",
+        )
+
+    # Negative 2: Reversed camera lookat direction (180° flip) MUST fail!
+    h5_rev = tmp_path / "rev.h5"
+    export_trajectory_hdf5(_make_frames(reverse_comp=True), h5_rev)
+    tr_rev = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_rev)
+    assert tr_rev["passed"] is False and tr_rev["frame_grounding_rate"] < 1.0
+    assert any("view_angle_error_deg" in m for m in tr_rev["frame_mismatches"])
+
+    # Negative 3: Wrong branch_id in composite frames MUST fail!
+    h5_bad_br = tmp_path / "bad_branch.h5"
+    export_trajectory_hdf5(_make_frames(wrong_branch_comp=True), h5_bad_br)
+    tr_br = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_bad_br)
+    assert tr_br["passed"] is False and tr_br["frame_grounding_rate"] < 1.0
+    assert any("expected_branch_id" in m for m in tr_br["frame_mismatches"])
+
+    # Negative 4: Claiming trajectory_grounded on multi-world eqa_02 without L1 frames MUST fail!
+    tampered = [json.loads(json.dumps(r)) for r in rows]
+    for r in tampered:
+        if r["sample_id"] == "eqa_02_cross_timepoint_change":
+            r["evidence_mode"] = "trajectory_grounded"
+    tampered_path = tmp_path / "eqa_tampered_mode.jsonl"
+    tampered_path.write_text("\n".join(json.dumps(r) for r in tampered) + "\n", encoding="utf-8")
+    tr_tamp = verify_eqa_evidence_traceability(tampered_path, worlds, hdf5_path=h5_ok)
+    assert tr_tamp["passed"] is False
+    assert any(m.get("error") == "trajectory_grounded_missing_world_frames" for m in tr_tamp["frame_mismatches"])
+
+    # Negative 5: Without trajectory input, verifier MUST report frame_grounding_checked=False, rate=None (never fake 1.0)
+    tr_unchecked = verify_eqa_evidence_traceability(eqa_path, worlds)
+    assert tr_unchecked["frame_grounding_checked"] is False
+    assert tr_unchecked["frame_grounding_rate"] is None
+
+
+# ---------------------------------------------------------------------------
+# R4 & R9: In-place rotation detected in diff/isolation; editor insert -> spawned_object
+# ---------------------------------------------------------------------------
+def test_r4_r9_inplace_rotation_and_editor_spawn_status(tmp_path: Path) -> None:
+    spec = _quick_building("office_lab", num_floors=2, seed=12001)
+    chair = next(p for p in spec.props if p.category == "chair" and not p.parent_prop_id and p.pose_xyz_yaw is not None)
+
+    bm = BranchManager(spec, tmp_path / "r4_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=12001)
+    _, b_rot = bm.fork_branch(
+        "rot_chair",
+        disaster="normal",
+        severity=0.0,
+        interventions=[
+            InterventionSpec(
+                kind="l2_prop_move",
+                target_id=chair.prop_id,
+                params={"dx": 0.0, "dy": 0.0, "delta_yaw_rad": math.pi, "auto_snap": False},
+            )
+        ],
+        seed=12001,
+    )
+    _, b_ins = bm.fork_branch(
+        "insert_box",
+        disaster="normal",
+        severity=0.0,
+        interventions=[
+            InterventionSpec(
+                kind="l2_prop_move",
+                room_id=chair.room_id,
+                target_id="editor_test_box",
+                params={"insert_new": True, "category": "cardboard_box"},
+            )
+        ],
+        seed=12001,
+    )
+
+    # R4: 180° in-place rotation MUST be detected as status="rotated" and caught by isolation!
+    d_rot = diff_branches(b_norm.branch_dir, b_rot.branch_dir)
+    rot_objs = [o for o in d_rot["objects"] if o["object_id"] == chair.prop_id]
+    assert len(rot_objs) == 1, f"In-place rotation missed: {d_rot['objects']}"
+    assert rot_objs[0]["status"] == "rotated"
+    assert rot_objs[0]["rotation_delta_deg"] >= 175.0
+    iso_fail = verify_counterfactual_isolation(b_norm.branch_dir, b_rot.branch_dir, expected_affected_rooms=set())
+    assert iso_fail["isolation_passed"] is False and chair.room_id in iso_fail["unexpected_leak_rooms"]
+    iso_ok = verify_counterfactual_isolation(b_norm.branch_dir, b_rot.branch_dir, expected_affected_rooms={chair.room_id})
+    assert iso_ok["isolation_passed"] is True
+
+    # Self-diff remains 0 (including q == -q equivalence)
+    q_rot = OfflineWorldQuery(b_rot.branch_dir)
+    assert diff_loaded_worlds(q_rot, q_rot)["changed_object_count"] == 0
+
+    # R9: World-editor insertion MUST classify as spawned_object, NOT spawned_debris!
+    d_ins = diff_branches(b_norm.branch_dir, b_ins.branch_dir)
+    ins_objs = [o for o in d_ins["objects"] if o["object_id"] == "editor_test_box"]
+    assert len(ins_objs) == 1 and ins_objs[0]["status"] == "spawned_object"
+    ins_edges = [e for e in d_ins["causal_attribution_edges"] if e["target"] == "editor_test_box"]
+    assert any(e["effect_type"] == "object:spawned_object" for e in ins_edges)
+    assert not any("debris" in e["effect_type"] for e in ins_edges)
+
+
+# ---------------------------------------------------------------------------
+# R5 & R8: Runtime USD spawn in live slice + standing camera floor water query
+# ---------------------------------------------------------------------------
+def test_r5_r8_runtime_spawn_slice_and_standing_camera_floor_water(tmp_path: Path) -> None:
+    from pxr import Gf, Usd, UsdGeom
+
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=21005)
+    bm = BranchManager(spec, tmp_path / "r5_r8_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=21005)
+
+    # R5: Author a brand-new Cube directly in USD session layer under /World/Props -> no Pydantic error!
+    env = WorldEnv(b_norm.branch_dir)
+    env.load(stage_only=True)
+    corr = next(r for r in env.spec.structure.rooms if r.room_id == "corridor_f0")
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    cx, cy, z0 = round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), float(corr.elevation_z)
+
+    # Pick a guaranteed-clear corridor spot
+    probe_xy = (cx, cy)
+    for ox in (0.0, 0.8, -0.8, 1.5, -1.5):
+        cand = (round(cx + ox, 3), cy)
+        sl0 = env.query_local_elevation_and_clearance_slice(cand, floor_index=0, radius_m=0.25, resolution_m=0.25)
+        mid = sl0["shape_yx"][0] // 2
+        if sl0["traversability_tier"][mid][mid] == "clear":
+            probe_xy = cand
+            break
+
+    sl_before = env.query_local_elevation_and_clearance_slice(probe_xy, floor_index=0, radius_m=0.25, resolution_m=0.25)
+    mid = sl_before["shape_yx"][0] // 2
+    assert sl_before["traversability_tier"][mid][mid] == "clear"
+
+    stage = env.stage
+    assert stage is not None
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        cube = UsdGeom.Cube.Define(stage, "/World/Props/runtime_test_cube")
+        cube.CreateSizeAttr(0.6)
+        xform = UsdGeom.Xformable(cube.GetPrim())
+        xform.AddTranslateOp().Set(Gf.Vec3d(probe_xy[0], probe_xy[1], z0 + 0.30))
+
+    sl_spawn = env.query_local_elevation_and_clearance_slice(probe_xy, floor_index=0, radius_m=0.25, resolution_m=0.25)
+    assert sl_spawn["elevation_m"][mid][mid] >= 0.50
+    assert sl_spawn["traversability_tier"][mid][mid] != "clear"
+
+    # Move runtime cube 2.5m away -> original spot returns to clear
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        prim = stage.GetPrimAtPath("/World/Props/runtime_test_cube")
+        UsdGeom.Xformable(prim).GetOrderedXformOps()[0].Set(Gf.Vec3d(probe_xy[0] + 2.5, probe_xy[1], z0 + 0.30))
+    sl_moved = env.query_local_elevation_and_clearance_slice(probe_xy, floor_index=0, radius_m=0.25, resolution_m=0.25)
+    assert sl_moved["traversability_tier"][mid][mid] == "clear"
+
+    # Remove runtime cube / reset -> stays clear cleanly
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        stage.RemovePrim("/World/Props/runtime_test_cube")
+    env.reset()
+    sl_reset = env.query_local_elevation_and_clearance_slice(probe_xy, floor_index=0, radius_m=0.25, resolution_m=0.25)
+    assert sl_reset["traversability_tier"][mid][mid] == "clear"
+    env.close()
+
+    # R8: Standing camera at z=1.55m in flooded F0 room MUST read real floor water & apply reflection!
+    f0_src = next(r.room_id for r in spec.structure.rooms if r.floor_index == 0 and r.room_type not in ("corridor", "stairwell"))
+    _, b_flood = bm.fork_branch("flood", disaster="flood", severity=0.85, target_room_id=f0_src, seed=21005)
+    env_f = WorldEnv(b_flood.branch_dir)
+    env_f.load(stage_only=True)
+    rm_f0 = next(r for r in env_f.spec.structure.rooms if r.room_id == f0_src)
+    (fx0, fy0), (fx1, fy1) = rm_f0.bounds_xy
+    fcx, fcy = 0.5 * (fx0 + fx1), 0.5 * (fy0 + fy1)
+
+    rgb = np.full((64, 64, 3), 170, dtype=np.uint8)
+    depth = np.full((64, 64), 3.0, dtype=np.float32)
+    dual_f0 = env_f.capture_dual_channel_rgbd(
+        rgb, depth, cam_pose_xyz=(fcx, fcy, rm_f0.elevation_z + 1.55), seed=11
+    )
+    assert dual_f0["water_depth_m"] >= 0.03, f"Standing camera missed floor water: {dual_f0}"
+    assert dual_f0["degradation_metrics"]["water_reflection_ratio"] > 0.0
+    assert not np.array_equal(dual_f0["degraded_depth"], depth)
+
+    # Non-flooded F1 room at standing camera height MUST report 0 water & 0 water reflection
+    rm_f1 = next(r for r in env_f.spec.structure.rooms if r.floor_index == 1 and r.room_type not in ("corridor", "stairwell"))
+    (ux0, uy0), (ux1, uy1) = rm_f1.bounds_xy
+    dual_f1 = env_f.capture_dual_channel_rgbd(
+        rgb, depth, cam_pose_xyz=(0.5 * (ux0 + ux1), 0.5 * (uy0 + uy1), rm_f1.elevation_z + 1.55), seed=11
+    )
+    assert dual_f1["water_depth_m"] == 0.0
+    assert dual_f1["degradation_metrics"].get("water_reflection_ratio", 0.0) == 0.0
+    env_f.close()
+
+
+# ---------------------------------------------------------------------------
+# R6, R7, R10: Double-rename backup safety, strict USD ref audit & M11 sys exit
+# ---------------------------------------------------------------------------
+def test_r6_r7_r10_atomic_backup_strict_usd_ref_and_exit_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib.util
+    from pxr import Gf, Usd, UsdGeom
+
+    # R6 (BranchManager): If publish AND rollback rename both fail, backup_dir MUST survive!
+    spec = _quick_building("dorm_apartment", num_floors=1, seed=21006)
+    bm = BranchManager(spec, tmp_path / "r6_branches", registry=AssetRegistry([]))
+    _, b_orig = bm.fork_branch("safe_branch", disaster="normal", severity=0.0, seed=21006)
+    orig_marker = Path(b_orig.branch_dir) / "world.usda"
+    assert orig_marker.is_file()
+
+    real_rename = Path.rename
+    call_count = {"n": 0}
+
+    def _failing_rename(self_p, target):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            # First rename moves old live dir -> backup_dir (succeeds)
+            return real_rename(self_p, target)
+        # Second (staging -> live) AND third (backup -> live rollback) BOTH fail!
+        raise OSError("injected double rename failure")
+
+    monkeypatch.setattr(Path, "rename", _failing_rename)
+    with pytest.raises(RuntimeError, match="original branch preserved"):
+        bm.fork_branch("safe_branch", disaster="normal", severity=0.0, seed=21006, overwrite=True)
+    monkeypatch.undo()
+
+    backups = list((tmp_path / "r6_branches").glob(".backup_safe_branch_*"))
+    assert len(backups) == 1 and (backups[0] / "world.usda").is_file(), "Backup was destroyed after rollback failure!"
+
+    # Server-script regressions (run in Data-Infra; skipped gracefully in public Sillage repo)
+    repo_root = Path(__file__).resolve().parents[1]
+    m10_script = repo_root / "scripts/server/run_m10_verify.py"
+    m11_script = repo_root / "scripts/server/run_m11_matrix.py"
+    if not (m10_script.is_file() and m11_script.is_file()):
+        return
+
+    spec_m10 = importlib.util.spec_from_file_location("run_m10_verify_test", m10_script)
+    assert spec_m10 and spec_m10.loader
+    mod_m10 = importlib.util.module_from_spec(spec_m10)
+    spec_m10.loader.exec_module(mod_m10)
+
+    # R6 (_compile_target): Failed recompile MUST NOT destroy existing source_spec.yaml or world.usda
+    tdir = tmp_path / "m10_target"
+    tdir.mkdir()
+    src_yaml = tdir / "source_spec.yaml"
+    src_yaml.write_text("dummy: true\n", encoding="utf-8")
+    (tdir / "world.usda").write_text("#usda 1.0\n", encoding="utf-8")
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("injected compile error")
+
+    import sillage.worldgen.indoor_compiler as _ic_mod
+
+    monkeypatch.setattr(_ic_mod, "compile_indoor_world", _boom)
+    with pytest.raises(RuntimeError, match="injected compile error"):
+        mod_m10._compile_target(spec, AssetRegistry([]), tdir)
+    monkeypatch.undo()
+    assert src_yaml.is_file() and (tdir / "world.usda").is_file()
+
+    # R7 (_audit_generated_assets_in_usd): Same-basename missing reference MUST FAIL; valid resolved mesh MUST PASS!
+    good_dir = tmp_path / "good"
+    good_dir.mkdir()
+    good_asset = good_dir / "piece.usda"
+    st_good = Usd.Stage.CreateNew(str(good_asset))
+    root_x = UsdGeom.Xform.Define(st_good, "/Asset")
+    st_good.SetDefaultPrim(root_x.GetPrim())
+    m = UsdGeom.Mesh.Define(st_good, "/Asset/Mesh")
+    m.CreatePointsAttr([Gf.Vec3f(0, 0, 0), Gf.Vec3f(1, 0, 0), Gf.Vec3f(0, 1, 0)])
+    m.CreateFaceVertexCountsAttr([3])
+    m.CreateFaceVertexIndicesAttr([0, 1, 2])
+    st_good.GetRootLayer().Save()
+
+    spec_ref = spec.model_copy(deep=True)
+    spec_ref.props = [
+        PropSpec(
+            prop_id="p1",
+            category="chair",
+            room_id=spec.structure.rooms[0].room_id,
+            placement="explicit",
+            pose_xyz_yaw=(1.0, 1.0, 0.0, 0.0),
+            physics_mode="static",
+            attributes={"generated_usd_path": str(good_asset)},
+        )
+    ]
+
+    bad_wdir = tmp_path / "bad_ref_world"
+    bad_wdir.mkdir()
+    st_bad = Usd.Stage.CreateNew(str(bad_wdir / "02_interactive_props.usd"))
+    p_bad = st_bad.DefinePrim("/World/Props/p1", "Xform")
+    p_bad.GetReferences().AddReference("../missing/piece.usda")
+    st_bad.GetRootLayer().Save()
+
+    audit_bad = mod_m10._audit_generated_assets_in_usd(spec_ref, bad_wdir)
+    assert audit_bad["passed"] is False and audit_bad["matched"] == 0
+
+    ok_wdir = tmp_path / "ok_ref_world"
+    ok_wdir.mkdir()
+    st_ok = Usd.Stage.CreateNew(str(ok_wdir / "02_interactive_props.usd"))
+    p_ok = st_ok.DefinePrim("/World/Props/p1", "Xform")
+    p_ok.GetReferences().AddReference("../good/piece.usda")
+    st_ok.GetRootLayer().Save()
+
+    audit_ok = mod_m10._audit_generated_assets_in_usd(spec_ref, ok_wdir)
+    assert audit_ok["passed"] is True and audit_ok["matched"] == 1
+
+    # R10 (run_m11_matrix): sys is imported and BOTH failure exit paths raise SystemExit(1), NOT NameError!
+    spec_m11 = importlib.util.spec_from_file_location("run_m11_matrix_test", m11_script)
+    assert spec_m11 and spec_m11.loader
+    mod_m11 = importlib.util.module_from_spec(spec_m11)
+    spec_m11.loader.exec_module(mod_m11)
+    assert hasattr(mod_m11, "sys")
+
+    monkeypatch.setattr(
+        mod_m11,
+        "stage_build_matrix",
+        lambda *args, **kwargs: {"buildings": {"h": {"branches": {"b": {"void_audit": {"passed": False}}}}}},
+    )
+    monkeypatch.setattr(mod_m11.sys, "argv", ["run_m11_matrix.py", "--stage", "build_matrix", "--out", str(tmp_path / "m11_out")])
+    with pytest.raises(SystemExit) as exc_build:
+        mod_m11.main()
+    assert exc_build.value.code == 1
+
+    monkeypatch.setattr(mod_m11, "stage_verify_gpu", lambda *args, **kwargs: {"gpu": {"all_passed": False}})
+    monkeypatch.setattr(mod_m11.sys, "argv", ["run_m11_matrix.py", "--stage", "verify_gpu", "--out", str(tmp_path / "m11_out")])
+    with pytest.raises(SystemExit) as exc_gpu:
+        mod_m11.main()
+    assert exc_gpu.value.code == 1

@@ -29,6 +29,17 @@ def _aabb_center(o: ObjectGroundTruth) -> tuple[float, float, float]:
     )
 
 
+def _quat_angle_deg(qa: tuple[float, ...], qb: tuple[float, ...]) -> float:
+    """Minimal geodesic rotation angle in degrees between two quaternions (handling q == -q)."""
+    na = math.sqrt(sum(float(v) * float(v) for v in qa))
+    nb = math.sqrt(sum(float(v) * float(v) for v in qb))
+    if na < 1e-8 or nb < 1e-8:
+        return 0.0
+    dot = abs(sum((float(x) / na) * (float(y) / nb) for x, y in zip(qa, qb)))
+    dot = min(1.0, max(0.0, dot))
+    return round(math.degrees(2.0 * math.acos(dot)), 2)
+
+
 def _is_buried(obj: ObjectGroundTruth, others: list[ObjectGroundTruth]) -> list[str]:
     """Detect larger debris/fallen objects resting directly above `obj`."""
     cx, cy, _ = _aabb_center(obj)
@@ -543,6 +554,7 @@ def diff_loaded_worlds(
         tilt_before = float(b_c_row.get("tilt_deg", b_obj.attributes.get("baked_tilt_deg", 0.0)))
         tilt_after = float(c_row.get("tilt_deg", a_obj.attributes.get("baked_tilt_deg", 0.0)))
         tilt_delta = round(abs(tilt_after - tilt_before), 2)
+        rot_delta_deg = _quat_angle_deg(b_obj.quat_wxyz, a_obj.quat_wxyz)
         support_before = b_obj.attributes.get("supported_by")
         support_after = a_obj.attributes.get("supported_by")
         support_changed = support_before != support_after
@@ -564,6 +576,7 @@ def diff_loaded_worlds(
             disp > 0.04
             or aabb_delta > 0.04
             or tilt_delta >= 5.0
+            or rot_delta_deg >= 5.0
             or support_changed
             or room_changed
             or bool(newly_buried)
@@ -593,6 +606,8 @@ def diff_loaded_worlds(
             status = "scattered_from_support"
         elif disp > 0.04 or aabb_delta > 0.04:
             status = "shifted"
+        elif rot_delta_deg >= 5.0:
+            status = "rotated"
         elif support_changed:
             status = "support_changed"
         else:
@@ -612,6 +627,7 @@ def diff_loaded_worlds(
                 "displacement_m": disp,
                 "tilt_deg": round(tilt_after, 2),
                 "tilt_delta_deg": tilt_delta,
+                "rotation_delta_deg": rot_delta_deg,
                 "support_broken": support_broken,
                 "former_supported_by": support_before,
                 "covered_by": sorted(buried_after),
@@ -640,13 +656,14 @@ def diff_loaded_worlds(
             status = "metastable_drop"
         elif a_obj.attributes.get("l2_placed_by") or a_obj.attributes.get("l2_tag"):
             status = "spawned_daily_item"
-        elif is_l2_stage:
-            if (isinstance(prov, dict) and prov.get("event_id")) or a_obj.category in _DEBRIS_CATEGORIES:
-                status = "spawned_debris"
-            else:
-                status = "spawned_object"
-        else:
+        elif (
+            (isinstance(prov, dict) and prov.get("event_id"))
+            or a_obj.category in _DEBRIS_CATEGORIES
+            or bool(a_obj.attributes.get("is_debris"))
+        ):
             status = "spawned_debris"
+        else:
+            status = "spawned_object"
         status_counts[status] = status_counts.get(status, 0) + 1
         ac = _aabb_center(a_obj)
         object_changes.append(
@@ -928,7 +945,32 @@ def diff_loaded_branches(
             if lbl not in field_event_ids.setdefault(key, []):
                 field_event_ids[key].append(lbl)
 
+    from sillage.runtime.disturbances.spatial_fields import door_conductance
+
     door_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "door_angle"]
+    # Filter door interventions to those that actually change physical airflow/water conductance
+    # (prevents no-op open 0° -> open 75° interventions from generating spurious field causal edges).
+    smoke_effective_door_ivs: list[dict[str, Any]] = []
+    flood_effective_door_ivs: list[tuple[dict[str, Any], int | None]] = []
+    for iv in door_ivs:
+        oid = str(iv.get("opening_id") or "")
+        da = doors_a.get(oid)
+        db = doors_b.get(oid)
+        if not da or not db:
+            continue
+        cond_a = door_conductance(da[1], da[0])
+        cond_b = door_conductance(db[1], db[0])
+        if abs(cond_b - cond_a) > 1e-4:
+            smoke_effective_door_ivs.append(iv)
+        open_a = da[0] in ("none", "open") or abs(float(da[1])) > 12.0
+        open_b = db[0] in ("none", "open") or abs(float(db[1])) > 12.0
+        if open_a != open_b:
+            d_floor = next(
+                (q_b.rooms_by_id[cid].floor_index for cid in db[2] if cid in q_b.rooms_by_id),
+                None,
+            )
+            flood_effective_door_ivs.append((iv, d_floor))
+
     outage_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "power_elevator_outage"]
     time_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "trigger_time"]
     move_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "l2_prop_move"]
@@ -957,13 +999,14 @@ def diff_loaded_branches(
                 {"cause": cause, "effect_type": "door_state", "target": dd["opening_id"], "delta": dd}
             )
 
-    # 2. Room spatial field deltas (attributed strictly by physical channel!)
+    # 2. Room spatial field deltas (attributed strictly by physical channel & effective conductance!)
     for rid, fd in sorted(field_deltas.items()):
+        rm_fl = q_b.rooms_by_id[rid].floor_index if rid in q_b.rooms_by_id else None
         for ch, vals in fd.items():
             causes_for_ch: list[str] = []
             if ch == "smoke_density":
                 causes_for_ch.extend(field_event_ids.get((rid, "smoke_diffusion"), []) or fire_labels)
-                causes_for_ch.extend(_iv_label(iv) for iv in door_ivs)
+                causes_for_ch.extend(_iv_label(iv) for iv in smoke_effective_door_ivs)
                 causes_for_ch.extend(_iv_label(iv) for iv in time_ivs)
             elif ch in ("power_outage", "light_factor", "flicker"):
                 causes_for_ch.extend(outage_labels)
@@ -976,7 +1019,9 @@ def diff_loaded_branches(
                     or field_event_ids.get((rid, "surface_friction"), [])
                     or flood_labels
                 )
-                causes_for_ch.extend(_iv_label(iv) for iv in door_ivs)
+                for iv, d_fl in flood_effective_door_ivs:
+                    if d_fl is None or rm_fl is None or d_fl == rm_fl:
+                        causes_for_ch.append(_iv_label(iv))
             else:
                 causes_for_ch.extend(custom_labels)
             dedup = list(dict.fromkeys(causes_for_ch)) or ["unattributed_branch_diff"]

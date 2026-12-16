@@ -65,7 +65,7 @@ def main() -> None:
                 {
                     "timestamp_s": info["sim_time_s"],
                     "world_id": adapter.env.spec.meta.world_id,
-                    "branch_id": "composite_quake_fire",
+                    "branch_id": b_comp.branch_id,
                     "cam_pose_xyz": obs["agent_xyz"],
                     "lookat_xyz": [obs["agent_xyz"][0] + 2.0, obs["agent_xyz"][1], 0.9],
                     "clean_rgb": dual["clean_rgb"],

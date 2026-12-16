@@ -106,7 +106,9 @@ def _pick_wall_for_breach(room: RoomSpec, all_rooms: list[RoomSpec]) -> tuple[in
             for ok, of, oa, ob in spans(nb)
         )
         inward = (1.0 if rcy > fixed else -1.0) if k == 0 else (1.0 if rcx > fixed else -1.0)
-        score = length + (4.0 if is_internal else 0.0)
+        # Strictly prefer interior partition walls over exterior building-shell facades so dynamic
+        # breach rubble cannot be ejected outside the building envelope into empty space.
+        score = (1000.0 if is_internal else 0.0) + length
         candidates.append((score, k, fixed, a, b, inward))
     if not candidates:
         return None
@@ -434,16 +436,31 @@ def _op_wall_breach(
     target_vol = removed_vol_m3 * 0.72
     acc_vol = 0.0
     idx_b = 0
+    placed_rubble_aabbs: list[tuple[float, float, float, float, float, float]] = []
     while acc_vol < target_vol and idx_b < 14:
         bsx = round(rng.uniform(0.22, 0.44), 3)
         bsy = round(rng.uniform(0.18, 0.36), 3)
         bsz = round(rng.uniform(0.14, 0.30), 3)
         acc_vol += bsx * bsy * bsz
-        along = rng.uniform(g0 + 0.12, g1 - 0.12)
-        in_off = rng.uniform(0.28, 1.05) * inward
-        bx, by = (along, wf + in_off) if wk == 0 else (wf + in_off, along)
-        bx, by = _clamp_in_room(room, bx, by, pad=0.22)
-        bz = room.elevation_z + 0.12 + (idx_b % 4) * 0.34
+        # Sample a non-overlapping 3D spawn pose (avoids PhysX depenetration ejections).
+        hx, hy = 0.5 * max(bsx, bsy) + 0.04, 0.5 * max(bsx, bsy) + 0.04
+        bx, by, bz = rcx, rcy, room.elevation_z + 0.14
+        for attempt in range(18):
+            along = rng.uniform(g0 + 0.14, g1 - 0.14)
+            in_off = rng.uniform(0.38, 1.35) * inward
+            cand_x, cand_y = (along, wf + in_off) if wk == 0 else (wf + in_off, along)
+            cand_x, cand_y = _clamp_in_room(room, cand_x, cand_y, pad=max(0.26, hx))
+            tier = (idx_b + attempt // 6) % 4
+            cand_z = room.elevation_z + 0.14 + tier * 0.38
+            ca = (cand_x - hx, cand_y - hy, cand_z, cand_x + hx, cand_y + hy, cand_z + bsz + 0.04)
+            overlaps = any(
+                not (ca[3] <= oa[0] or ca[0] >= oa[3] or ca[4] <= oa[1] or ca[1] >= oa[4] or ca[5] <= oa[2] or ca[2] >= oa[5])
+                for oa in placed_rubble_aabbs
+            )
+            bx, by, bz = cand_x, cand_y, cand_z
+            if not overlaps:
+                break
+        placed_rubble_aabbs.append((bx - hx, by - hy, bz, bx + hx, by + hy, bz + bsz + 0.04))
         bid = ctx.unique_id(f"wall_rubble_{ev.event_id}_{idx_b}")
         mass = round(max(1.5, bsx * bsy * bsz * 1650.0 * 0.35), 2)
         imp_in = mass * rng.uniform(1.0, 2.4) * inward

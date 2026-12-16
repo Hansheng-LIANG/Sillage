@@ -785,7 +785,7 @@ class WorldEnv:
                     category=str(prim.GetCustomDataByKey("category") or "dynamic_prop"),
                     room_id=str(prim.GetCustomDataByKey("room_id") or ""),
                     prim_path=str(prim.GetPath()),
-                    asset_id=None,
+                    asset_id=str(prim.GetCustomDataByKey("asset_id") or f"runtime:{pname}"),
                     pose_xyz=(
                         round(0.5 * (new_min[0] + new_max[0]), 5),
                         round(0.5 * (new_min[1] + new_max[1]), 5),
@@ -960,7 +960,12 @@ class WorldEnv:
         elif rm is not None:
             light_f = float(rm.attributes.get("l2_light_factor", 1.0))
 
-        water_info = self.query_surface_friction_and_water(xyz, floor_index=rm.floor_index if rm else None)
+        floor_xyz = (
+            (float(xyz[0]), float(xyz[1]), float(rm.elevation_z) + 0.02)
+            if rm is not None
+            else (float(xyz[0]), float(xyz[1]), 0.02)
+        )
+        water_info = self.query_surface_friction_and_water(floor_xyz, floor_index=rm.floor_index if rm else None)
         fire_glow = 0.35 if any(f.channel == "fire_glow" and f.host_unit_id == rid for f in self.spec.disturbances.spatial_fields) else 0.0
 
         deg_rgb, deg_depth, metrics = apply_fire_sensor_degradation(
