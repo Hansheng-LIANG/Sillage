@@ -18,7 +18,8 @@ class WorldMeta(BaseModel):
     domain: Literal["indoor", "outdoor", "hybrid"] = "indoor"
     theme: str = "residential"
     building_archetype: str = "corridor_suite"
-    num_floors: int = Field(default=1, ge=1, le=5)
+    num_floors: int = Field(default=1, ge=1, le=60)
+    streaming_enabled: bool = False
     tags: list[str] = Field(default_factory=list)
 
 
@@ -204,7 +205,14 @@ class SpatialFieldSpec(BaseModel):
 
     field_id: str
     channel: Literal[
-        "wind_force", "surface_friction", "smoke_diffusion", "window_glare", "room_flicker"
+        "wind_force",
+        "surface_friction",
+        "smoke_diffusion",
+        "window_glare",
+        "room_flicker",
+        "thermal_fire",
+        "flood_water",
+        "acoustic_source",
     ]
     floor_index: int = 0
     host_unit_id: str  # room_id, opening_id, or elevator/stair shaft id
@@ -220,6 +228,7 @@ class DisturbanceSpec(BaseModel):
     occlusions: list[OcclusionSpec] = Field(default_factory=list)
     physics_forces: list[PhysicsForceSpec] = Field(default_factory=list)
     spatial_fields: list[SpatialFieldSpec] = Field(default_factory=list)
+    hazard_dag: dict[str, Any] | None = None
 
 
 class WorldSpec(BaseModel):

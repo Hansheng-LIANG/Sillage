@@ -1,0 +1,1677 @@
+{
+  "$defs": {
+    "ActorSpec": {
+      "properties": {
+        "actor_id": {
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "source": {
+          "default": "isaac_people",
+          "enum": [
+            "isaac_people",
+            "mixamo"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "asset_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "behavior": {
+          "default": "social_orca",
+          "enum": [
+            "patrol",
+            "cross_path",
+            "stop_in_doorway",
+            "social_orca"
+          ],
+          "title": "Behavior",
+          "type": "string"
+        },
+        "animation": {
+          "default": "walk",
+          "enum": [
+            "walk",
+            "idle",
+            "wave",
+            "look_around",
+            "sit"
+          ],
+          "title": "Animation",
+          "type": "string"
+        },
+        "floor_index": {
+          "default": 0,
+          "title": "Floor Index",
+          "type": "integer"
+        },
+        "elevation_z": {
+          "default": 0.0,
+          "title": "Elevation Z",
+          "type": "number"
+        },
+        "home_room_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Home Room Id"
+        },
+        "avoid_robot": {
+          "default": true,
+          "title": "Avoid Robot",
+          "type": "boolean"
+        },
+        "speed_mps": {
+          "default": 1.0,
+          "maximum": 3.0,
+          "minimum": 0.0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "waypoints_xy": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Waypoints Xy",
+          "type": "array"
+        },
+        "waypoints_xyz": {
+          "items": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Waypoints Xyz",
+          "type": "array"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "routine": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Routine",
+          "type": "array"
+        },
+        "dwell_by_wp": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Dwell By Wp",
+          "type": "object"
+        },
+        "activity_by_wp": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Activity By Wp",
+          "type": "object"
+        }
+      },
+      "required": [
+        "actor_id"
+      ],
+      "title": "ActorSpec",
+      "type": "object"
+    },
+    "AnchorSpec": {
+      "properties": {
+        "anchor_id": {
+          "title": "Anchor Id",
+          "type": "string"
+        },
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "xyz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Xyz",
+          "type": "array"
+        },
+        "yaw": {
+          "default": 0,
+          "title": "Yaw",
+          "type": "number"
+        }
+      },
+      "required": [
+        "anchor_id",
+        "room_id",
+        "xyz"
+      ],
+      "title": "AnchorSpec",
+      "type": "object"
+    },
+    "DisturbanceSpec": {
+      "properties": {
+        "lighting": {
+          "$ref": "#/$defs/LightingDisturbanceSpec"
+        },
+        "smoke_dust": {
+          "items": {
+            "$ref": "#/$defs/SmokeDustZoneSpec"
+          },
+          "title": "Smoke Dust",
+          "type": "array"
+        },
+        "occlusions": {
+          "items": {
+            "$ref": "#/$defs/OcclusionSpec"
+          },
+          "title": "Occlusions",
+          "type": "array"
+        },
+        "physics_forces": {
+          "items": {
+            "$ref": "#/$defs/PhysicsForceSpec"
+          },
+          "title": "Physics Forces",
+          "type": "array"
+        },
+        "spatial_fields": {
+          "items": {
+            "$ref": "#/$defs/SpatialFieldSpec"
+          },
+          "title": "Spatial Fields",
+          "type": "array"
+        },
+        "hazard_dag": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hazard Dag"
+        }
+      },
+      "title": "DisturbanceSpec",
+      "type": "object"
+    },
+    "ElevationTransitionSpec": {
+      "properties": {
+        "transition_id": {
+          "title": "Transition Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "stairs",
+          "enum": [
+            "stairs",
+            "ramp"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "from_room": {
+          "title": "From Room",
+          "type": "string"
+        },
+        "to_room": {
+          "title": "To Room",
+          "type": "string"
+        },
+        "start_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Start Xy",
+          "type": "array"
+        },
+        "end_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "End Xy",
+          "type": "array"
+        },
+        "width_m": {
+          "default": 1.4,
+          "exclusiveMinimum": 0.5,
+          "title": "Width M",
+          "type": "number"
+        },
+        "step_height_m": {
+          "default": 0.2,
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.25,
+          "title": "Step Height M",
+          "type": "number"
+        },
+        "num_steps": {
+          "default": 2,
+          "minimum": 1,
+          "title": "Num Steps",
+          "type": "integer"
+        },
+        "stair_shape": {
+          "default": "straight",
+          "enum": [
+            "straight",
+            "L_landing",
+            "U_landing"
+          ],
+          "title": "Stair Shape",
+          "type": "string"
+        },
+        "floor_cutout_xy": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Floor Cutout Xy"
+        },
+        "include_guardrails": {
+          "default": true,
+          "title": "Include Guardrails",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "transition_id",
+        "from_room",
+        "to_room",
+        "start_xy",
+        "end_xy"
+      ],
+      "title": "ElevationTransitionSpec",
+      "type": "object"
+    },
+    "ElevatorCoreSpec": {
+      "description": "Multi-floor vertical elevator shaft, hall doors, and movable cabin specification.",
+      "properties": {
+        "elevator_id": {
+          "title": "Elevator Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "passenger",
+          "enum": [
+            "passenger",
+            "freight",
+            "hospital"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "shaft_bounds_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Shaft Bounds Xy",
+          "type": "array"
+        },
+        "door_side": {
+          "default": "S",
+          "enum": [
+            "N",
+            "S",
+            "E",
+            "W"
+          ],
+          "title": "Door Side",
+          "type": "string"
+        },
+        "door_width_m": {
+          "default": 1.1,
+          "exclusiveMinimum": 0.6,
+          "maximum": 2.4,
+          "title": "Door Width M",
+          "type": "number"
+        },
+        "door_height_m": {
+          "default": 2.15,
+          "exclusiveMinimum": 1.8,
+          "maximum": 2.8,
+          "title": "Door Height M",
+          "type": "number"
+        },
+        "floor_indices": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Floor Indices",
+          "type": "array"
+        },
+        "room_ids_by_floor": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Room Ids By Floor",
+          "type": "object"
+        },
+        "initial_floor": {
+          "default": 0,
+          "title": "Initial Floor",
+          "type": "integer"
+        },
+        "speed_mps": {
+          "default": 1.4,
+          "exclusiveMinimum": 0.2,
+          "maximum": 4.0,
+          "title": "Speed Mps",
+          "type": "number"
+        },
+        "fault_mode": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "jammed_half_open",
+            "stalled_between_floors",
+            "power_off"
+          ],
+          "title": "Fault Mode",
+          "type": "string"
+        },
+        "fault_floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fault Floor"
+        }
+      },
+      "required": [
+        "elevator_id",
+        "shaft_bounds_xy"
+      ],
+      "title": "ElevatorCoreSpec",
+      "type": "object"
+    },
+    "FloorSpec": {
+      "properties": {
+        "floor_id": {
+          "title": "Floor Id",
+          "type": "string"
+        },
+        "elevation_z": {
+          "title": "Elevation Z",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        }
+      },
+      "required": [
+        "floor_id",
+        "elevation_z",
+        "height"
+      ],
+      "title": "FloorSpec",
+      "type": "object"
+    },
+    "LightingDisturbanceSpec": {
+      "properties": {
+        "hdri_asset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hdri Asset"
+        },
+        "sun_azimuth_deg": {
+          "default": 180.0,
+          "title": "Sun Azimuth Deg",
+          "type": "number"
+        },
+        "sun_elevation_deg": {
+          "default": 45.0,
+          "title": "Sun Elevation Deg",
+          "type": "number"
+        },
+        "sun_intensity": {
+          "default": 2000.0,
+          "title": "Sun Intensity",
+          "type": "number"
+        },
+        "exposure_ev": {
+          "default": 0.0,
+          "title": "Exposure Ev",
+          "type": "number"
+        },
+        "flicker_rooms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Flicker Rooms",
+          "type": "array"
+        }
+      },
+      "title": "LightingDisturbanceSpec",
+      "type": "object"
+    },
+    "OcclusionSpec": {
+      "properties": {
+        "occlusion_id": {
+          "title": "Occlusion Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "hanging_curtain",
+          "enum": [
+            "hanging_curtain",
+            "partial_barrier",
+            "lens_smudge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "anchor_xyz": {
+          "default": [
+            0.0,
+            0.0,
+            2.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Anchor Xyz",
+          "type": "array"
+        },
+        "coverage_ratio": {
+          "default": 0.3,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Coverage Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "occlusion_id"
+      ],
+      "title": "OcclusionSpec",
+      "type": "object"
+    },
+    "OpeningSpec": {
+      "properties": {
+        "opening_id": {
+          "title": "Opening Id",
+          "type": "string"
+        },
+        "connects": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Connects",
+          "type": "array"
+        },
+        "center_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Center Xy",
+          "type": "array"
+        },
+        "width_m": {
+          "exclusiveMinimum": 0.4,
+          "title": "Width M",
+          "type": "number"
+        },
+        "height_m": {
+          "default": 2.2,
+          "exclusiveMinimum": 1.0,
+          "title": "Height M",
+          "type": "number"
+        },
+        "automatic": {
+          "default": false,
+          "title": "Automatic",
+          "type": "boolean"
+        },
+        "hinge_side": {
+          "default": "left",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Hinge Side",
+          "type": "string"
+        },
+        "initial_angle_deg": {
+          "default": 0,
+          "maximum": 105,
+          "minimum": -105,
+          "title": "Initial Angle Deg",
+          "type": "number"
+        },
+        "damping": {
+          "default": 3,
+          "minimum": 0,
+          "title": "Damping",
+          "type": "number"
+        },
+        "door_mode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "open",
+            "ajar",
+            "closed_pushable"
+          ],
+          "title": "Door Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "opening_id",
+        "connects",
+        "center_xy",
+        "width_m"
+      ],
+      "title": "OpeningSpec",
+      "type": "object"
+    },
+    "PhysicsForceSpec": {
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "base_impulse",
+          "enum": [
+            "base_impulse",
+            "sustained_wind",
+            "friction_patch",
+            "loose_debris"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "trigger_time_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trigger Time S"
+        },
+        "force_n": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Force N",
+          "type": "array"
+        },
+        "torque_nm": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Torque Nm",
+          "type": "array"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "point": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Point"
+        },
+        "frame": {
+          "default": "body",
+          "enum": [
+            "body",
+            "world"
+          ],
+          "title": "Frame",
+          "type": "string"
+        },
+        "profile": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "sine"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "duration_s": {
+          "default": 0.25,
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "bounds_xy": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bounds Xy"
+        },
+        "bounds_z": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bounds Z"
+        },
+        "floor_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Floor Index"
+        },
+        "room_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room Id"
+        },
+        "friction_static": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Friction Static"
+        },
+        "friction_dynamic": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Friction Dynamic"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "title": "PhysicsForceSpec",
+      "type": "object"
+    },
+    "PropSpec": {
+      "properties": {
+        "prop_id": {
+          "title": "Prop Id",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "asset_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "placement": {
+          "default": "against_wall",
+          "enum": [
+            "explicit",
+            "against_wall",
+            "center_room",
+            "on_surface",
+            "blocking_corridor_partial"
+          ],
+          "title": "Placement",
+          "type": "string"
+        },
+        "pose_xyz_yaw": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pose Xyz Yaw"
+        },
+        "parent_prop_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Prop Id"
+        },
+        "group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group Id"
+        },
+        "allowed_sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Sources",
+          "type": "array"
+        },
+        "physics_mode": {
+          "default": "static",
+          "enum": [
+            "static",
+            "dynamic_pushable",
+            "articulated"
+          ],
+          "title": "Physics Mode",
+          "type": "string"
+        },
+        "mass_kg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mass Kg"
+        },
+        "attributes": {
+          "additionalProperties": true,
+          "title": "Attributes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "prop_id",
+        "category",
+        "room_id"
+      ],
+      "title": "PropSpec",
+      "type": "object"
+    },
+    "RegionSpec": {
+      "properties": {
+        "region_id": {
+          "title": "Region Id",
+          "type": "string"
+        },
+        "bounds_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Bounds Xy",
+          "type": "array"
+        },
+        "floor_index": {
+          "default": 0,
+          "title": "Floor Index",
+          "type": "integer"
+        },
+        "z_range": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Z Range",
+          "type": "array"
+        }
+      },
+      "required": [
+        "region_id",
+        "bounds_xy",
+        "z_range"
+      ],
+      "title": "RegionSpec",
+      "type": "object"
+    },
+    "RoomSpec": {
+      "properties": {
+        "room_id": {
+          "title": "Room Id",
+          "type": "string"
+        },
+        "room_type": {
+          "title": "Room Type",
+          "type": "string"
+        },
+        "bounds_xy": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Bounds Xy",
+          "type": "array"
+        },
+        "polygon": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Polygon"
+        },
+        "floor_index": {
+          "default": 0,
+          "title": "Floor Index",
+          "type": "integer"
+        },
+        "elevation_z": {
+          "default": 0.0,
+          "title": "Elevation Z",
+          "type": "number"
+        },
+        "ceiling_height": {
+          "default": 3.0,
+          "title": "Ceiling Height",
+          "type": "number"
+        },
+        "floor_material": {
+          "default": "default/concrete",
+          "title": "Floor Material",
+          "type": "string"
+        },
+        "wall_material": {
+          "default": "default/plaster",
+          "title": "Wall Material",
+          "type": "string"
+        },
+        "style": {
+          "default": "modern",
+          "title": "Style",
+          "type": "string"
+        },
+        "density": {
+          "default": "normal",
+          "enum": [
+            "sparse",
+            "normal",
+            "cluttered"
+          ],
+          "title": "Density",
+          "type": "string"
+        },
+        "allowed_asset_sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Asset Sources",
+          "type": "array"
+        },
+        "attributes": {
+          "additionalProperties": true,
+          "title": "Attributes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "room_id",
+        "room_type",
+        "bounds_xy"
+      ],
+      "title": "RoomSpec",
+      "type": "object"
+    },
+    "SmokeDustZoneSpec": {
+      "properties": {
+        "zone_id": {
+          "title": "Zone Id",
+          "type": "string"
+        },
+        "vdb_asset": {
+          "default": "openvdb/smoke2.vdb",
+          "title": "Vdb Asset",
+          "type": "string"
+        },
+        "center_xyz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Center Xyz",
+          "type": "array"
+        },
+        "scale_xyz": {
+          "default": [
+            2.0,
+            2.0,
+            2.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Scale Xyz",
+          "type": "array"
+        },
+        "density": {
+          "default": 0.4,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Density",
+          "type": "number"
+        },
+        "depth_beta": {
+          "default": 0.3,
+          "minimum": 0.0,
+          "title": "Depth Beta",
+          "type": "number"
+        }
+      },
+      "required": [
+        "zone_id",
+        "center_xyz"
+      ],
+      "title": "SmokeDustZoneSpec",
+      "type": "object"
+    },
+    "SpatialFieldSpec": {
+      "description": "Unified environment-intrinsic 3D spatial disturbance field bound to a floor & architectural unit.",
+      "properties": {
+        "field_id": {
+          "title": "Field Id",
+          "type": "string"
+        },
+        "channel": {
+          "enum": [
+            "wind_force",
+            "surface_friction",
+            "smoke_diffusion",
+            "window_glare",
+            "room_flicker",
+            "thermal_fire",
+            "flood_water",
+            "acoustic_source"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "floor_index": {
+          "default": 0,
+          "title": "Floor Index",
+          "type": "integer"
+        },
+        "host_unit_id": {
+          "title": "Host Unit Id",
+          "type": "string"
+        },
+        "bounds_xyz": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Bounds Xyz",
+          "type": "array"
+        },
+        "gate_opening_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gate Opening Ids",
+          "type": "array"
+        },
+        "active_window_s": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Window S"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "field_id",
+        "channel",
+        "host_unit_id",
+        "bounds_xyz"
+      ],
+      "title": "SpatialFieldSpec",
+      "type": "object"
+    },
+    "StructureSpec": {
+      "properties": {
+        "floors": {
+          "items": {
+            "$ref": "#/$defs/FloorSpec"
+          },
+          "title": "Floors",
+          "type": "array"
+        },
+        "regions": {
+          "items": {
+            "$ref": "#/$defs/RegionSpec"
+          },
+          "title": "Regions",
+          "type": "array"
+        },
+        "anchors": {
+          "items": {
+            "$ref": "#/$defs/AnchorSpec"
+          },
+          "title": "Anchors",
+          "type": "array"
+        },
+        "min_clearance_m": {
+          "default": 0.85,
+          "exclusiveMinimum": 0.4,
+          "title": "Min Clearance M",
+          "type": "number"
+        },
+        "default_floor_friction_static": {
+          "default": 2.0,
+          "title": "Default Floor Friction Static",
+          "type": "number"
+        },
+        "default_floor_friction_dynamic": {
+          "default": 2.0,
+          "title": "Default Floor Friction Dynamic",
+          "type": "number"
+        },
+        "rooms": {
+          "items": {
+            "$ref": "#/$defs/RoomSpec"
+          },
+          "title": "Rooms",
+          "type": "array"
+        },
+        "openings": {
+          "items": {
+            "$ref": "#/$defs/OpeningSpec"
+          },
+          "title": "Openings",
+          "type": "array"
+        },
+        "elevation_transitions": {
+          "items": {
+            "$ref": "#/$defs/ElevationTransitionSpec"
+          },
+          "title": "Elevation Transitions",
+          "type": "array"
+        },
+        "elevators": {
+          "items": {
+            "$ref": "#/$defs/ElevatorCoreSpec"
+          },
+          "title": "Elevators",
+          "type": "array"
+        }
+      },
+      "title": "StructureSpec",
+      "type": "object"
+    },
+    "WorldMeta": {
+      "properties": {
+        "world_id": {
+          "title": "World Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.2.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "seed": {
+          "default": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "domain": {
+          "default": "indoor",
+          "enum": [
+            "indoor",
+            "outdoor",
+            "hybrid"
+          ],
+          "title": "Domain",
+          "type": "string"
+        },
+        "theme": {
+          "default": "residential",
+          "title": "Theme",
+          "type": "string"
+        },
+        "building_archetype": {
+          "default": "corridor_suite",
+          "title": "Building Archetype",
+          "type": "string"
+        },
+        "num_floors": {
+          "default": 1,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Num Floors",
+          "type": "integer"
+        },
+        "streaming_enabled": {
+          "default": false,
+          "title": "Streaming Enabled",
+          "type": "boolean"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "world_id"
+      ],
+      "title": "WorldMeta",
+      "type": "object"
+    }
+  },
+  "description": "Canonical declarative specification for a compiled OpenUSD World Bundle.",
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/WorldMeta"
+    },
+    "structure": {
+      "$ref": "#/$defs/StructureSpec"
+    },
+    "props": {
+      "items": {
+        "$ref": "#/$defs/PropSpec"
+      },
+      "title": "Props",
+      "type": "array"
+    },
+    "actors": {
+      "items": {
+        "$ref": "#/$defs/ActorSpec"
+      },
+      "title": "Actors",
+      "type": "array"
+    },
+    "disturbances": {
+      "$ref": "#/$defs/DisturbanceSpec"
+    }
+  },
+  "required": [
+    "meta",
+    "structure"
+  ],
+  "title": "WorldSpec",
+  "type": "object",
+  "$id": "https://sillage.dev/schemas/v1.0/WorldSpec.schema.json"
+}

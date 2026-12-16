@@ -32,12 +32,13 @@ from sillage.worldgen.modular.geometry_utils import (
 from sillage.worldgen.modular.hospital_flagship import (
     compute_world_layered_fingerprints,
 )
+from sillage.worldgen.modular.interior_dresser import dress_building_interiors
 from sillage.worldgen.modular.program_planner import (
     EmptyShellSpec,
     default_shell_for_theme,
     plan_building_program,
 )
-from sillage.worldgen.modular.styles import get_building_style
+from sillage.worldgen.modular.styles import TIME_OF_DAY_LIGHTING, get_building_style
 from sillage.worldgen.modular.wing_partition import (
     WingRoomRequest,
     partition_wing,
@@ -75,6 +76,8 @@ def build_v2_building(
     choose: Callable | None = None,
     reverse_infer_from_shell: bool = True,
     priors_path: str | Path | None = None,
+    dressing: str = "rich",
+    time_of_day: str | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Build any of the 6 building themes end-to-end from an `EmptyShellSpec`.
 
@@ -472,14 +475,33 @@ def build_v2_building(
 
     w.anchor("spawn", "corridor_f0", (2.0, round(0.5 * (corr_y0 + corr_y1), 3), 0.0), yaw=0.0)
     spec = w.build()
-    spec.disturbances.lighting.hdri_asset = style.hdri_asset
-    spec.disturbances.lighting.sun_intensity = float(style.lighting.get("sun", 3600))
-    spec.disturbances.lighting.sun_azimuth_deg = float(style.lighting.get("azimuth", -60))
-    spec.disturbances.lighting.sun_elevation_deg = 24.0
+    dressing_summary = dress_building_interiors(
+        spec,
+        choose=choose,
+        seed=seed + 777,
+        dressing_level=dressing,
+        glass_partition_roles=style.glass_partition_roles,
+    )
+    if dressing == "rich" and "dressing:rich_4tier" not in spec.meta.tags:
+        spec.meta.tags.append("dressing:rich_4tier")
+    if time_of_day and time_of_day in TIME_OF_DAY_LIGHTING:
+        tod = TIME_OF_DAY_LIGHTING[time_of_day]
+        spec.disturbances.lighting.hdri_asset = tod["hdri_asset"]
+        spec.disturbances.lighting.sun_intensity = float(tod["sun_intensity"])
+        spec.disturbances.lighting.sun_azimuth_deg = float(tod["sun_azimuth_deg"])
+        spec.disturbances.lighting.sun_elevation_deg = float(tod["sun_elevation_deg"])
+        spec.disturbances.lighting.exposure_ev = float(tod["exposure_ev"])
+        spec.meta.tags.append(f"time_of_day:{time_of_day}")
+    else:
+        spec.disturbances.lighting.hdri_asset = style.hdri_asset
+        spec.disturbances.lighting.sun_intensity = float(style.lighting.get("sun", 3600))
+        spec.disturbances.lighting.sun_azimuth_deg = float(style.lighting.get("azimuth", -60))
+        spec.disturbances.lighting.sun_elevation_deg = 24.0
 
     meta = {
         "world_id": wid,
         "theme": inferred_theme,
+        "dressing_summary": dressing_summary,
         "shell": {
             "shell_id": eff_shell.shell_id,
             "footprint_length_m": eff_shell.footprint_length_m,

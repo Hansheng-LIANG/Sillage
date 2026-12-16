@@ -1,0 +1,588 @@
+{
+  "$defs": {
+    "LightingDisturbanceSpec": {
+      "properties": {
+        "hdri_asset": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hdri Asset"
+        },
+        "sun_azimuth_deg": {
+          "default": 180.0,
+          "title": "Sun Azimuth Deg",
+          "type": "number"
+        },
+        "sun_elevation_deg": {
+          "default": 45.0,
+          "title": "Sun Elevation Deg",
+          "type": "number"
+        },
+        "sun_intensity": {
+          "default": 2000.0,
+          "title": "Sun Intensity",
+          "type": "number"
+        },
+        "exposure_ev": {
+          "default": 0.0,
+          "title": "Exposure Ev",
+          "type": "number"
+        },
+        "flicker_rooms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Flicker Rooms",
+          "type": "array"
+        }
+      },
+      "title": "LightingDisturbanceSpec",
+      "type": "object"
+    },
+    "OcclusionSpec": {
+      "properties": {
+        "occlusion_id": {
+          "title": "Occlusion Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "hanging_curtain",
+          "enum": [
+            "hanging_curtain",
+            "partial_barrier",
+            "lens_smudge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "anchor_xyz": {
+          "default": [
+            0.0,
+            0.0,
+            2.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Anchor Xyz",
+          "type": "array"
+        },
+        "coverage_ratio": {
+          "default": 0.3,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Coverage Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "occlusion_id"
+      ],
+      "title": "OcclusionSpec",
+      "type": "object"
+    },
+    "PhysicsForceSpec": {
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "base_impulse",
+          "enum": [
+            "base_impulse",
+            "sustained_wind",
+            "friction_patch",
+            "loose_debris"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "trigger_time_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trigger Time S"
+        },
+        "force_n": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Force N",
+          "type": "array"
+        },
+        "torque_nm": {
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Torque Nm",
+          "type": "array"
+        },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "point": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Point"
+        },
+        "frame": {
+          "default": "body",
+          "enum": [
+            "body",
+            "world"
+          ],
+          "title": "Frame",
+          "type": "string"
+        },
+        "profile": {
+          "default": "constant",
+          "enum": [
+            "constant",
+            "sine"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "duration_s": {
+          "default": 0.25,
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "bounds_xy": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bounds Xy"
+        },
+        "bounds_z": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bounds Z"
+        },
+        "floor_index": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Floor Index"
+        },
+        "room_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room Id"
+        },
+        "friction_static": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Friction Static"
+        },
+        "friction_dynamic": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Friction Dynamic"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "title": "PhysicsForceSpec",
+      "type": "object"
+    },
+    "SmokeDustZoneSpec": {
+      "properties": {
+        "zone_id": {
+          "title": "Zone Id",
+          "type": "string"
+        },
+        "vdb_asset": {
+          "default": "openvdb/smoke2.vdb",
+          "title": "Vdb Asset",
+          "type": "string"
+        },
+        "center_xyz": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Center Xyz",
+          "type": "array"
+        },
+        "scale_xyz": {
+          "default": [
+            2.0,
+            2.0,
+            2.0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Scale Xyz",
+          "type": "array"
+        },
+        "density": {
+          "default": 0.4,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Density",
+          "type": "number"
+        },
+        "depth_beta": {
+          "default": 0.3,
+          "minimum": 0.0,
+          "title": "Depth Beta",
+          "type": "number"
+        }
+      },
+      "required": [
+        "zone_id",
+        "center_xyz"
+      ],
+      "title": "SmokeDustZoneSpec",
+      "type": "object"
+    },
+    "SpatialFieldSpec": {
+      "description": "Unified environment-intrinsic 3D spatial disturbance field bound to a floor & architectural unit.",
+      "properties": {
+        "field_id": {
+          "title": "Field Id",
+          "type": "string"
+        },
+        "channel": {
+          "enum": [
+            "wind_force",
+            "surface_friction",
+            "smoke_diffusion",
+            "window_glare",
+            "room_flicker",
+            "thermal_fire",
+            "flood_water",
+            "acoustic_source"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "floor_index": {
+          "default": 0,
+          "title": "Floor Index",
+          "type": "integer"
+        },
+        "host_unit_id": {
+          "title": "Host Unit Id",
+          "type": "string"
+        },
+        "bounds_xyz": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Bounds Xyz",
+          "type": "array"
+        },
+        "gate_opening_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gate Opening Ids",
+          "type": "array"
+        },
+        "active_window_s": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Window S"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        }
+      },
+      "required": [
+        "field_id",
+        "channel",
+        "host_unit_id",
+        "bounds_xyz"
+      ],
+      "title": "SpatialFieldSpec",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "lighting": {
+      "$ref": "#/$defs/LightingDisturbanceSpec"
+    },
+    "smoke_dust": {
+      "items": {
+        "$ref": "#/$defs/SmokeDustZoneSpec"
+      },
+      "title": "Smoke Dust",
+      "type": "array"
+    },
+    "occlusions": {
+      "items": {
+        "$ref": "#/$defs/OcclusionSpec"
+      },
+      "title": "Occlusions",
+      "type": "array"
+    },
+    "physics_forces": {
+      "items": {
+        "$ref": "#/$defs/PhysicsForceSpec"
+      },
+      "title": "Physics Forces",
+      "type": "array"
+    },
+    "spatial_fields": {
+      "items": {
+        "$ref": "#/$defs/SpatialFieldSpec"
+      },
+      "title": "Spatial Fields",
+      "type": "array"
+    },
+    "hazard_dag": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hazard Dag"
+    }
+  },
+  "title": "DisturbanceSpec",
+  "type": "object",
+  "$id": "https://sillage.dev/schemas/v1.0/DisturbanceSpec.schema.json"
+}

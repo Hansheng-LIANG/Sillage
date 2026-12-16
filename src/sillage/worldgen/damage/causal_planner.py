@@ -55,6 +55,7 @@ class DisasterEventSpec(BaseModel):
     natural_in_place: bool = True
     select_loaded_slab_zone: bool = True
     batched_release: bool = True
+    fracture_style: Literal["box", "voronoi"] = "voronoi"
 
 
 def _room_center_xyz(room: RoomSpec) -> tuple[float, float, float]:
@@ -832,11 +833,15 @@ def plan_causal_disaster(
                         (round(hcx + hw * 0.5, 3), round(hcy + hd * 0.5, 3)),
                     )
                     upper_rm.attributes.setdefault("floor_cutouts", []).append(
-                        {"bounds_xy": [list(hole_xy[0]), list(hole_xy[1])], "kind": "breach_hole"}
+                        {"bounds_xy": [list(hole_xy[0]), list(hole_xy[1])], "kind": "breach_hole", "fracture_style": ev.fracture_style}
                     )
                     lower_rm.attributes.setdefault("ceiling_cutouts", []).append(
-                        {"bounds_xy": [list(hole_xy[0]), list(hole_xy[1])], "kind": "breach_hole"}
+                        {"bounds_xy": [list(hole_xy[0]), list(hole_xy[1])], "kind": "breach_hole", "fracture_style": ev.fracture_style}
                     )
+                    if ev.fracture_style == "voronoi":
+                        u_dmg = dict(upper_rm.attributes.get("damage", {}))
+                        u_dmg["fracture_style"] = "voronoi"
+                        upper_rm.attributes["damage"] = u_dmg
 
                     # Release ONLY props whose real in-place footprint/support intersects the breach zone (+ their support descendants)
                     selected_upper_ids: set[str] = set()
@@ -942,22 +947,45 @@ def plan_causal_disaster(
                                 baked_body_ids.add(prop.prop_id)
                                 provenance_ledger[prop.prop_id] = prop.attributes["provenance"]
 
-                    # Explicit volume-accounted concrete slab chunks (Batch 0 large slabs -> Batch 3 fine rubble)
+                    # Explicit volume-accounted concrete slab chunks (Voronoi jagged slabs + rebar + multi-scale debris)
                     gross_slab_vol = round(hw * hd * 0.16, 4)
-                    n_chunks = max(6, min(12, int(round(gross_slab_vol / 0.06))))
+                    n_chunks = max(6, min(14, int(round(gross_slab_vol / 0.055))))
                     large_vol = 0.0
                     fine_vol = 0.0
+                    voronoi_chunks = None
+                    if ev.fracture_style == "voronoi":
+                        from sillage.worldgen.damage.fracture_mesh import generate_voronoi_slab_chunks
+
+                        voronoi_chunks = generate_voronoi_slab_chunks(
+                            hole_xy,
+                            num_chunks=n_chunks,
+                            thickness_m=0.14,
+                            shrink=0.90,
+                            seed=ev.seed + 313,
+                        )
+                        n_chunks = len(voronoi_chunks)
+
                     for ci in range(n_chunks):
                         cid = _unique_id(f"d7_slab_chunk_{ev.event_id}_{ci}")
                         c_rng = entity_rng(ev.seed, "d7_slab_chunk", f"{ev.event_id}:{ci}")
-                        is_large = ci < 3
-                        cx_c = round(hcx + c_rng.uniform(-hw * 0.36, hw * 0.36), 3)
-                        cy_c = round(hcy + c_rng.uniform(-hd * 0.36, hd * 0.36), 3)
-                        cz_c = round(upper_rm.elevation_z - 0.10 - ci * 0.12, 3)
-                        csx = round(c_rng.uniform(0.45, 0.72) if is_large else c_rng.uniform(0.18, 0.34), 3)
-                        csy = round(c_rng.uniform(0.38, 0.62) if is_large else c_rng.uniform(0.16, 0.30), 3)
-                        csz = round(c_rng.uniform(0.12, 0.16) if is_large else c_rng.uniform(0.08, 0.13), 3)
-                        chunk_vol = csx * csy * csz
+                        is_large = ci < 4
+                        if voronoi_chunks is not None:
+                            vc = voronoi_chunks[ci]
+                            cx_c, cy_c = vc["center_xy"]
+                            csx, csy, csz = vc["size_xyz"]
+                            chunk_vol = vc["volume_m3"]
+                            chunk_mass = vc["mass_kg"]
+                            vpoly = vc["local_poly_xy"]
+                        else:
+                            cx_c = round(hcx + c_rng.uniform(-hw * 0.36, hw * 0.36), 3)
+                            cy_c = round(hcy + c_rng.uniform(-hd * 0.36, hd * 0.36), 3)
+                            csx = round(c_rng.uniform(0.45, 0.72) if is_large else c_rng.uniform(0.18, 0.34), 3)
+                            csy = round(c_rng.uniform(0.38, 0.62) if is_large else c_rng.uniform(0.16, 0.30), 3)
+                            csz = round(c_rng.uniform(0.12, 0.16) if is_large else c_rng.uniform(0.08, 0.13), 3)
+                            chunk_vol = csx * csy * csz
+                            chunk_mass = round(16.0 if is_large else 3.5, 2)
+                            vpoly = None
+                        cz_c = round(upper_rm.elevation_z - 0.10 - ci * 0.10, 3)
                         if is_large:
                             large_vol += chunk_vol
                         else:
@@ -970,9 +998,26 @@ def plan_causal_disaster(
                             "event_id": ev.event_id,
                             "mechanism": "floor_slab_breach_debris",
                             "material_prior": "concrete",
+                            "fracture_style": ev.fracture_style,
                             "debris_tier": "large_slab" if is_large else "fine_rubble",
                             "volume_m3": round(chunk_vol, 4),
                         }
+                        chunk_attrs: dict[str, Any] = {
+                            "procedural": True,
+                            "material_hint": "concrete_rubble" if (ci % 3 != 2) else "brick_rubble",
+                            "size_xyz": [csx, csy, csz],
+                            "allow_overlap": True,
+                            "freeze_after_bake": is_large,
+                            "bake_batch": 0 if is_large else (3 if ev.batched_release else 0),
+                            "bake_impulse_Ns": [
+                                round(c_rng.uniform(-1.8, 1.8), 3),
+                                round(c_rng.uniform(-1.8, 1.8), 3),
+                                -3.5 if is_large else -2.0,
+                            ],
+                            "provenance": prov_c,
+                        }
+                        if vpoly is not None:
+                            chunk_attrs["voronoi_poly_xy"] = [list(pt) for pt in vpoly]
                         out.props.append(
                             PropSpec(
                                 prop_id=cid,
@@ -981,25 +1026,68 @@ def plan_causal_disaster(
                                 placement="explicit",
                                 pose_xyz_yaw=(cx_c, cy_c, cz_c, round(c_rng.uniform(-1.5, 1.5), 3)),
                                 physics_mode="dynamic_pushable",
-                                mass_kg=round(16.0 if is_large else 3.5, 2),
-                                attributes={
-                                    "procedural": True,
-                                    "material_hint": "concrete_rubble",
-                                    "size_xyz": [csx, csy, csz],
-                                    "allow_overlap": True,
-                                    "freeze_after_bake": is_large,
-                                    "bake_batch": 0 if is_large else (3 if ev.batched_release else 0),
-                                    "bake_impulse_Ns": [
-                                        round(c_rng.uniform(-1.8, 1.8), 3),
-                                        round(c_rng.uniform(-1.8, 1.8), 3),
-                                        -3.5 if is_large else -2.0,
-                                    ],
-                                    "provenance": prov_c,
-                                },
+                                mass_kg=chunk_mass,
+                                attributes=chunk_attrs,
                             )
                         )
                         baked_body_ids.add(cid)
                         provenance_ledger[cid] = prov_c
+
+                    # v0.2 W3: Multi-scale rebar fragments & fine shattered glass shards on lower impact floor
+                    if ev.fracture_style == "voronoi":
+                        for ri in range(3):
+                            rid_rebar = _unique_id(f"d7_rebar_{ev.event_id}_{ri}")
+                            r_rng = entity_rng(ev.seed, "d7_rebar", f"{ev.event_id}:{ri}")
+                            rx_r = round(hcx + r_rng.uniform(-hw * 0.42, hw * 0.42), 3)
+                            ry_r = round(hcy + r_rng.uniform(-hd * 0.42, hd * 0.42), 3)
+                            prov_r = {
+                                "source_world_id": intact_spec.meta.world_id,
+                                "source_structure": f"Room_{upper_rm.room_id}/FloorSlabRebar",
+                                "origin_room_id": upper_rm.room_id,
+                                "origin_floor": upper_rm.floor_index,
+                                "event_id": ev.event_id,
+                                "mechanism": "exposed_rebar_debris",
+                            }
+                            out.props.append(
+                                PropSpec(
+                                    prop_id=rid_rebar,
+                                    room_id=lower_rm.room_id,
+                                    category="rubble",
+                                    placement="explicit",
+                                    pose_xyz_yaw=(rx_r, ry_r, round(lower_rm.elevation_z + 0.04 + ri * 0.03, 3), round(r_rng.uniform(-1.5, 1.5), 3)),
+                                    physics_mode="static",
+                                    attributes={
+                                        "procedural": True,
+                                        "visual_only": True,
+                                        "material_hint": "rusty_rebar",
+                                        "size_xyz": [round(r_rng.uniform(0.75, 1.35), 3), 0.028, 0.028],
+                                        "tilt_deg": [round(r_rng.uniform(-12, 12), 1), round(r_rng.uniform(-15, 15), 1)],
+                                        "provenance": prov_r,
+                                    },
+                                )
+                            )
+                            provenance_ledger[rid_rebar] = prov_r
+                        for gi in range(4):
+                            gid_sh = _unique_id(f"d7_glass_{ev.event_id}_{gi}")
+                            g_rng = entity_rng(ev.seed, "d7_glass", f"{ev.event_id}:{gi}")
+                            gx_s = round(hcx + g_rng.uniform(-hw * 0.55, hw * 0.55), 3)
+                            gy_s = round(hcy + g_rng.uniform(-hd * 0.55, hd * 0.55), 3)
+                            out.props.append(
+                                PropSpec(
+                                    prop_id=gid_sh,
+                                    room_id=lower_rm.room_id,
+                                    category="glass_shard",
+                                    placement="explicit",
+                                    pose_xyz_yaw=(gx_s, gy_s, round(lower_rm.elevation_z + 0.004, 4), round(g_rng.uniform(-3.1, 3.1), 3)),
+                                    physics_mode="static",
+                                    attributes={
+                                        "procedural": True,
+                                        "visual_only": True,
+                                        "material_hint": "glass",
+                                        "size_xyz": [round(g_rng.uniform(0.14, 0.28), 3), round(g_rng.uniform(0.10, 0.22), 3), 0.008],
+                                    },
+                                )
+                            )
 
                     structural_changes.append(
                         {

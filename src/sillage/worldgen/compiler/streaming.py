@@ -1,0 +1,428 @@
+"""W2 · OpenUSD Per-Floor Payload Compiler & Active-Floor Streaming Controller.
+
+Enables 20-40+ story skyscrapers to run comfortably on a single RTX 4090 GPU:
+  - Compiles a lightweight always-loaded exterior proxy (`00_tower_shell_proxy.usd`) covering all
+    floors' outer facades, floor slabs, elevator towers & rooftop crown;
+  - Compiles each floor `k` into its own OpenUSD Payload (`floors/floor_XX.usd`) containing full
+    interior walls, articulated doors, PhysX colliders, props & lights;
+  - `ActiveFloorStreamer` keeps only `[active_floor - half_window .. active_floor + half_window]`
+    loaded on the live `Usd.Stage`, dynamically calling `stage.Load` / `stage.Unload` as the
+    agent travels across floors via elevator or stairs.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+from typing import Any
+
+from sillage.assets.registry import AssetRegistry
+from sillage.specs.world_spec import WorldSpec
+from sillage.worldgen.compiler.architecture import _build_architecture_layer
+from sillage.worldgen.compiler.environment import _build_disturbance_env_layer
+from sillage.worldgen.compiler.primitives import _create_box_mesh, _define_pbr_material, _new_stage
+from sillage.worldgen.compiler.props import _build_props_layer
+
+
+def _slice_spec_for_floor(spec: WorldSpec, floor_idx: int) -> WorldSpec:
+    """Create a self-contained single-floor WorldSpec slice for Payload compilation."""
+    fl_rooms = [r.model_copy(deep=True) for r in spec.structure.rooms if r.floor_index == floor_idx]
+    fl_rids = {r.room_id for r in fl_rooms}
+    fl_ops = [
+        op.model_copy(deep=True)
+        for op in spec.structure.openings
+        if any(c in fl_rids for c in op.connects)
+    ]
+    fl_trans = [
+        tr.model_copy(deep=True)
+        for tr in spec.structure.elevation_transitions
+        if tr.from_room in fl_rids and tr.to_room in fl_rids
+    ]
+    fl_props = [p.model_copy(deep=True) for p in spec.props if p.room_id in fl_rids]
+    sliced = spec.model_copy(deep=True)
+    sliced.meta.world_id = f"{spec.meta.world_id}_floor_{floor_idx:02d}"
+    sliced.structure.rooms = fl_rooms
+    sliced.structure.openings = fl_ops
+    sliced.structure.elevation_transitions = fl_trans
+    sliced.structure.elevators = []
+    sliced.props = fl_props
+    sliced.actors = []
+    return sliced
+
+
+def _build_tower_shell_proxy(spec: WorldSpec, registry: AssetRegistry, out_path: Path) -> None:
+    """Author an architectural exterior shell proxy spanning ALL floors of the setback tower.
+
+    Includes podium stone colonnade, dark louvered refuge/mechanical floors, blue-tinted glass
+    office curtain walls with vertical aluminum mullions, bronze-framed upper hotel crown,
+    rooftop mechanical parapet, and continuous elevator core towers.
+    """
+    from pxr import Gf, Sdf, UsdGeom, UsdShade
+
+    stage = _new_stage(out_path)
+    UsdGeom.Xform.Define(stage, "/World/TowerProxy")
+    UsdGeom.Xform.Define(stage, "/World/TowerProxy/FacadeSE")
+
+    slab_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/SlabConcrete",
+        (0.28, 0.30, 0.34),
+        roughness=0.58,
+        metallic=0.25,
+        pbr_entry=registry.find_pbr("polyhaven/concrete"),
+    )
+    podium_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/PodiumStone",
+        (0.76, 0.72, 0.65),
+        roughness=0.55,
+        pbr_entry=registry.find_pbr("polyhaven/marble_01"),
+    )
+    mullion_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/AluminumMullion",
+        (0.18, 0.20, 0.24),
+        roughness=0.35,
+        metallic=0.72,
+    )
+    crown_mullion_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/BronzeMullion",
+        (0.42, 0.34, 0.24),
+        roughness=0.32,
+        metallic=0.78,
+    )
+    glass_office = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/CurtainGlassOffice",
+        (0.32, 0.56, 0.72),
+        roughness=0.06,
+        metallic=0.35,
+        opacity=0.42,
+    )
+    glass_podium = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/CurtainGlassPodium",
+        (0.86, 0.78, 0.64),
+        roughness=0.08,
+        metallic=0.18,
+        opacity=0.34,
+    )
+    glass_hotel = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/CurtainGlassHotel",
+        (0.56, 0.68, 0.76),
+        roughness=0.06,
+        metallic=0.28,
+        opacity=0.40,
+    )
+    refuge_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/RefugeLouvers",
+        (0.16, 0.18, 0.21),
+        roughness=0.65,
+        metallic=0.45,
+    )
+    core_mat = _define_pbr_material(
+        stage,
+        "/World/TowerProxy/CoreConcrete",
+        (0.38, 0.40, 0.44),
+        roughness=0.75,
+        pbr_entry=registry.find_pbr("polyhaven/concrete_wall_003"),
+    )
+
+    # Subtle warm interior glow cores inside unloaded proxy floors so exterior views look alive
+    glow_warm = UsdShade.Material.Define(stage, "/World/TowerProxy/InteriorGlowWarm")
+    g_sh = UsdShade.Shader.Define(stage, "/World/TowerProxy/InteriorGlowWarm/PreviewSurface")
+    g_sh.CreateIdAttr("UsdPreviewSurface")
+    g_sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.95, 0.88, 0.72))
+    g_sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.38, 0.32, 0.20))
+    g_sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.8)
+    glow_warm.CreateSurfaceOutput().ConnectToSource(g_sh.ConnectableAPI(), "surface")
+
+    glow_cool = UsdShade.Material.Define(stage, "/World/TowerProxy/InteriorGlowCool")
+    gc_sh = UsdShade.Shader.Define(stage, "/World/TowerProxy/InteriorGlowCool/PreviewSurface")
+    gc_sh.CreateIdAttr("UsdPreviewSurface")
+    gc_sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.84, 0.90, 0.96))
+    gc_sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.24, 0.30, 0.38))
+    gc_sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.8)
+    glow_cool.CreateSurfaceOutput().ConnectToSource(gc_sh.ConnectableAPI(), "surface")
+
+    by_floor: dict[int, list[Any]] = {}
+    for r in spec.structure.rooms:
+        by_floor.setdefault(r.floor_index, []).append(r)
+
+    num_fl = len(by_floor)
+    top_bounds: tuple[float, float, float, float, float] | None = None
+    for fl, rooms in sorted(by_floor.items()):
+        x0 = min(r.bounds_xy[0][0] for r in rooms)
+        y0 = min(r.bounds_xy[0][1] for r in rooms)
+        x1 = max(r.bounds_xy[1][0] for r in rooms)
+        y1 = max(r.bounds_xy[1][1] for r in rooms)
+        z0 = min(r.elevation_z for r in rooms)
+        h = max(r.ceiling_height for r in rooms)
+        cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+        sx, sy = x1 - x0, y1 - y0
+        top_bounds = (x0, y0, x1, y1, z0 + h)
+
+        zone = str(rooms[0].attributes.get("tower_zone", "office"))
+        is_podium = zone == "podium" or fl < 3
+        is_refuge = zone == "refuge"
+        is_hotel = zone == "hotel" or fl >= int(num_fl * 0.70)
+
+        f_slab_mat = podium_mat if is_podium else slab_mat
+        f_glass = refuge_mat if is_refuge else (glass_podium if is_podium else (glass_hotel if is_hotel else glass_office))
+        f_mul = crown_mullion_mat if is_hotel else (podium_mat if is_podium else mullion_mat)
+
+        # Structural spandrel slab band
+        _create_box_mesh(
+            stage,
+            f"/World/TowerProxy/Slab_F{fl:02d}",
+            center=(cx, cy, z0 - 0.12),
+            size=(sx + 0.32, sy + 0.32, 0.24),
+            visual_mat=f_slab_mat,
+            collider=False,
+        )
+
+        # Subtle glowing inner ceiling core (kept inside perimeter so facade glazing reflects depth)
+        if not is_refuge:
+            _create_box_mesh(
+                stage,
+                f"/World/TowerProxy/FacadeSE/InnerCore_F{fl:02d}",
+                center=(cx, cy, z0 + h * 0.52),
+                size=(max(1.0, sx - 1.2), max(1.0, sy - 1.2), max(0.4, h - 0.85)),
+                visual_mat=glow_warm if (is_podium or is_hotel) else glow_cool,
+                collider=False,
+            )
+
+        # All 4 exterior curtain walls (N/W always visible, S/E grouped under FacadeSE for easy cutaway toggle)
+        for tag, parent, pos, sz in (
+            ("N", "/World/TowerProxy", (cx, y1 + 0.06, z0 + h * 0.5), (sx, 0.05, h - 0.26)),
+            ("W", "/World/TowerProxy", (x0 - 0.06, cy, z0 + h * 0.5), (0.05, sy, h - 0.26)),
+            ("S", "/World/TowerProxy/FacadeSE", (cx, y0 - 0.06, z0 + h * 0.5), (sx, 0.05, h - 0.26)),
+            ("E", "/World/TowerProxy/FacadeSE", (x1 + 0.06, cy, z0 + h * 0.5), (0.05, sy, h - 0.26)),
+        ):
+            _create_box_mesh(
+                stage,
+                f"{parent}/Curtain_{tag}_F{fl:02d}",
+                center=pos,
+                size=sz,
+                visual_mat=f_glass,
+                collider=False,
+            )
+
+        # Architectural vertical mullions / podium piers every ~3.2 m around the perimeter
+        mullion_w = 0.28 if is_podium else 0.14
+        nx_m = max(3, int(round(sx / 3.4)))
+        for mi in range(nx_m + 1):
+            mx = x0 + sx * (mi / nx_m)
+            _create_box_mesh(
+                stage,
+                f"/World/TowerProxy/FacadeSE/MullionS_F{fl:02d}_{mi:02d}",
+                center=(mx, y0 - 0.12, z0 + h * 0.5),
+                size=(mullion_w, 0.16, h),
+                visual_mat=f_mul,
+                collider=False,
+            )
+            _create_box_mesh(
+                stage,
+                f"/World/TowerProxy/MullionN_F{fl:02d}_{mi:02d}",
+                center=(mx, y1 + 0.12, z0 + h * 0.5),
+                size=(mullion_w, 0.16, h),
+                visual_mat=f_mul,
+                collider=False,
+            )
+        ny_m = max(2, int(round(sy / 3.4)))
+        for mi in range(1, ny_m):
+            my = y0 + sy * (mi / ny_m)
+            _create_box_mesh(
+                stage,
+                f"/World/TowerProxy/FacadeSE/MullionE_F{fl:02d}_{mi:02d}",
+                center=(x1 + 0.12, my, z0 + h * 0.5),
+                size=(0.16, mullion_w, h),
+                visual_mat=f_mul,
+                collider=False,
+            )
+            _create_box_mesh(
+                stage,
+                f"/World/TowerProxy/MullionW_F{fl:02d}_{mi:02d}",
+                center=(x0 - 0.12, my, z0 + h * 0.5),
+                size=(0.16, mullion_w, h),
+                visual_mat=f_mul,
+                collider=False,
+            )
+
+    # Rooftop architectural crown parapet + mechanical penthouse
+    if top_bounds is not None:
+        tx0, ty0, tx1, ty1, tz_top = top_bounds
+        tcx, tcy = 0.5 * (tx0 + tx1), 0.5 * (ty0 + ty1)
+        tsx, tsy = tx1 - tx0, ty1 - ty0
+        _create_box_mesh(
+            stage,
+            "/World/TowerProxy/RoofSlab",
+            center=(tcx, tcy, tz_top + 0.18),
+            size=(tsx + 0.45, tsy + 0.45, 0.36),
+            visual_mat=crown_mullion_mat,
+            collider=False,
+        )
+        _create_box_mesh(
+            stage,
+            "/World/TowerProxy/CrownPenthouse",
+            center=(tcx, tcy, tz_top + 1.85),
+            size=(tsx * 0.52, tsy * 0.55, 3.0),
+            visual_mat=refuge_mat,
+            collider=False,
+        )
+        _create_box_mesh(
+            stage,
+            "/World/TowerProxy/CrownSpire",
+            center=(tcx, tcy, tz_top + 5.6),
+            size=(0.24, 0.24, 5.2),
+            visual_mat=crown_mullion_mat,
+            collider=False,
+        )
+
+    # Continuous elevator shaft towers in proxy
+    max_z = max(r.elevation_z + r.ceiling_height for r in spec.structure.rooms)
+    for ev in spec.structure.elevators:
+        (ex0, ey0), (ex1, ey1) = ev.shaft_bounds_xy
+        top_fl = max(ev.floor_indices)
+        top_z = max((r.elevation_z + r.ceiling_height for r in by_floor.get(top_fl, [])), default=max_z)
+        _create_box_mesh(
+            stage,
+            f"/World/TowerProxy/ElevCore_{ev.elevator_id}",
+            center=(0.5 * (ex0 + ex1), 0.5 * (ey0 + ey1), top_z * 0.5),
+            size=(ex1 - ex0, ey1 - ey0, top_z),
+            visual_mat=core_mat,
+            collider=False,
+        )
+    stage.GetRootLayer().Save()
+
+
+def compile_streaming_tower(
+    spec: WorldSpec,
+    registry: AssetRegistry,
+    out_dir: str | Path,
+) -> dict[str, Any]:
+    """Compile a multi-floor tower into per-floor OpenUSD Payloads + root `world.usda`."""
+    from pxr import Sdf, Usd, UsdGeom
+
+    out = Path(out_dir)
+    floors_dir = out / "floors"
+    floors_dir.mkdir(parents=True, exist_ok=True)
+    spec.to_yaml(out / "world_spec.yaml")
+
+    proxy_path = out / "00_tower_shell_proxy.usd"
+    _build_tower_shell_proxy(spec, registry, proxy_path)
+
+    floor_indices = sorted({r.floor_index for r in spec.structure.rooms})
+    floor_records: list[dict[str, Any]] = []
+    for fl in floor_indices:
+        fl_spec = _slice_spec_for_floor(spec, fl)
+        fdir = floors_dir / f"floor_{fl:02d}"
+        fdir.mkdir(parents=True, exist_ok=True)
+        arch_p = fdir / "arch.usd"
+        props_p = fdir / "props.usd"
+        env_p = fdir / "env.usda"
+        _build_architecture_layer(fl_spec, registry, arch_p)
+        gt_objs = _build_props_layer(fl_spec, registry, props_p, random.Random(spec.meta.seed + fl * 97))
+        _build_disturbance_env_layer(fl_spec, registry, env_p, random.Random(spec.meta.seed + fl * 131))
+
+        # Per-floor payload entry point
+        fl_root = fdir / f"floor_{fl:02d}.usda"
+        fl_stage = Usd.Stage.CreateNew(str(fl_root))
+        UsdGeom.SetStageUpAxis(fl_stage, UsdGeom.Tokens.z)
+        UsdGeom.SetStageMetersPerUnit(fl_stage, 1.0)
+        for sub_rel in ("./arch.usd", "./props.usd", "./env.usda"):
+            fl_stage.GetRootLayer().subLayerPaths.append(sub_rel)
+        fl_stage.SetDefaultPrim(fl_stage.DefinePrim("/World", "Xform"))
+        fl_stage.GetRootLayer().Save()
+        floor_records.append(
+            {
+                "floor_index": fl,
+                "prim_path": f"/World/Floors/Floor_{fl:02d}",
+                "payload_rel": f"./floors/floor_{fl:02d}/floor_{fl:02d}.usda",
+                "rooms": len(fl_spec.structure.rooms),
+                "props": len(gt_objs),
+            }
+        )
+
+    # Compose root `world.usda` referencing always-on proxy + unloaded-ready Floor payloads
+    root_path = out / "world.usda"
+    root_stage = Usd.Stage.CreateNew(str(root_path))
+    UsdGeom.SetStageUpAxis(root_stage, UsdGeom.Tokens.z)
+    UsdGeom.SetStageMetersPerUnit(root_stage, 1.0)
+    root_stage.GetRootLayer().subLayerPaths.append("./00_tower_shell_proxy.usd")
+    world_prim = UsdGeom.Xform.Define(root_stage, "/World").GetPrim()
+    root_stage.SetDefaultPrim(world_prim)
+    UsdGeom.Xform.Define(root_stage, "/World/Floors")
+
+    for rec in floor_records:
+        fp = root_stage.DefinePrim(rec["prim_path"], "Xform")
+        fp.GetPayloads().AddPayload(Sdf.Payload(rec["payload_rel"], Sdf.Path("/World")))
+        fp.SetCustomDataByKey("floor_index", int(rec["floor_index"]))
+
+    root_stage.GetRootLayer().Save()
+    index = {
+        "schema": "sillage.streaming_tower.v1",
+        "world_id": spec.meta.world_id,
+        "num_floors": len(floor_indices),
+        "world_usd": str(root_path),
+        "proxy_usd": str(proxy_path),
+        "floors": floor_records,
+    }
+    (out / "tower_streaming_index.json").write_text(json.dumps(index, indent=2), encoding="utf-8")
+    return index
+
+
+class ActiveFloorStreamer:
+    """Sliding-window OpenUSD Payload loader keeping only `[k - half_window .. k + half_window]` resident."""
+
+    def __init__(self, stage: Any, num_floors: int, *, half_window: int = 1) -> None:
+        self.stage = stage
+        self.num_floors = int(num_floors)
+        self.half_window = max(0, int(half_window))
+        self.active_floor: int = 0
+        self._loaded: set[int] = set()
+
+    def _prim_path(self, fl: int) -> str:
+        return f"/World/Floors/Floor_{fl:02d}"
+
+    def loaded_floors(self) -> list[int]:
+        return sorted(self._loaded)
+
+    def update_focus_floor(self, floor_index: int) -> dict[str, list[int]]:
+        """Load floors entering the active window and unload floors leaving it."""
+        clamped = max(0, min(self.num_floors - 1, int(floor_index)))
+        self.active_floor = clamped
+        want = {
+            fl
+            for fl in range(
+                max(0, clamped - self.half_window),
+                min(self.num_floors, clamped + self.half_window + 1),
+            )
+        }
+        to_unload = sorted(self._loaded - want)
+        to_load = sorted(want - self._loaded)
+        # Unload all floors outside `want` on initial pass too
+        if not self._loaded:
+            for fl in range(self.num_floors):
+                if fl not in want:
+                    try:
+                        self.stage.Unload(self._prim_path(fl))
+                    except Exception:
+                        pass
+        for fl in to_unload:
+            try:
+                self.stage.Unload(self._prim_path(fl))
+            except Exception:
+                pass
+            self._loaded.discard(fl)
+        for fl in to_load:
+            try:
+                self.stage.Load(self._prim_path(fl))
+            except Exception:
+                pass
+            self._loaded.add(fl)
+        return {"loaded": to_load, "unloaded": to_unload, "resident": sorted(self._loaded)}

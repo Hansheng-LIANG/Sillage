@@ -6,10 +6,11 @@
 
 *在机器人到来之前就已自主运转，在灾变降临之后仍保留完整因果先验的物理世界基座。*
 
+[![Version](https://img.shields.io/badge/Release-v0.2.0-EC4899.svg)](#v020-核心升级亮点)
 [![License](https://img.shields.io/badge/License-Apache_2.0-2563EB.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-10B981.svg)](pyproject.toml)
-[![OpenUSD](https://img.shields.io/badge/Scene_Format-OpenUSD_5--Layer-EA580C.svg)](docs/architecture.md)
-[![Themes](https://img.shields.io/badge/Aligned_Building_Themes-6_×_36_Room_Roles-7C3AED.svg)](#2-全楼尺度模块化与-6-大鲜明世界)
+[![OpenUSD](https://img.shields.io/badge/Scene_Format-OpenUSD_5--Layer_%2B_Streaming-EA580C.svg)](docs/architecture.md)
+[![Scale](https://img.shields.io/badge/Scale-6_大主题_%2B_20_层摩天大楼-7C3AED.svg)](#3-迈向-20-层混合用途摩天大楼与-openusd-活跃楼层流式加载)
 
 [English README](README.md) · [系统架构](docs/architecture.md) · [三档复现手册](docs/quickstart.md) · [6 主题实测汇总](docs/benchmark_results.md) · [外部依赖与协议](docs/assets_and_dependencies.md)
 
@@ -20,6 +21,12 @@
 </p>
 
 > **Sillage**（法语 `/si.jaʒ/`：空间中留存的余痕与尾迹）——既指行人在建筑内长期日常活动留下的真实物理痕迹（门开角、推车位移、桌面物件、湿滑水渍），也指灾前活态建筑先验在废墟拓扑中延续留存的因果余痕。
+
+### `v0.2.0` 核心升级亮点
+
+- **四层生活细节精装、40 套 PBR 材质与透明玻璃隔断**：室内物件密度整体跃升 **`2.55×–2.78×`**（单功能房间 `17.5–23.8` 件），新增地毯、窗帘、盆栽绿植、墙面海报/白板、铝合金框透明走廊玻璃隔断（每栋 `14–24` 扇）、昼夜时辰光照与 **Fast-Forward Living Entropy** 昼夜自然做旧引擎（秒级生成真实生活凌乱痕迹）。
+- **20 层混合用途退台摩天大楼与 OpenUSD 活跃楼层流式加载**：建筑高度扩展至 **60 层上限**，实测贯通 **20 层 / 73.5 m / 138 房间 / 1,329 物件** 混合塔楼（3 层石材商业裙楼 → 避难设备层 → 蓝玻办公主塔 → 退台古铜酒店皇冠，配双电梯井群与双 U 型消防楼梯）。通过逐层 OpenUSD `Usd.Payload` 滑动窗口流式加载（`[k-1..k+1]`），单张 RTX 4090 上任意楼层切换仅驻留 **`<= 3/20` 层**，进程显存稳定在 **`6.06–6.73 GB`**。
+- **多灾种级联因果演化（Voronoi 碎裂 + 钢筋 · 火灾/热红外 · 洪水/浮力 · 应急疏散与 3D 声学）**：纯 Python 2D Voronoi 楼板碎裂生成 3D 棱柱 `convexHull` 碎块与外露锈蚀钢筋（`0` 挪位、`0.0 mm` 烘焙后漂移、恢复 `105` 个 OBB 爬行空隙）；`CascadingHazardDAG` 编排 `地震 → 火灾 → 洪水` 级联演化；`FireThermalEngine` 实现门开角门控双区火灾（`532.6 °C`、`68 °C` 喷淋触发、墙体累计烟熏 `soot=1.0`）与穿透浓烟识别 `36.8 °C` 幸存者的物理 **LWIR 热红外相机**；`FloodHydroEngine` 实现 **`0.000 m³` 严格体积守恒**的 2.5D 浅水蔓延与真实 **PhysX 阿基米德浮力**（家具上浮 `0.685 m`、随流漂移 `1.079 m`）；叠加危险感知 Dijkstra 疏散重规划与门控 3D 声学传播（开门/关门声压差 **`+15.0 dB`**）。
 
 ---
 
@@ -101,9 +108,28 @@ Sillage 构建的不是孤立的“单间盒子”或千篇一律的空走廊，
   <img src="docs/assets/six_themes_showcase.jpg" alt="6 大鲜明建筑主题典型标志性空间" width="100%"/>
 </p>
 
+### 生活细节精装（`v0.2`）· 四层室内填充、40 套 PBR 与透明玻璃隔断
+
+<p align="center">
+  <img src="docs/assets/v02_density_before_after.jpg" alt="Sillage v0.2 四层精装密度前后对比与透明玻璃隔断" width="100%"/>
+</p>
+
+- **告别稀疏样板间（密度提升 `2.55×–2.78×`）**：深度打通 50,072 件资产索引，按四层精装体系逐房填充——领域核心设备（Tier 1）、地毯/窗帘/绿植/软装（Tier 2）、墙面标识/白板/玻璃临街隔断（Tier 3）与防碰撞桌面微杂物（Tier 4）；配合 `--entropy --aging-days 14` 快速做旧，`< 1 s` 将崭新 `L1` 演化为充满真实生活余痕的 `L2` 快照。
+
 ---
 
-## 3. 无机器人自主活态世界（SimLife）与空间扰动场
+## 3. 迈向 20 层混合用途摩天大楼与 OpenUSD 活跃楼层流式加载
+
+<p align="center">
+  <img src="docs/assets/v02_skyscraper_20f.jpg" alt="Sillage v0.2 20 层混合用途退台摩天大楼与 OpenUSD 活跃楼层流式加载" width="100%"/>
+</p>
+
+- **多段退台复合建筑体系**：`build_skyscraper(num_floors=20)` 自动构建 4.2 m 挑高石材**商业裙楼（`F00–F02`）**、深灰百叶**避难设备层**、蓝灰玻璃幕墙**中高层办公主塔（`F03–F13`）**与退台古铜框架**顶层酒店套房（`F14–F19`）**，贯通双 U 型消防楼梯间与高低区双电梯井群（总高 `73.5 m`、`138` 房间、`1,329` 物件）。
+- **恒定显存 OpenUSD 流式加载**：`compile_streaming_tower()` 生成常驻外观代理层（`00_tower_shell_proxy.usd`）与 20 个独立逐层 OpenUSD `Usd.Payload` 子包（`floors/floor_XX/floor_XX.usda`）。当智能体从 `F00 → F10 → F19` 跨楼层移动时，`ActiveFloorStreamer` 动态 `Load/Unload` 仅保持 `[k-1..k+1]`（`<= 3/20` 层）驻留内存，在单张 RTX 4090 上将进程显存牢牢控制在 **`6.06–6.73 GB`**。
+
+---
+
+## 4. 无机器人自主活态世界（SimLife）与空间扰动场
 
 建筑只是静态骨架，**自主运转的居民与空间本征物理场让环境真正“活”起来**：
 
@@ -125,21 +151,28 @@ Sillage 构建的不是孤立的“单间盒子”或千篇一律的空走廊，
 
 ---
 
-## 4. 基于灾前活态先验的因果灾后演化（`L1 → L2 → L3 → L4`）
+## 5. 多灾种级联因果演化（`L1 → L2 → L3 → L4`）
 
-从任意时刻的 `L2` 活态运行快照直接分叉，灾前建筑荷载与人类生活余痕共同构成真实灾变的物理起点：
+从任意时刻的 `L2` 活态运行快照直接分叉，灾前建筑荷载与人类生活余痕共同构成真实结构破坏与多灾种级联次生灾害的物理起点：
 
 <p align="center">
-  <img src="docs/assets/causal_disaster_evolution.jpg" alt="因果灾前到灾后多模式演化实测画廊" width="100%"/>
+  <img src="docs/assets/v02_multihazard_causal.jpg" alt="Sillage v0.2 多灾种因果演化 — Voronoi 碎裂、火灾热红外与洪水浮力" width="100%"/>
 </p>
 
-- **0 挪位自然跨层塌穿（图 1–3 · 医院分诊厅）**：直接在二层有家具荷载的区域开设自然破洞（`relocated = 0`），经 4 批时序 PhysX 烘焙，**20 件二层医疗家具与杂物**自然坠入一层分诊厅，烘焙后 30s 静置漂移 **`0.0 mm`**，并由 3D OBB 切片恢复出 **90 个可爬行空隙单元**。
-- **活态先验驱动的真实因果链（图 4 · 酒店大堂 `L1 → L2 → L3`）**：日常运行 `L2` 阶段，酒店侍者已将大堂内的黄铜鸟笼行李车推出至走廊；`L3` 灾变发生时，二层大床与胡桃木行李架从破洞自然砸入刚刚腾出的大堂原位——完整印证“灾后状态严格依赖灾前运行历史”。
-- **多模式结构破坏（图 5–6）**：支持重型货架跨层倾轧液压托盘车、斜压楼板空隙以及 U 型楼梯间坍塌封堵（迫使搜救机器人执行三维重规划）。
+- **Voronoi 预碎裂楼板与外露锈蚀钢筋（图 A–C）**：纯 Python 2D Voronoi 碎裂算法生成不规则多面体 3D 混凝土/红砖棱柱（自带 PhysX `convexHull` 碰撞）与锯齿破洞边缘外露钢筋（`relocated = 0`，62 个动态刚体烘焙后 30s 静置漂移 **`0.0 mm`**，OBB 切片恢复 **`22` 个可爬行空隙 / `105` 个被 AABB 误封单元**）。
+- **动态火灾、墙体烟熏碳化与穿透浓烟的物理热红外（图 D–E）**：`CascadingHazardDAG` 驱动 `地震 → 火灾 → 洪水` 级联演化；`FireThermalEngine` 耦合门开角求解双区温度场（上层热烟 `532.6 °C`、`68 °C` 自动喷淋触发、累计烟熏 `soot = 1.0` 变黑墙体），并同步输出物理对齐的 **LWIR 热红外相机**画面，穿透暗烟清晰定位 `511 °C` 火核与右侧暗影中 `36.8 °C` 幸存者人形（图 E 最右侧）。
+- **体积守恒浅水洪水与真实 PhysX 阿基米德浮力（图 F）**：`FloodHydroEngine` 保持全楼总水量 **`0.000 m³` 严格守恒**，支持经由 D7 楼板破洞向下跨层倾泻，动态更新半透明反光水面网格（水深 `0.33 m`），并向水下刚体施加真实阿基米德浮力与水流曳力（实测家具上浮 **`0.685 m`**、随流漂移 **`1.079 m`**）。
+- **危险感知应急疏散与门控 3D 声学传播**：`EvacuationEngine` 基于实时火/水/塌方权重执行 Dijkstra 动态重规划，受困人员自动激活 `82 dB` 呼救声源；`AcousticPropagationEngine` 计算拓扑与门开角门控的 3D 声压场（关门 `51.49 dB` vs 开门 `66.49 dB`，隔声差 **`+15.0 dB`**）。
+
+<p align="center">
+  <img src="docs/assets/causal_disaster_evolution.jpg" alt="跨医院、酒店、仓储的因果灾前到灾后演化实测画廊" width="100%"/>
+</p>
+
+- **跨主题活态先验因果链**：在医院、酒店与仓储等不同建筑中，日常 `L2` 阶段被行人移位的推车与打开的房门均严格改变 `L3` 砸落与扩散轨迹，完整覆盖跨层塌穿（`D7`）、货架倾轧、斜压楼板空隙与楼梯间坍塌封堵（`D8`）。
 
 ---
 
-## 5. 全 6 大主题端到端实测汇总（RTX 4090）
+## 6. 全 6 大主题与 `v0.2` 端到端实测汇总（RTX 4090）
 
 以下 6 大主题均由**空楼几何自动反推**生成，并在单张 RTX 4090 上通过 **NVIDIA Isaac Sim 5.1（PhysX + RTX + `omni.anim.people`）** 完成全流程 `L1 → L2 → L3 → L4` 实测验证：
 
@@ -152,11 +185,11 @@ Sillage 构建的不是孤立的“单间盒子”或千篇一律的空走廊，
 | **`retail_mall`**（商业综合体） | 3F / 24 (8，含中庭) | **0.0 / 0.0 mm** | 45.0° | 6/6 · **0** | **0.0 m** | **18** | **84** | **0** |
 | **`hotel_residence`**（酒店住宅） | 3F / 21 (11) | **0.0 / 0.0 mm** | 45.0° | 6/6 · **0** | **0.0 m** | **15** | **52** | **0** |
 
-完整分项量化表（电梯行程、共享资源争抢、连续 L2 人员评估、冻结几何 L4 幸存者变体、空间扰动场对照实验）见 [docs/benchmark_results.md](docs/benchmark_results.md)。
+完整分项量化表（含 `v0.2` 四层密度提升、20 层摩天大楼流式显存实测、Voronoi + 火灾热红外 + 洪水浮力 + 3D 声学 GPU 验收及空间扰动场对照实验）见 [docs/benchmark_results.md](docs/benchmark_results.md)。
 
 ---
 
-## 6. 三档复现与跑通流程
+## 7. 三档复现与跑通流程
 
 无需 GPU、无需 Isaac Sim、无需下载大型外部资产包，即可在普通电脑上 30 秒内跑通完整逻辑链路：
 
@@ -169,35 +202,38 @@ pip install -e .
 # 1. 直接零仿真查询随仓附带的医院 L1 -> L2 -> L3 因果演化样例
 sillage inspect --diff demo_data/L1_intact demo_data/L2_snapshot demo_data/L3_natural_d7
 
-# 2. 从零跑通：空楼反推 -> 建楼 -> SimLife 活态 -> 快照分叉灾变 -> 生命周期差分
-sillage themes
-sillage plan --theme hospital_clinic --out outputs/plan.json
-sillage build --theme hospital_clinic --spec-only --out outputs/L1
-sillage run --spec outputs/L1 --duration 120 --snapshot-at 60 --spec-only --out outputs/live
-sillage branch --l2 outputs/live/L2_snapshot --l1 outputs/L1 --spec-only --out outputs/L3
-sillage inspect --world outputs/L3
+# 2. 构建四层精装医院 -> Fast-Forward 生活熵做旧 -> Voronoi + 地震/火灾/洪水级联 DAG
+sillage build --theme hospital_clinic --dressing rich --time-of-day golden_hour --spec-only --out outputs/L1
+sillage run --spec outputs/L1 --entropy --aging-days 14 --entropy-level 0.75 --spec-only --out outputs/L2_ent
+sillage branch --l2 outputs/L2_ent/L2_snapshot --l1 outputs/L1 --hazards earthquake,fire,flood --fracture voronoi --spec-only --out outputs/L3
+
+# 3. 秒级生成 20 层混合用途退台摩天大楼规范
+sillage build --theme skyscraper_mixed --floors 20 --spec-only --out outputs/skyscraper_20f
 ```
 
-### Tier 1 · 纯 OpenUSD 5 层场景编译（约 2 分钟，无需 Isaac Sim）
+### Tier 1 · 纯 OpenUSD 5 层场景与逐层 Payload 流式编译（约 2 分钟，无需 Isaac Sim）
 
 ```bash
 pip install -e ".[dev]"
-sillage build --theme retail_mall --procedural-only --out outputs/mall_L1
-pytest -q   # 全部 78 项测试通过
+sillage build --theme retail_mall --dressing rich --procedural-only --out outputs/mall_L1
+sillage build --theme skyscraper_mixed --floors 20 --streaming --procedural-only --out outputs/sky20_usd
+pytest -q   # 全部 85 项测试通过（覆盖 v0.1 + v0.2 W1–W5）
 
 python examples/01_empty_shell_to_usd.py
 python examples/02_simlife_and_l2_snapshot.py
 python examples/03_snapshot_branch_and_lifecycle_diff.py
 python examples/04_custom_embodiment_and_hdf5.py
+python examples/05_skyscraper_streaming.py
+python examples/06_cascading_fire_flood_dag.py
 ```
 
 ### Tier 2 · NVIDIA Isaac Sim 5.1 GPU 物理烘焙与 RTX 渲染
 
-参考 [docs/quickstart.md](docs/quickstart.md) 与 [configs/env.example.sh](configs/env.example.sh) 配置 GPU 环境及可选外部写实资产包（PolyHaven CC0、GRScenes-100、NVIDIA Isaac Assets、Hunyuan3D 2.0），通过 `scripts/run_all_themes_isaac.py` 一键复现全 6 主题端到端 GPU 物理与渲染验证。
+参考 [docs/quickstart.md](docs/quickstart.md) 与 [configs/env.example.sh](configs/env.example.sh) 配置 GPU 环境及可选外部写实资产包（PolyHaven CC0、GRScenes-100、NVIDIA Isaac Assets、Hunyuan3D 2.0、OpenVDB），一键复现全 6 主题与 `v0.2` 多灾种/摩天大楼端到端验证。
 
 ---
 
-## 7. 外部依赖、开源协议与引用
+## 8. 外部依赖、开源协议与引用
 
 - **开源协议**：本项目核心代码采用 **Apache-2.0** 协议（见 [LICENSE](LICENSE)）。运行依赖、可选外部资产/生成服务与方法参考的清晰边界均完整记录于 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/assets_and_dependencies.md](docs/assets_and_dependencies.md)。
 - **作者署名**：**北京理工大学 Hansheng LIANG**（`Hansheng LIANG, Beijing Institute of Technology`）
@@ -208,7 +244,7 @@ python examples/04_custom_embodiment_and_hdf5.py
   title        = {Sillage: Living Multi-Floor OpenUSD Worlds and Causal Pre/Post-Disaster Data Infrastructure},
   institution  = {Beijing Institute of Technology},
   year         = {2026},
-  version      = {0.1.0},
+  version      = {0.2.0},
   license      = {Apache-2.0}
 }
 ```

@@ -130,6 +130,15 @@ def _build_architecture_layer(
         pbr_entry=registry.find_pbr("concrete"),
         uv_scale=(1.0, 1.0),
     )
+    rebar_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/ExposedRebar",
+        (0.38, 0.21, 0.14),
+        roughness=0.72,
+        metallic=0.78,
+        pbr_entry=registry.find_pbr("polyhaven/rusty_metal_02"),
+        uv_scale=(1.0, 1.0),
+    )
 
     def _norm_cutout_entry(entry) -> dict:
         if isinstance(entry, dict):
@@ -310,7 +319,7 @@ def _build_architecture_layer(
                         visual_mat=rail_mat,
                         collider=False,
                     )
-            elif c_info.get("kind") == "breach_hole":
+            elif c_info.get("kind") in ("breach_hole", "voronoi_breach"):
                 b_root = f"{room_prim_root}/BreachRim_{c_idx}"
                 UsdGeom.Xform.Define(stage, b_root)
                 rim_blocks = [
@@ -328,6 +337,92 @@ def _build_architecture_layer(
                         visual_mat=breach_concrete_mat,
                         collider=False,
                     )
+                # v0.2 W3: jagged concrete rim teeth & protruding rusted rebar rods
+                dmg_info = room.attributes.get("damage", {})
+                if c_info.get("fracture_style") == "voronoi" or c_info.get("kind") == "voronoi_breach" or dmg_info.get("fracture_style") == "voronoi":
+                    n_teeth = max(4, int(round((qw + qd) * 1.8)))
+                    for ti in range(n_teeth):
+                        frac = (ti + 0.5) / n_teeth
+                        side_i = ti % 4
+                        if side_i == 0:
+                            tx, ty, tw, td = qx0 + qw * frac, qy0 + 0.09, 0.24, 0.18
+                            rx, ry, rlen_x, rlen_y = tx, qy0 + 0.22, 0.022, 0.46
+                        elif side_i == 1:
+                            tx, ty, tw, td = qx0 + qw * frac, qy1 - 0.09, 0.24, 0.18
+                            rx, ry, rlen_x, rlen_y = tx, qy1 - 0.22, 0.022, 0.46
+                        elif side_i == 2:
+                            tx, ty, tw, td = qx0 + 0.09, qy0 + qd * frac, 0.18, 0.24
+                            rx, ry, rlen_x, rlen_y = qx0 + 0.22, ty, 0.46, 0.022
+                        else:
+                            tx, ty, tw, td = qx1 - 0.09, qy0 + qd * frac, 0.18, 0.24
+                            rx, ry, rlen_x, rlen_y = qx1 - 0.22, ty, 0.46, 0.022
+                        _create_box_mesh(
+                            stage,
+                            f"{b_root}/JaggedTooth_{ti:02d}",
+                            center=(tx, ty, z_floor - FLOOR_THICKNESS * 0.42),
+                            size=(tw, td, FLOOR_THICKNESS * 0.92),
+                            yaw_rad=0.22 * ((ti % 3) - 1),
+                            visual_mat=breach_concrete_mat,
+                            collider=False,
+                        )
+                        if ti % 2 == 0:
+                            _create_box_mesh(
+                                stage,
+                                f"{b_root}/Rebar_{ti:02d}",
+                                center=(rx, ry, z_floor - FLOOR_THICKNESS * 0.48),
+                                size=(rlen_x, rlen_y, 0.022),
+                                yaw_rad=0.14 * ((ti % 5) - 2),
+                                visual_mat=rebar_mat,
+                                collider=False,
+                            )
+
+        # v0.2 W1: Transparent aluminum-framed interior glass partitions (storefronts, conference glazing)
+        for gp_idx, gp in enumerate(room.attributes.get("glass_partitions", [])):
+            gxy = gp.get("center_xy")
+            if not gxy:
+                continue
+            gx, gy = float(gxy[0]), float(gxy[1])
+            gw = float(gp.get("width_m", 1.6))
+            z_sill = float(gp.get("sill_m", 0.35))
+            gh = min(room.ceiling_height - z_sill - 0.12, float(gp.get("height_m", 2.05)))
+            if gh <= 0.4 or gw <= 0.4:
+                continue
+            axis_x = str(gp.get("axis", "x")) == "x"
+            gp_root = f"{room_prim_root}/GlassPartition_{gp_idx}"
+            UsdGeom.Xform.Define(stage, gp_root)
+            z_mid_g = z_floor + z_sill + gh * 0.5
+            pane_sz = (gw - 0.06, 0.025, gh - 0.06) if axis_x else (0.025, gw - 0.06, gh - 0.06)
+            _create_box_mesh(
+                stage,
+                f"{gp_root}/Pane",
+                center=(gx, gy, z_mid_g),
+                size=pane_sz,
+                visual_mat=glass_rail_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+            ft = 0.055
+            fd = WALL_THICKNESS + 0.02
+            for ftag, fz in (("Top", z_floor + z_sill + gh - ft * 0.5), ("Bot", z_floor + z_sill + ft * 0.5)):
+                _create_box_mesh(
+                    stage,
+                    f"{gp_root}/{ftag}",
+                    center=(gx, gy, fz),
+                    size=(gw, fd, ft) if axis_x else (fd, gw, ft),
+                    visual_mat=trim_mat,
+                    collider=False,
+                )
+            for mtag, off in (("PostL", -gw * 0.5 + ft * 0.5), ("PostMid", 0.0), ("PostR", gw * 0.5 - ft * 0.5)):
+                mx = gx + off if axis_x else gx
+                my = gy if axis_x else gy + off
+                _create_box_mesh(
+                    stage,
+                    f"{gp_root}/{mtag}",
+                    center=(mx, my, z_mid_g),
+                    size=(ft, fd, gh) if axis_x else (fd, ft, gh),
+                    visual_mat=trim_mat,
+                    collider=False,
+                )
 
         if room.polygon:
             (a, b), (u, v) = max(

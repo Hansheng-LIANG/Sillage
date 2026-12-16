@@ -1,0 +1,268 @@
+"""W5 · Disaster-Onset Emergency Crowd Evacuation & Shelter-in-Place State Machine.
+
+When a hazard triggers during `L2 -> L3`, live `SimLife` occupants transition seamlessly from
+daily routines into hazard-aware emergency egress:
+  - Builds a hazard-weighted multi-floor room graph avoiding active fires, dense smoke, deep
+    floodwater, and rubble-blocked stairwells;
+  - Evacuating actors dynamically reroute around hazards toward the nearest ground exit / refuge;
+  - Stranded actors whose exit paths are severed transition to `sheltering_trapped` in the safest
+    reachable room and emit periodic 3D acoustic distress calls (`82 dB`).
+"""
+
+from __future__ import annotations
+
+import heapq
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+from sillage.specs.world_spec import WorldSpec
+
+
+_EXIT_ROLES = frozenset(
+    {
+        "triage_lobby",
+        "lobby",
+        "dorm_lobby",
+        "atrium_plaza",
+        "hotel_lobby",
+        "loading_bay",
+        "refuge_deck",
+    }
+)
+
+
+@dataclass
+class EvacueeState:
+    actor_id: str
+    role: str
+    current_room_id: str
+    floor_index: int
+    pos_xyz: tuple[float, float, float]
+    status: str = "routine"  # routine | evacuating | evacuated | sheltering_trapped
+    route_room_ids: list[str] = field(default_factory=list)
+    route_step: int = 0
+    distress_active: bool = False
+    reroutes_count: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "actor_id": self.actor_id,
+            "role": self.role,
+            "current_room_id": self.current_room_id,
+            "floor_index": self.floor_index,
+            "pos_xyz": [round(v, 3) for v in self.pos_xyz],
+            "status": self.status,
+            "route_room_ids": list(self.route_room_ids),
+            "distress_active": self.distress_active,
+            "reroutes_count": self.reroutes_count,
+        }
+
+
+class EvacuationEngine:
+    """Hazard-weighted multi-floor emergency evacuation & trapped-survivor state machine."""
+
+    def __init__(self, spec: WorldSpec) -> None:
+        self.spec = spec
+        self.rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+        self._adj: dict[str, list[tuple[str, float]]] = {r.room_id: [] for r in spec.structure.rooms}
+
+        def _center(rid: str) -> tuple[float, float, float]:
+            r = self.rooms_by_id[rid]
+            return (
+                0.5 * (r.bounds_xy[0][0] + r.bounds_xy[1][0]),
+                0.5 * (r.bounds_xy[0][1] + r.bounds_xy[1][1]),
+                float(r.elevation_z),
+            )
+
+        # Horizontal doorways
+        for op in spec.structure.openings:
+            a, b = op.connects
+            if a in self._adj and b in self._adj:
+                ca, cb = _center(a), _center(b)
+                d = max(1.0, math.dist(ca, cb))
+                self._adj[a].append((b, d))
+                self._adj[b].append((a, d))
+
+        # Vertical stairwells
+        for tr in spec.structure.elevation_transitions:
+            if tr.from_room in self._adj and tr.to_room in self._adj:
+                ca, cb = _center(tr.from_room), _center(tr.to_room)
+                d = max(3.5, math.dist(ca, cb) * 1.35)
+                self._adj[tr.from_room].append((tr.to_room, d))
+                self._adj[tr.to_room].append((tr.from_room, d))
+
+        # Ground-floor exits & refuge floors
+        self.exit_rooms: set[str] = set()
+        for r in spec.structure.rooms:
+            role = str(r.attributes.get("role") or r.room_type)
+            if (r.floor_index == 0 and role in _EXIT_ROLES) or role == "refuge_deck":
+                self.exit_rooms.add(r.room_id)
+        if not self.exit_rooms:
+            f0 = [r.room_id for r in spec.structure.rooms if r.floor_index == 0]
+            if f0:
+                self.exit_rooms.add(f0[0])
+
+        # Initialize evacuee states from spec.actors (or synthetic occupants if none authored)
+        self.evacuees: dict[str, EvacueeState] = {}
+        for idx, act in enumerate(spec.actors):
+            rid = act.home_room_id if act.home_room_id in self.rooms_by_id else spec.structure.rooms[idx % len(spec.structure.rooms)].room_id
+            rm = self.rooms_by_id[rid]
+            p0 = act.waypoints_xyz[0] if act.waypoints_xyz else _center(rid)
+            self.evacuees[act.actor_id] = EvacueeState(
+                actor_id=act.actor_id,
+                role=act.role or "occupant",
+                current_room_id=rid,
+                floor_index=rm.floor_index,
+                pos_xyz=(float(p0[0]), float(p0[1]), float(p0[2])),
+            )
+
+    def register_occupant(self, actor_id: str, room_id: str, role: str = "occupant") -> None:
+        rm = self.rooms_by_id[room_id]
+        cx = 0.5 * (rm.bounds_xy[0][0] + rm.bounds_xy[1][0])
+        cy = 0.5 * (rm.bounds_xy[0][1] + rm.bounds_xy[1][1])
+        self.evacuees[actor_id] = EvacueeState(
+            actor_id=actor_id,
+            role=role,
+            current_room_id=room_id,
+            floor_index=rm.floor_index,
+            pos_xyz=(cx, cy, float(rm.elevation_z)),
+        )
+
+    def _room_hazard_cost(
+        self,
+        room_id: str,
+        *,
+        fire_engine: Any = None,
+        flood_engine: Any = None,
+        blocked_rooms: set[str] | None = None,
+    ) -> float:
+        if blocked_rooms and room_id in blocked_rooms:
+            return 1e6
+        cost = 0.0
+        if fire_engine is not None and room_id in fire_engine.states:
+            fs = fire_engine.states[room_id]
+            if fs.ignited or fs.temp_upper_c >= 120.0:
+                return 1e6
+            if fs.smoke_density > 0.35:
+                cost += 120.0 * fs.smoke_density
+            if fs.temp_upper_c > 55.0:
+                cost += (fs.temp_upper_c - 55.0) * 3.0
+        if flood_engine is not None and room_id in flood_engine.states:
+            ws = flood_engine.states[room_id]
+            if ws.depth_m >= 0.55:
+                return 1e6
+            if ws.depth_m > 0.15:
+                cost += 80.0 * ws.depth_m
+        return cost
+
+    def plan_safe_route(
+        self,
+        start_room_id: str,
+        *,
+        fire_engine: Any = None,
+        flood_engine: Any = None,
+        blocked_rooms: set[str] | None = None,
+    ) -> tuple[list[str], float]:
+        """Dijkstra shortest hazard-weighted route from `start_room_id` to nearest safe exit."""
+        pq: list[tuple[float, str]] = [(0.0, start_room_id)]
+        dist: dict[str, float] = {start_room_id: 0.0}
+        prev: dict[str, str | None] = {start_room_id: None}
+        best_exit: str | None = None
+        best_cost = float("inf")
+
+        while pq:
+            d_u, u = heapq.heappop(pq)
+            if d_u > dist.get(u, float("inf")):
+                continue
+            if u in self.exit_rooms and d_u < best_cost:
+                # Ensure the exit itself is not engulfed in fire/blocked
+                ex_pen = self._room_hazard_cost(u, fire_engine=fire_engine, flood_engine=flood_engine, blocked_rooms=blocked_rooms)
+                if ex_pen < 5e5:
+                    best_cost = d_u
+                    best_exit = u
+                    break
+            for v, edge_w in self._adj.get(u, []):
+                pen = self._room_hazard_cost(v, fire_engine=fire_engine, flood_engine=flood_engine, blocked_rooms=blocked_rooms)
+                nd = d_u + edge_w + pen
+                if nd < dist.get(v, float("inf")):
+                    dist[v] = nd
+                    prev[v] = u
+                    heapq.heappush(pq, (nd, v))
+
+        if best_exit is None or best_cost >= 5e5:
+            return [], float("inf")
+        path: list[str] = []
+        cur: str | None = best_exit
+        while cur is not None:
+            path.append(cur)
+            cur = prev.get(cur)
+        path.reverse()
+        return path, round(best_cost, 3)
+
+    def trigger_and_step(
+        self,
+        *,
+        fire_engine: Any = None,
+        flood_engine: Any = None,
+        blocked_rooms: set[str] | None = None,
+        advance_hops: int = 1,
+    ) -> dict[str, Any]:
+        """Plan/replan hazard-aware evacuation for all occupants and advance `advance_hops`."""
+        blocked = blocked_rooms or set()
+        evacuating = evacuated = trapped = 0
+        distress_emitters: list[dict[str, Any]] = []
+
+        for st in self.evacuees.values():
+            if st.status == "evacuated":
+                evacuated += 1
+                continue
+            new_route, cost = self.plan_safe_route(
+                st.current_room_id,
+                fire_engine=fire_engine,
+                flood_engine=flood_engine,
+                blocked_rooms=blocked,
+            )
+            if not new_route or cost >= 5e5:
+                st.status = "sheltering_trapped"
+                st.route_room_ids = []
+                st.distress_active = True
+                trapped += 1
+                distress_emitters.append(
+                    {
+                        "source_id": f"distress_{st.actor_id}",
+                        "kind": "survivor_call",
+                        "room_id": st.current_room_id,
+                        "pos_xyz": list(st.pos_xyz),
+                        "spl_1m_db": 82.0,
+                    }
+                )
+            else:
+                if st.route_room_ids and st.route_room_ids != new_route:
+                    st.reroutes_count += 1
+                st.route_room_ids = new_route
+                st.distress_active = False
+                # Advance along safe path
+                next_idx = min(len(new_route) - 1, max(0, int(advance_hops)))
+                st.current_room_id = new_route[next_idx]
+                rm = self.rooms_by_id[st.current_room_id]
+                st.floor_index = rm.floor_index
+                st.pos_xyz = (
+                    0.5 * (rm.bounds_xy[0][0] + rm.bounds_xy[1][0]),
+                    0.5 * (rm.bounds_xy[0][1] + rm.bounds_xy[1][1]),
+                    float(rm.elevation_z),
+                )
+                if st.current_room_id in self.exit_rooms:
+                    st.status = "evacuated"
+                    evacuated += 1
+                else:
+                    st.status = "evacuating"
+                    evacuating += 1
+
+        return {
+            "evacuating_count": evacuating,
+            "evacuated_count": evacuated,
+            "trapped_count": trapped,
+            "distress_emitters": distress_emitters,
+            "evacuees": {aid: s.to_dict() for aid, s in self.evacuees.items()},
+        }

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sillage"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sillage: Living Multi-Floor OpenUSD Worlds & Causal Pre/Post-Disaster Data Infrastructure for Embodied AI"
 readme = "README.md"
 license = "Apache-2.0"

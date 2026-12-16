@@ -246,6 +246,40 @@ def _build_props_layer(
             (0.6, 0.38, 0.19),
             pbr_entry=registry.find_pbr("polyhaven/oak_veneer_01"),
         )
+    if "rusty_rebar" in hints:
+        hint_mats["rusty_rebar"] = _define_pbr_material(
+            stage,
+            "/World/Props/Materials/RustyRebar",
+            (0.38, 0.21, 0.14),
+            roughness=0.72,
+            metallic=0.78,
+            pbr_entry=registry.find_pbr("polyhaven/rusty_metal_02"),
+        )
+    if "brick_rubble" in hints:
+        hint_mats["brick_rubble"] = _define_pbr_material(
+            stage,
+            "/World/Props/Materials/BrickRubble",
+            (0.54, 0.26, 0.20),
+            roughness=0.90,
+            pbr_entry=registry.find_pbr("polyhaven/red_brick"),
+        )
+    if "charred_soot" in hints:
+        hint_mats["charred_soot"] = _define_pbr_material(
+            stage,
+            "/World/Props/Materials/CharredSoot",
+            (0.07, 0.07, 0.07),
+            roughness=0.96,
+            metallic=0.02,
+        )
+    if "flood_water" in hints:
+        hint_mats["flood_water"] = _define_pbr_material(
+            stage,
+            "/World/Props/Materials/FloodWater",
+            (0.16, 0.34, 0.38),
+            roughness=0.06,
+            metallic=0.08,
+            opacity=0.52,
+        )
     if "led" in hints:
         hint_mats["led"] = _define_emissive_material(
             stage, "/World/Props/Materials/LED", (2, 1.94, 1.78)
@@ -430,18 +464,35 @@ def _build_props_layer(
                 z_center = pz + sz / 2.0 + 0.002
                 if tilt:
                     z_center = pz + max(sx, sy, sz) * 0.5 + 0.02
-                mesh = _create_box_mesh(
-                    stage,
-                    prim_path,
-                    center=(px, py, z_center),
-                    size=(sx, sy, sz),
-                    yaw_rad=yaw,
-                    visual_mat=chosen_mat,
-                    uv_tile_m=1.0 if "sign" in prop.attributes else 1.5,
-                    phys_mat=prop_phys_mat,
-                    collider=not prop.attributes.get("visual_only", False),
-                    dynamic_mass_kg=mass,
-                )
+                voronoi_poly = prop.attributes.get("voronoi_poly_xy")
+                if voronoi_poly and len(voronoi_poly) >= 3:
+                    from sillage.worldgen.damage.fracture_mesh import create_extruded_polygon_mesh
+
+                    mesh = create_extruded_polygon_mesh(
+                        stage,
+                        prim_path,
+                        poly_xy=voronoi_poly,
+                        center=(px, py, z_center),
+                        thickness_z=sz,
+                        yaw_rad=yaw,
+                        visual_mat=chosen_mat,
+                        phys_mat=prop_phys_mat,
+                        collider=not prop.attributes.get("visual_only", False),
+                        dynamic_mass_kg=mass,
+                    )
+                else:
+                    mesh = _create_box_mesh(
+                        stage,
+                        prim_path,
+                        center=(px, py, z_center),
+                        size=(sx, sy, sz),
+                        yaw_rad=yaw,
+                        visual_mat=chosen_mat,
+                        uv_tile_m=1.0 if "sign" in prop.attributes else 1.5,
+                        phys_mat=prop_phys_mat,
+                        collider=not prop.attributes.get("visual_only", False),
+                        dynamic_mass_kg=mass,
+                    )
                 if tilt:
                     xf_m = UsdGeom.Xformable(mesh)
                     if abs(float(tilt[0])) > 1e-3:

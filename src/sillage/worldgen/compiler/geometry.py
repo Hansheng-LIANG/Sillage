@@ -78,6 +78,20 @@ def wall_segments(structure):
             for gap in raw_gaps:
                 if gap and gap[0] == k and abs(gap[1] - f) < 0.005:
                     holes[key].append(tuple(gap[2:]))
+            for gp in room.attributes.get("glass_partitions", []):
+                gxy = gp.get("center_xy")
+                gw = float(gp.get("width_m", 1.6))
+                gh = float(gp.get("height_m", 2.05))
+                z_sill = float(gp.get("sill_m", 0.35))
+                if gxy and abs(float(gxy[1 - k]) - f) < 0.015 and a <= float(gxy[k]) <= b:
+                    holes[key].append(
+                        (
+                            float(gxy[k]) - gw * 0.5,
+                            float(gxy[k]) + gw * 0.5,
+                            z + z_sill,
+                            min(z + room.ceiling_height - 0.12, z + z_sill + gh),
+                        )
+                    )
             for op in structure.openings:
                 if room.room_id not in op.connects:
                     continue
