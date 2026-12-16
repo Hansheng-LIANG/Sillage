@@ -1,0 +1,2295 @@
+{
+  "branch_a_world_id": "v2_hotel_residence_s12103_T1_midday_normal",
+  "branch_b_world_id": "v2_hotel_residence_s12103_T1_midday_composite",
+  "changed_object_count": 78,
+  "status_counts": {
+    "intact": 198,
+    "shifted": 3,
+    "scattered_from_support": 10,
+    "spawned_debris": 56,
+    "metastable_drop": 4
+  },
+  "objects": [
+    {
+      "object_id": "lt_f0_c0_guest_king_guest_suitcase_0",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        13.0,
+        8.4,
+        0.262
+      ],
+      "after_center_xyz": [
+        12.581,
+        8.0836,
+        0.262
+      ],
+      "displacement_m": 0.525,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_guest_suitcase_0",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "toppled_by_shock",
+        "topple_susceptibility": 1.857
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_linen_hamper_1",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        10.6,
+        9.896,
+        0.222
+      ],
+      "after_center_xyz": [
+        10.6949,
+        8.8986,
+        0.222
+      ],
+      "displacement_m": 1.0019,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_linen_hamper_1",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_guest_suitcase_2",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        10.6,
+        6.884,
+        0.262
+      ],
+      "after_center_xyz": [
+        10.7136,
+        7.671,
+        0.262
+      ],
+      "displacement_m": 0.7952,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_guest_suitcase_2",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "toppled_by_shock",
+        "topple_susceptibility": 1.857
+      }
+    },
+    {
+      "object_id": "f0_c0_guest_king_guest_king_group_king_minibar_bedside_cup",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cup",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        8.69,
+        8.91,
+        0.917
+      ],
+      "after_center_xyz": [
+        8.9164,
+        8.8942,
+        0.1051
+      ],
+      "displacement_m": 0.843,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_minibar",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "f0_c0_guest_king_guest_king_group_king_minibar_bedside_cup",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "f0_c0_guest_king_guest_king_group_king_minibar_hotel_guide",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        9.01,
+        9.01,
+        0.877
+      ],
+      "after_center_xyz": [
+        9.1784,
+        8.8579,
+        0.0851
+      ],
+      "displacement_m": 0.8238,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_minibar",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "f0_c0_guest_king_guest_king_group_king_minibar_hotel_guide",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_complimentary_water_1",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        2.5,
+        8.4,
+        0.107
+      ],
+      "after_center_xyz": [
+        2.5,
+        8.4,
+        0.107
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_minibar",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_complimentary_water_1",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_hotel_tea_cup_2",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        5.0,
+        6.789,
+        0.052
+      ],
+      "after_center_xyz": [
+        5.0,
+        6.789,
+        0.052
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_minibar",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_hotel_tea_cup_2",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_guest_guide_0",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        13.0,
+        9.358,
+        0.0145
+      ],
+      "after_center_xyz": [
+        10.6,
+        9.916,
+        0.0145
+      ],
+      "displacement_m": 2.464,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_luggage_rack",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_guest_guide_0",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_complimentary_water_2",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.0,
+        10.016,
+        0.107
+      ],
+      "after_center_xyz": [
+        10.6,
+        6.784,
+        0.107
+      ],
+      "displacement_m": 6.4657,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_luggage_rack",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_complimentary_water_2",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_hotel_tea_cup_4",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cup",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        13.095,
+        7.442,
+        0.052
+      ],
+      "after_center_xyz": [
+        13.095,
+        8.4,
+        0.052
+      ],
+      "displacement_m": 0.958,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_guest_king_group_king_luggage_rack",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_hotel_tea_cup_4",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_complimentary_water_0",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        10.0608,
+        7.3448,
+        0.107
+      ],
+      "after_center_xyz": [
+        13.1,
+        7.442,
+        0.107
+      ],
+      "displacement_m": 3.0408,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_complimentary_water_0",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_room_service_tray_1",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "tray",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.0593,
+        8.5392,
+        0.022
+      ],
+      "after_center_xyz": [
+        5.0,
+        9.936,
+        0.022
+      ],
+      "displacement_m": 1.398,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_room_service_tray_1",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_guest_guide_2",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.4385,
+        7.351,
+        0.0145
+      ],
+      "after_center_xyz": [
+        13.0,
+        9.358,
+        0.0145
+      ],
+      "displacement_m": 7.8233,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_guest_guide_2",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_hotel_tea_cup_3",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        8.0605,
+        7.9795,
+        0.052
+      ],
+      "after_center_xyz": [
+        8.0605,
+        7.9795,
+        0.052
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_hotel_tea_cup_3",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_complimentary_water_5",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.1199,
+        9.0419,
+        0.107
+      ],
+      "after_center_xyz": [
+        5.3641,
+        7.186,
+        0.107
+      ],
+      "displacement_m": 1.8718,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_complimentary_water_5",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_hotel_tea_cup_0",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "cup",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        11.6606,
+        7.5889,
+        0.052
+      ],
+      "after_center_xyz": [
+        10.138,
+        7.2938,
+        0.052
+      ],
+      "displacement_m": 1.5509,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_hotel_tea_cup_0",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_amenity_kit_1",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "box",
+      "status": "intact",
+      "before_center_xyz": [
+        5.4617,
+        9.0548,
+        0.042
+      ],
+      "after_center_xyz": [
+        5.4617,
+        9.0548,
+        0.042
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_amenity_kit_1",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "lt_f0_c0_guest_king_complimentary_water_2_1",
+      "room_id_before": "f0_c0_guest_king",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        3.8157,
+        8.7292,
+        0.107
+      ],
+      "after_center_xyz": [
+        3.8157,
+        8.7292,
+        0.107
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_c0_guest_king_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_prop_id": "lt_f0_c0_guest_king_complimentary_water_2_1",
+        "event_id": "ev_1_flood_water",
+        "mechanism": "flood_buoyant_drift",
+        "water_depth_m": 0.0756
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.266,
+        9.019,
+        3.171
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.14,
+        8.184,
+        3.0415
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.726,
+        8.253,
+        2.8955
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.571,
+        8.381,
+        2.6895
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.274,
+        8.805,
+        2.6045
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.981,
+        7.976,
+        2.4615
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "task_light",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.082,
+        8.694,
+        2.845
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "panel",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.778,
+        8.272,
+        2.945
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.464,
+        9.886,
+        0.281
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.444,
+        9.656,
+        0.6505
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.79,
+        9.452,
+        1.0305
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.521,
+        9.795,
+        1.281
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.321,
+        9.814,
+        0.276
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.541,
+        9.624,
+        0.696
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.429,
+        9.269,
+        0.9915
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.856,
+        9.808,
+        1.3605
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.765,
+        9.944,
+        0.2835
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.241,
+        9.539,
+        0.6825
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.868,
+        9.962,
+        1.018
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.566,
+        9.824,
+        1.311
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.067,
+        9.683,
+        0.2855
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.33,
+        9.448,
+        0.624
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Wall",
+        "source_material": "polyhaven/beige_wall_001",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "slab_fulcrum_ev_0_earthquake_irregular",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.37,
+        8.4,
+        0.382
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "slanted_slab_ev_0_earthquake_irregular",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.2,
+        8.4,
+        1.415
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.35,
+        7.955,
+        3.117
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.35,
+        8.095,
+        3.249
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.636,
+        7.83,
+        3.146
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.901,
+        7.89,
+        3.14
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.901,
+        8.002,
+        3.21
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_3",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.265,
+        7.832,
+        3.168
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.336,
+        8.017,
+        3.1355
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.221,
+        8.017,
+        3.214
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.355,
+        8.259,
+        3.167
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.276,
+        8.503,
+        3.1095
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.139,
+        8.503,
+        3.246
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.358,
+        8.836,
+        3.139
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.197,
+        8.91,
+        3.123
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.197,
+        8.79,
+        3.2205
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.92,
+        8.97,
+        3.151
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.646,
+        8.973,
+        3.1585
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.646,
+        8.807,
+        3.287
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.357,
+        8.863,
+        3.1565
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.211,
+        8.851,
+        3.138
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.359,
+        8.851,
+        3.2615
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.269,
+        8.503,
+        3.1135
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.26,
+        8.272,
+        3.13
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f1_c0_linen_service",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.369,
+        8.272,
+        3.206
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.26,
+        7.994,
+        3.1385
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.279,
+        8.483,
+        2.902
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.134,
+        8.581,
+        2.5205
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.68,
+        8.84,
+        3.0965
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.601,
+        9.019,
+        2.76
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.321,
+        8.485,
+        3.011
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.477,
+        8.346,
+        2.508
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.895,
+        7.955,
+        3.0335
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.885,
+        7.782,
+        2.662
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.525,
+        8.65,
+        2.762
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        8.075,
+        8.15,
+        2.762
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.525,
+        8.65,
+        2.762
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f0_c0_guest_king",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        8.075,
+        8.15,
+        2.762
+      ],
+      "provenance": {
+        "source_world_id": "v2_hotel_residence_s12103_T1_midday",
+        "source_structure": "Room_f0_c0_guest_king/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    }
+  ],
+  "door_deltas": [
+    {
+      "opening_id": "door_f0_c0_guest_king",
+      "before": [
+        "closed_pushable",
+        0.0,
+        [
+          "corridor_f0",
+          "f0_c0_guest_king"
+        ]
+      ],
+      "after": [
+        "open",
+        80.0,
+        [
+          "corridor_f0",
+          "f0_c0_guest_king"
+        ]
+      ]
+    }
+  ],
+  "elevator_deltas": [],
+  "field_deltas_by_room": {
+    "corridor_east_f0": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "corridor_f0": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "corridor_north_f0": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "corridor_west_f0": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "f0_c0_guest_king": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "f0_s0_hotel_lobby": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    "stair_f0": {
+      "water_depth_m": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      },
+      "friction_dynamic": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    }
+  },
+  "void_deltas_by_floor": {
+    "floor_0": {
+      "a": 0,
+      "b": 13,
+      "delta": 13
+    },
+    "floor_1": {
+      "a": 0,
+      "b": 0,
+      "delta": 0
+    }
+  },
+  "traversability_3d_delta": {
+    "floor_0": {
+      "before_tiers": {
+        "clear": 6879,
+        "step_over": 725,
+        "low_clearance": 0,
+        "pushable_block": 630,
+        "blocked": 786
+      },
+      "after_tiers": {
+        "clear": 6828,
+        "step_over": 719,
+        "low_clearance": 10,
+        "pushable_block": 665,
+        "blocked": 798
+      },
+      "delta_clear_cells": -51,
+      "new_step_over_cells": -6,
+      "new_low_clearance_cells": 10,
+      "new_pushable_block_cells": 35,
+      "new_blocked_cells": 12
+    },
+    "floor_1": {
+      "before_tiers": {
+        "clear": 7343,
+        "step_over": 0,
+        "low_clearance": 0,
+        "pushable_block": 453,
+        "blocked": 1224
+      },
+      "after_tiers": {
+        "clear": 7343,
+        "step_over": 0,
+        "low_clearance": 0,
+        "pushable_block": 453,
+        "blocked": 1224
+      },
+      "delta_clear_cells": 0,
+      "new_step_over_cells": 0,
+      "new_low_clearance_cells": 0,
+      "new_pushable_block_cells": 0,
+      "new_blocked_cells": 0
+    }
+  },
+  "multifloor_connectivity_a": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "multifloor_connectivity_b": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "affected_rooms": [
+    "corridor_east_f0",
+    "corridor_f0",
+    "corridor_north_f0",
+    "corridor_west_f0",
+    "f0_c0_guest_king",
+    "f0_s0_hotel_lobby",
+    "f1_c0_linen_service",
+    "stair_f0"
+  ],
+  "unaffected_rooms": [
+    "corridor_east_f1",
+    "corridor_f1",
+    "corridor_north_f1",
+    "corridor_west_f1",
+    "f0_n0_guest_king",
+    "f0_n1_linen_service",
+    "f0_s1_all_day_dining",
+    "f0_s2_fitness_lounge",
+    "f1_n0_linen_service",
+    "f1_n1_guest_king",
+    "f1_s0_guest_king",
+    "f1_s1_exec_suite",
+    "f1_s2_guest_king",
+    "stair_f1"
+  ],
+  "unaffected_rooms_discrete_diff_count": 0,
+  "causal_attribution_edges": [
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "corridor_east_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "corridor_east_f0",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "corridor_north_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "corridor_north_f0",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "corridor_west_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "corridor_west_f0",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "f0_c0_guest_king",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "f0_c0_guest_king",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "f0_s0_hotel_lobby",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "f0_s0_hotel_lobby",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:water_depth_m",
+      "target": "stair_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0756,
+        "delta": 0.0756
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "field:friction_dynamic",
+      "target": "stair_f0",
+      "delta": {
+        "a": 2.0,
+        "b": 0.2384,
+        "delta": -1.7616
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_c0_guest_king_guest_suitcase_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_c0_guest_king_linen_hamper_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_c0_guest_king_guest_suitcase_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "f0_c0_guest_king_guest_king_group_king_minibar_bedside_cup",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "f0_c0_guest_king_guest_king_group_king_minibar_hotel_guide",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:intact",
+      "target": "lt_f0_c0_guest_king_complimentary_water_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:intact",
+      "target": "lt_f0_c0_guest_king_hotel_tea_cup_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_guest_guide_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_complimentary_water_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_hotel_tea_cup_4",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_complimentary_water_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_room_service_tray_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_guest_guide_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:intact",
+      "target": "lt_f0_c0_guest_king_hotel_tea_cup_3",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_complimentary_water_5",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_c0_guest_king_hotel_tea_cup_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:intact",
+      "target": "lt_f0_c0_guest_king_amenity_kit_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:intact",
+      "target": "lt_f0_c0_guest_king_complimentary_water_2_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "slab_fulcrum_ev_0_earthquake_irregular",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "slanted_slab_ev_0_earthquake_irregular",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_0",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_2",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_3",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_0",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_1",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_2",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_3",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_0",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_0",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_1",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_2",
+      "room_id": "f0_c0_guest_king"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_2",
+      "room_id": "f1_c0_linen_service"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_c0_guest_king",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_3",
+      "room_id": "f0_c0_guest_king"
+    }
+  ]
+}

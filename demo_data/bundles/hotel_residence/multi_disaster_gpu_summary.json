@@ -1,0 +1,52 @@
+{
+  "theme": "hotel_residence",
+  "skeleton_type": "loop_ring",
+  "composite_preset": "composite_quake_flood",
+  "branches": {
+    "normal": {
+      "dynamic_bodies": 25,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "earthquake": {
+      "dynamic_bodies": 48,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "fire_outage": {
+      "dynamic_bodies": 25,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": {
+        "smoke_density": 1.106,
+        "light_factor": 0.089,
+        "mean_transmittance": 0.3472,
+        "depth_dropout_ratio": 0.219
+      },
+      "passed": true
+    },
+    "flood": {
+      "dynamic_bodies": 25,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "composite": {
+      "dynamic_bodies": 48,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": {
+        "smoke_density": 0.72,
+        "light_factor": 0.35,
+        "mean_transmittance": 0.496,
+        "depth_dropout_ratio": 0.1168
+      },
+      "passed": true
+    }
+  }
+}

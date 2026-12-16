@@ -418,7 +418,14 @@ def test_item06_and_07_usd_time_rollback_and_l2_light_persistence(tmp_path: Path
     beh_snap_t60 = beh.snapshot()
     sf_snap_t60 = sf.snapshot()
 
-    target_room = next(r for r in live_spec.structure.rooms if r.room_id == "f0_s2_pharmacy_lab")
+    lights_root_init = stage.GetPrimAtPath("/World/Disturbances/Lights")
+    target_room = next(
+        r
+        for r in live_spec.structure.rooms
+        if r.floor_index == 0
+        and r.room_type not in {"corridor", "stairwell", "atrium"}
+        and stage.GetPrimAtPath(f"/World/Disturbances/Lights/RoomLight_{r.room_id}").IsValid()
+    )
     light_prim = stage.GetPrimAtPath(f"/World/Disturbances/Lights/RoomLight_{target_room.room_id}")
     base_i = float(light_prim.GetAttribute("inputs:intensity").Get())
 
@@ -468,7 +475,13 @@ def test_item06_and_07_usd_time_rollback_and_l2_light_persistence(tmp_path: Path
     assert float(light_prim.GetAttribute("inputs:intensity").Get()) == pytest.approx(base_i, rel=1e-3)
 
     # Item 07: Export L2 with dimmed single-light & multi-panel corridor rooms, recompile, verify intensities + restore
-    corridor_r = next(r for r in live_spec.structure.rooms if r.room_id == "corridor_f0")
+    corridor_r = next(
+        r
+        for r in live_spec.structure.rooms
+        if r.floor_index == 0
+        and r.room_type == "corridor"
+        and len([p for p in lights_root_init.GetChildren() if p.GetName().startswith(f"RoomLight_{r.room_id}_panel_")]) >= 2
+    )
     beh._apply_light(stage, lit, target_room.room_id, 0.22)
     beh._apply_light(stage, lit, corridor_r.room_id, 0.25)
     l2_spec, _ = export_snapshot_as_world_spec(live_spec, beh.summary(), sim_time_s=60.0)
@@ -482,7 +495,7 @@ def test_item06_and_07_usd_time_rollback_and_l2_light_persistence(tmp_path: Path
 
     # Multi-panel corridor must also have dimmed panels
     lights_root = l2_stage.GetPrimAtPath("/World/Disturbances/Lights")
-    corr_panels = [p for p in lights_root.GetChildren() if p.GetName().startswith("RoomLight_corridor_f0_panel_")]
+    corr_panels = [p for p in lights_root.GetChildren() if p.GetName().startswith(f"RoomLight_{corridor_r.room_id}_panel_")]
     assert len(corr_panels) >= 2
     for panel in corr_panels:
         pbase = float(panel.GetCustomDataByKey("base_intensity"))

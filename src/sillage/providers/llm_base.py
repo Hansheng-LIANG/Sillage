@@ -182,15 +182,19 @@ class ProviderRegistry:
 
     def get_llm(self, name: str = "qwen4", **kwargs) -> LLMProvider:
         entry = self._llm[name]
-        return entry(**kwargs) if callable(entry) and not isinstance(entry, LLMProvider) else entry
+        return entry if isinstance(entry, LLMProvider) else entry(**kwargs)
 
     def get_asset3d(self, name: str = "hunyuan3d", **kwargs):
+        from .asset3d_base import Asset3DProvider
+
         entry = self._asset3d[name]
-        return entry(**kwargs) if callable(entry) and hasattr(entry, "__call__") and not hasattr(entry, "generate") else entry
+        return entry if isinstance(entry, Asset3DProvider) else entry(**kwargs)
 
     def get_geometry_prior(self, name: str = "null", **kwargs):
+        from .geometry_prior import GeometryPriorProvider
+
         entry = self._geom[name]
-        return entry(**kwargs) if callable(entry) and not hasattr(entry, "estimate") else entry
+        return entry if isinstance(entry, GeometryPriorProvider) else entry(**kwargs)
 
     def list_providers(self) -> dict[str, list[str]]:
         return {

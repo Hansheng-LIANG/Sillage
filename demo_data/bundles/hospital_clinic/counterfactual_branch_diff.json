@@ -1,0 +1,2845 @@
+{
+  "branch_a_world_id": "v2_hospital_clinic_s12101_T1_midday_normal",
+  "branch_b_world_id": "v2_hospital_clinic_s12101_T1_midday_composite",
+  "changed_object_count": 87,
+  "status_counts": {
+    "intact": 240,
+    "shifted": 5,
+    "scattered_from_support": 7,
+    "spawned_debris": 62,
+    "metastable_drop": 4
+  },
+  "objects": [
+    {
+      "object_id": "lt_f0_s1_emergency_bay_medical_supply_case_0",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        5.3343,
+        4.35,
+        0.152
+      ],
+      "after_center_xyz": [
+        9.2379,
+        3.84,
+        0.152
+      ],
+      "displacement_m": 3.9368,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_medical_supply_case_0",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_bio_waste_bin_1",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "trash_can",
+      "status": "shifted",
+      "before_center_xyz": [
+        6.2657,
+        0.42,
+        0.222
+      ],
+      "after_center_xyz": [
+        6.0539,
+        2.6647,
+        0.222
+      ],
+      "displacement_m": 2.2547,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_bio_waste_bin_1",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_medical_supply_case_2",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        5.3343,
+        2.9,
+        0.152
+      ],
+      "after_center_xyz": [
+        9.3304,
+        3.2741,
+        0.152
+      ],
+      "displacement_m": 4.0135,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_medical_supply_case_2",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_trauma_tray",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "tray",
+      "status": "intact",
+      "before_center_xyz": [
+        6.7356,
+        2.7766,
+        0.984
+      ],
+      "after_center_xyz": [
+        6.7356,
+        2.7766,
+        0.984
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_trauma_tray",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_iv_bottle",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        7.0556,
+        2.7766,
+        1.054
+      ],
+      "after_center_xyz": [
+        7.0556,
+        2.7766,
+        1.054
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_iv_bottle",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s0_triage_lobby_hand_sanitizer_3",
+      "room_id_before": "f0_s0_triage_lobby",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        3.1371,
+        4.4038,
+        0.092
+      ],
+      "after_center_xyz": [
+        5.4365,
+        2.7214,
+        0.092
+      ],
+      "displacement_m": 2.8492,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s0_triage_lobby_triage_lobby_group_lobby_wheelchair",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s0_triage_lobby_triage_tray_5",
+      "room_id_before": "f0_s0_triage_lobby",
+      "room_id_after": "f0_s0_triage_lobby",
+      "category": "tray",
+      "status": "shifted",
+      "before_center_xyz": [
+        5.6745,
+        3.5198,
+        0.017
+      ],
+      "after_center_xyz": [
+        3.3485,
+        4.1681,
+        0.017
+      ],
+      "displacement_m": 2.4146,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s0_triage_lobby_seating_corner_addon_corner_sofa",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_saline_bottle_0",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.2193,
+        1.45,
+        0.102
+      ],
+      "after_center_xyz": [
+        5.2193,
+        4.35,
+        0.102
+      ],
+      "displacement_m": 2.9,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_saline_bottle_0",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_glove_box_1",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "box",
+      "status": "intact",
+      "before_center_xyz": [
+        9.995,
+        1.45,
+        0.042
+      ],
+      "after_center_xyz": [
+        9.995,
+        1.45,
+        0.042
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_glove_box_1",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_instrument_tray_2",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "tray",
+      "status": "intact",
+      "before_center_xyz": [
+        9.95,
+        2.9,
+        0.0195
+      ],
+      "after_center_xyz": [
+        9.95,
+        2.9,
+        0.0195
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_instrument_tray_2",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_3",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        6.2657,
+        5.5,
+        0.082
+      ],
+      "after_center_xyz": [
+        5.2143,
+        2.9,
+        0.082
+      ],
+      "displacement_m": 2.8045,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_3",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_er_chart_4",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s0_triage_lobby",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        7.6172,
+        0.41,
+        0.0145
+      ],
+      "after_center_xyz": [
+        6.2657,
+        0.41,
+        0.0145
+      ],
+      "displacement_m": 1.3514,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_er_chart_4",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_saline_bottle_5",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        10.015,
+        4.35,
+        0.102
+      ],
+      "after_center_xyz": [
+        5.2193,
+        1.45,
+        0.102
+      ],
+      "displacement_m": 5.6043,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_saline_bottle_5",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_bed",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_saline_bottle_3",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        6.2216,
+        3.7069,
+        0.102
+      ],
+      "after_center_xyz": [
+        6.2657,
+        5.495,
+        0.102
+      ],
+      "displacement_m": 1.7887,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_saline_bottle_3",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_4",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s0_triage_lobby",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        7.8084,
+        0.768,
+        0.082
+      ],
+      "after_center_xyz": [
+        7.6172,
+        0.3,
+        0.082
+      ],
+      "displacement_m": 0.5056,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_4",
+        "former_supported_by": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_er_chart_0",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        8.5723,
+        1.4778,
+        0.0145
+      ],
+      "after_center_xyz": [
+        9.91,
+        4.35,
+        0.0145
+      ],
+      "displacement_m": 3.1684,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_er_chart_0",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_glove_box_1_1",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "box",
+      "status": "intact",
+      "before_center_xyz": [
+        5.8719,
+        4.9308,
+        0.042
+      ],
+      "after_center_xyz": [
+        5.8719,
+        4.9308,
+        0.042
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_glove_box_1_1",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_3_1",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        5.8976,
+        1.3223,
+        0.082
+      ],
+      "after_center_xyz": [
+        5.8976,
+        1.3223,
+        0.082
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_3_1",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_saline_bottle_4",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        6.4832,
+        3.8036,
+        0.102
+      ],
+      "after_center_xyz": [
+        6.4832,
+        3.8036,
+        0.102
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_saline_bottle_4",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_shelf",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_instrument_tray_0",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "tray",
+      "status": "intact",
+      "before_center_xyz": [
+        9.1398,
+        2.2526,
+        0.0195
+      ],
+      "after_center_xyz": [
+        9.1398,
+        2.2526,
+        0.0195
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_cabinet",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_instrument_tray_0",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_cabinet",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_4_1",
+      "room_id_before": "f0_s1_emergency_bay",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        6.1714,
+        5.1924,
+        0.082
+      ],
+      "after_center_xyz": [
+        6.1714,
+        5.1924,
+        0.082
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_cabinet",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_prop_id": "lt_f0_s1_emergency_bay_antiseptic_bottle_4_1",
+        "former_supported_by": "f0_s1_emergency_bay_storage_shelf_addon_addon_cabinet",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        6.804,
+        3.38,
+        3.3225
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        6.909,
+        3.667,
+        3.1325
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.481,
+        2.138,
+        3.025
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.721,
+        3.536,
+        2.9095
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.7,
+        2.339,
+        2.754
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.052,
+        2.782,
+        2.627
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "task_light",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.417,
+        2.604,
+        2.995
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "panel",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.412,
+        2.781,
+        3.095
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.375,
+        2.23,
+        0.302
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.017,
+        2.203,
+        0.671
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.455,
+        3.548,
+        0.9655
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.797,
+        2.362,
+        1.3355
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.888,
+        3.247,
+        0.3525
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.736,
+        2.897,
+        0.6265
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.609,
+        3.396,
+        1.01
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.378,
+        2.414,
+        1.3125
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.722,
+        2.346,
+        0.291
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.816,
+        2.293,
+        0.6195
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.362,
+        2.337,
+        0.981
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.767,
+        2.91,
+        1.375
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.915,
+        2.527,
+        0.3095
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.387,
+        2.366,
+        0.641
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.831,
+        0.937,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.792,
+        1.067,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.871,
+        1.199,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.798,
+        0.18,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.104,
+        1.278,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.787,
+        0.18,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "slab_fulcrum_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.187,
+        2.9,
+        0.382
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "slanted_slab_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.017,
+        2.9,
+        1.415
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.196,
+        2.394,
+        3.33
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.196,
+        2.5,
+        3.3505
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.466,
+        2.349,
+        3.319
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.784,
+        2.415,
+        3.307
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.784,
+        2.534,
+        3.369
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.058,
+        2.412,
+        3.2615
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.126,
+        2.522,
+        3.3135
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.991,
+        2.522,
+        3.3915
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.119,
+        2.77,
+        3.288
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.107,
+        3.004,
+        3.294
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.965,
+        3.004,
+        3.4025
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.148,
+        3.351,
+        3.2905
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.004,
+        3.375,
+        3.282
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.004,
+        3.243,
+        3.388
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.797,
+        3.369,
+        3.306
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.433,
+        3.372,
+        3.3105
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.433,
+        3.194,
+        3.4545
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.161,
+        3.47,
+        3.2935
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.066,
+        3.316,
+        3.3215
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.222,
+        3.316,
+        3.424
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_1",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.007,
+        3.017,
+        3.318
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.113,
+        2.787,
+        3.2925
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.262,
+        2.787,
+        3.414
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.046,
+        2.52,
+        3.302
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.103,
+        2.934,
+        3.2935
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.926,
+        2.991,
+        2.7015
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.532,
+        3.347,
+        3.194
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.653,
+        3.469,
+        2.8865
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_2",
+      "room_id_after": "f1_s1_inpatient_ward",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.137,
+        2.824,
+        3.3215
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.007,
+        2.822,
+        2.82
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.713,
+        2.455,
+        3.1375
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        7.731,
+        2.298,
+        2.755
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.342,
+        3.15,
+        2.912
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.892,
+        2.65,
+        2.912
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.342,
+        3.15,
+        2.912
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        7.892,
+        2.65,
+        2.912
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12101_T1_midday",
+        "source_structure": "Room_f0_s1_emergency_bay/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    }
+  ],
+  "door_deltas": [
+    {
+      "opening_id": "door_f0_s1_emergency_bay",
+      "before": [
+        "closed_pushable",
+        0.0,
+        [
+          "corridor_f0",
+          "f0_s1_emergency_bay"
+        ]
+      ],
+      "after": [
+        "open",
+        80.0,
+        [
+          "corridor_f0",
+          "f0_s1_emergency_bay"
+        ]
+      ]
+    }
+  ],
+  "elevator_deltas": [],
+  "field_deltas_by_room": {
+    "concourse_f0": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.5666,
+        "delta": 0.5666
+      }
+    },
+    "concourse_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3137,
+        "delta": 0.3137
+      }
+    },
+    "corridor_east_f0": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.4899,
+        "delta": 0.4899
+      }
+    },
+    "corridor_east_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3106,
+        "delta": 0.3106
+      }
+    },
+    "corridor_f0": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.6724,
+        "delta": 0.6724
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "corridor_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3354,
+        "delta": 0.3354
+      }
+    },
+    "f0_n0_nurse_station": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1729,
+        "delta": 0.1729
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_n1_clinic_exam": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1113,
+        "delta": 0.1113
+      }
+    },
+    "f0_nc0_clinic_exam": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1346,
+        "delta": 0.1346
+      }
+    },
+    "f0_s0_triage_lobby": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.6386,
+        "delta": 0.6386
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_s1_emergency_bay": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 1.09,
+        "delta": 1.09
+      },
+      "flicker": {
+        "a": false,
+        "b": true
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_sc0_pharmacy_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1346,
+        "delta": 0.1346
+      }
+    },
+    "f0_se0_emergency_bay": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1228,
+        "delta": 0.1228
+      }
+    },
+    "f0_se1_pharmacy_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1113,
+        "delta": 0.1113
+      }
+    },
+    "f1_n0_nurse_station": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0699,
+        "delta": 0.0699
+      }
+    },
+    "f1_n1_inpatient_ward": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0645,
+        "delta": 0.0645
+      }
+    },
+    "f1_nc0_inpatient_ward": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0655,
+        "delta": 0.0655
+      }
+    },
+    "f1_s0_clinic_exam": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0675,
+        "delta": 0.0675
+      }
+    },
+    "f1_s1_inpatient_ward": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0722,
+        "delta": 0.0722
+      }
+    },
+    "f1_sc0_pharmacy_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.059,
+        "delta": 0.059
+      }
+    },
+    "f1_se0_inpatient_ward": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0645,
+        "delta": 0.0645
+      }
+    },
+    "f1_se1_pharmacy_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.058,
+        "delta": 0.058
+      }
+    },
+    "stair_f0": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.434,
+        "delta": 0.434
+      }
+    },
+    "stair_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3347,
+        "delta": 0.3347
+      }
+    },
+    "stair_west_f0": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.5785,
+        "delta": 0.5785
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "stair_west_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3919,
+        "delta": 0.3919
+      }
+    }
+  },
+  "void_deltas_by_floor": {
+    "floor_0": {
+      "a": 0,
+      "b": 12,
+      "delta": 12
+    },
+    "floor_1": {
+      "a": 0,
+      "b": 0,
+      "delta": 0
+    }
+  },
+  "traversability_3d_delta": {
+    "floor_0": {
+      "before_tiers": {
+        "clear": 6071,
+        "step_over": 773,
+        "low_clearance": 0,
+        "pushable_block": 554,
+        "blocked": 923
+      },
+      "after_tiers": {
+        "clear": 5991,
+        "step_over": 783,
+        "low_clearance": 18,
+        "pushable_block": 640,
+        "blocked": 889
+      },
+      "delta_clear_cells": -80,
+      "new_step_over_cells": 10,
+      "new_low_clearance_cells": 18,
+      "new_pushable_block_cells": 86,
+      "new_blocked_cells": -34
+    },
+    "floor_1": {
+      "before_tiers": {
+        "clear": 5887,
+        "step_over": 0,
+        "low_clearance": 0,
+        "pushable_block": 525,
+        "blocked": 1909
+      },
+      "after_tiers": {
+        "clear": 5887,
+        "step_over": 0,
+        "low_clearance": 0,
+        "pushable_block": 525,
+        "blocked": 1909
+      },
+      "delta_clear_cells": 0,
+      "new_step_over_cells": 0,
+      "new_low_clearance_cells": 0,
+      "new_pushable_block_cells": 0,
+      "new_blocked_cells": 0
+    }
+  },
+  "multifloor_connectivity_a": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1",
+      "stair_west_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "multifloor_connectivity_b": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1",
+      "stair_west_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "affected_rooms": [
+    "concourse_f0",
+    "concourse_f1",
+    "corridor_east_f0",
+    "corridor_east_f1",
+    "corridor_f0",
+    "corridor_f1",
+    "f0_n0_nurse_station",
+    "f0_n1_clinic_exam",
+    "f0_nc0_clinic_exam",
+    "f0_s0_triage_lobby",
+    "f0_s1_emergency_bay",
+    "f0_sc0_pharmacy_lab",
+    "f0_se0_emergency_bay",
+    "f0_se1_pharmacy_lab",
+    "f1_n0_nurse_station",
+    "f1_n1_inpatient_ward",
+    "f1_nc0_inpatient_ward",
+    "f1_s0_clinic_exam",
+    "f1_s1_inpatient_ward",
+    "f1_sc0_pharmacy_lab",
+    "f1_se0_inpatient_ward",
+    "f1_se1_pharmacy_lab",
+    "stair_f0",
+    "stair_f1",
+    "stair_west_f0",
+    "stair_west_f1"
+  ],
+  "unaffected_rooms": [],
+  "unaffected_rooms_discrete_diff_count": 0,
+  "causal_attribution_edges": [
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "concourse_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.5666,
+        "delta": 0.5666
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "concourse_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3137,
+        "delta": 0.3137
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_east_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.4899,
+        "delta": 0.4899
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_east_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3106,
+        "delta": 0.3106
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:light_factor",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.6724,
+        "delta": 0.6724
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:power_outage",
+      "target": "corridor_f0",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3354,
+        "delta": 0.3354
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:light_factor",
+      "target": "f0_n0_nurse_station",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_n0_nurse_station",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1729,
+        "delta": 0.1729
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:power_outage",
+      "target": "f0_n0_nurse_station",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_n1_clinic_exam",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1113,
+        "delta": 0.1113
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_nc0_clinic_exam",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1346,
+        "delta": 0.1346
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:light_factor",
+      "target": "f0_s0_triage_lobby",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_s0_triage_lobby",
+      "delta": {
+        "a": 0.0,
+        "b": 0.6386,
+        "delta": 0.6386
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:power_outage",
+      "target": "f0_s0_triage_lobby",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:light_factor",
+      "target": "f0_s1_emergency_bay",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_s1_emergency_bay",
+      "delta": {
+        "a": 0.0,
+        "b": 1.09,
+        "delta": 1.09
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:flicker",
+      "target": "f0_s1_emergency_bay",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:power_outage",
+      "target": "f0_s1_emergency_bay",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_sc0_pharmacy_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1346,
+        "delta": 0.1346
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_se0_emergency_bay",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1228,
+        "delta": 0.1228
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f0_se1_pharmacy_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1113,
+        "delta": 0.1113
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_n0_nurse_station",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0699,
+        "delta": 0.0699
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_n1_inpatient_ward",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0645,
+        "delta": 0.0645
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_nc0_inpatient_ward",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0655,
+        "delta": 0.0655
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_s0_clinic_exam",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0675,
+        "delta": 0.0675
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_s1_inpatient_ward",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0722,
+        "delta": 0.0722
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_sc0_pharmacy_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.059,
+        "delta": 0.059
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_se0_inpatient_ward",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0645,
+        "delta": 0.0645
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "f1_se1_pharmacy_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.058,
+        "delta": 0.058
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "stair_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.434,
+        "delta": 0.434
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "stair_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3347,
+        "delta": 0.3347
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:light_factor",
+      "target": "stair_west_f0",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "stair_west_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.5785,
+        "delta": 0.5785
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:power_outage",
+      "target": "stair_west_f0",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "field:smoke_density",
+      "target": "stair_west_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3919,
+        "delta": 0.3919
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_emergency_bay_medical_supply_case_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_emergency_bay_bio_waste_bin_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_emergency_bay_medical_supply_case_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_trauma_tray",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "f0_s1_emergency_bay_emergency_bay_group_er_crash_cart_iv_bottle",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s0_triage_lobby_hand_sanitizer_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s0_triage_lobby_triage_tray_5",
+      "room_id": "f0_s0_triage_lobby"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_saline_bottle_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_glove_box_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_instrument_tray_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_antiseptic_bottle_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_er_chart_4",
+      "room_id": "f0_s0_triage_lobby"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_saline_bottle_5",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_saline_bottle_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_antiseptic_bottle_4",
+      "room_id": "f0_s0_triage_lobby"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_emergency_bay_er_chart_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_glove_box_1_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_antiseptic_bottle_3_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_saline_bottle_4",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_instrument_tray_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_emergency_bay_antiseptic_bottle_4_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_0",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_1",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_4",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_5",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "slab_fulcrum_ev_0_earthquake_irregular",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "slanted_slab_ev_0_earthquake_irregular",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_0",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_0",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_1",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_2",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_2",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_3",
+      "room_id": "f0_s1_emergency_bay"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_0",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_0",
+      "room_id": "f1_s1_inpatient_ward"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
+      "effect_type": "object:spawned_debris",
+      "target": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_1",
+      "room_id": "f0_s1_emergency_bay"
+    }
+  ]
+}

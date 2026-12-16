@@ -54,6 +54,9 @@ class WorldEnv:
         self.rigid_views: dict[str, Any] = {}
         self.initial_bodies = None
         self._intervention_seq = 0
+        self._stage_only = False
+        self._curriculum_severity: float = 0.0
+        self._offline_query = None
 
         if adapter is not None:
             self.mount_agent(adapter)
@@ -91,6 +94,7 @@ class WorldEnv:
         """
         if self.stage is not None:
             raise RuntimeError("Already loaded")
+        self._stage_only = bool(stage_only)
         if self._stage_owner is not None:
             self.stage = self._stage_owner.load(self.directory)
             self.world_root = "/World/CompiledWorld"
@@ -458,3 +462,330 @@ class WorldEnv:
 
     def restore(self, snapshot):
         snapshot.restore(self)
+
+    # ==========================================================================
+    # M12 Downstream Perception-Locomotion Realtime APIs & Branch/Curriculum Ops
+    # ==========================================================================
+
+    def prim_count(self, *, world_only: bool = True) -> int:
+        """Return prim count under `self.world_root` (or entire stage if `world_only=False`)."""
+        if self.stage is None:
+            return 0
+        if world_only:
+            from pxr import Usd
+
+            root = self.stage.GetPrimAtPath(self.world_root)
+            if root and root.IsValid():
+                return sum(1 for _ in Usd.PrimRange(root))
+        return sum(1 for _ in self.stage.Traverse())
+
+    def switch_branch(
+        self,
+        branch_dir: str | Path,
+        *,
+        stage_only: bool | None = None,
+        reset_after: bool = True,
+    ) -> dict[str, Any]:
+        """Cleanly tear down the current world and load a counterfactual branch with zero Prim/stage leaks."""
+        import gc
+        from sillage.specs.scenario import ScenarioSpec
+
+        new_dir = Path(branch_dir).resolve()
+        spec_path = new_dir / "world_spec.yaml"
+        if not spec_path.is_file():
+            spec_path = new_dir / "source_spec.yaml"
+        if not spec_path.is_file():
+            raise FileNotFoundError(f"No world_spec.yaml or source_spec.yaml in {new_dir}")
+
+        use_stage_only = self._stage_only if stage_only is None else bool(stage_only)
+        saved_agents = dict(self.agents)
+        saved_primary = self.adapter
+        saved_owner = self._stage_owner
+
+        # Close active stage & drop caches cleanly
+        if self.stage is not None:
+            self.close()
+        gc.collect()
+
+        self.directory = new_dir
+        self.spec = WorldSpec.from_yaml(spec_path)
+        scenario_file = self.directory / "scenario.json"
+        self.scenario = (
+            ScenarioSpec.model_validate_json(scenario_file.read_text(encoding="utf-8"))
+            if scenario_file.is_file()
+            else ScenarioSpec(name="default", seed=self.spec.meta.seed)
+        )
+        self.agents = saved_agents
+        self.adapter = saved_primary
+        self._stage_owner = saved_owner
+        self._offline_query = None
+        self.load(stage_only=use_stage_only)
+        if reset_after:
+            self.reset()
+        return {
+            "world_id": self.spec.meta.world_id,
+            "directory": str(self.directory),
+            "prim_count": self.prim_count(),
+        }
+
+    def set_curriculum(
+        self,
+        severity: float,
+        *,
+        disaster_preset: str | None = None,
+        branch_manager: Any = None,
+        target_room_id: str | None = None,
+        seed: int | None = None,
+    ) -> dict[str, Any]:
+        """Adjust difficulty curriculum continuously (`severity ∈ [0, 1]`), live or via branch switch."""
+        sev = max(0.0, min(1.0, float(severity)))
+        self._curriculum_severity = sev
+
+        if branch_manager is not None and disaster_preset is not None:
+            br_id = f"curr_{disaster_preset}_s{int(round(sev * 100))}"
+            _, rec = branch_manager.fork_branch(
+                br_id,
+                disaster=disaster_preset,
+                severity=sev,
+                target_room_id=target_room_id,
+                seed=seed,
+                compile_usd=True,
+            )
+            info = self.switch_branch(rec.branch_dir, reset_after=True)
+            return {"mode": "branch_fork", "severity": sev, "preset": disaster_preset, **info}
+
+        # Live in-place disturbance scaling on the loaded stage/engine
+        scaled_smoke = 0
+        scaled_lights = 0
+        if self.engine is not None:
+            for z in self.engine.smoke.zones:
+                base_d = float(getattr(z, "_base_density", z.density))
+                setattr(z, "_base_density", base_d)
+                z.density = round(max(0.0, base_d * (0.25 + 1.15 * sev)), 4)
+                z.depth_beta = round(z.density * 0.65, 4)
+                scaled_smoke += 1
+            if self.stage is not None:
+                light_factor = round(max(0.10, 1.0 - 0.78 * sev), 3)
+                for rm in self.spec.structure.rooms:
+                    if rm.attributes.get("power_outage_active") or sev >= 0.65:
+                        try:
+                            self.engine.lighting.overrides[rm.room_id] = light_factor
+                            self.engine.lighting.set_room(self.stage, rm.room_id, light_factor)
+                            scaled_lights += 1
+                        except KeyError:
+                            continue
+        return {
+            "mode": "live_in_place",
+            "severity": sev,
+            "scaled_smoke_zones": scaled_smoke,
+            "scaled_lights": scaled_lights,
+        }
+
+    def _get_offline_query(self):
+        if self._offline_query is None:
+            from sillage.queries.offline import OfflineWorldQuery
+
+            self._offline_query = OfflineWorldQuery(self.directory)
+        return self._offline_query
+
+    def query_local_elevation_and_clearance_slice(
+        self,
+        xy: tuple[float, float],
+        *,
+        floor_index: int = 0,
+        radius_m: float = 1.5,
+        resolution_m: float = 0.25,
+        robot_radius_m: float = 0.20,
+    ) -> dict[str, Any]:
+        """Sample a local 2D elevation, obstacle height, headroom, and traversability slice around `xy`."""
+        from sillage.worldgen.navigation.traversability3d import classify_point_3d, point_in_floor_cutout
+        from sillage.specs.structure import contains
+        from sillage.worldgen.compiler.geometry import outline
+
+        q = self._get_offline_query()
+        fl_rooms = [r for r in self.spec.structure.rooms if r.floor_index == floor_index]
+        if not fl_rooms:
+            raise ValueError(f"Unknown floor_index={floor_index}")
+        fz = float(fl_rooms[0].elevation_z)
+        ceil_max = max(r.elevation_z + r.ceiling_height for r in fl_rooms)
+        fl_objs = [
+            o for o in q.manifest.objects if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max
+        ]
+
+        cx, cy = float(xy[0]), float(xy[1])
+        half_n = max(1, int(math.ceil(radius_m / resolution_m)))
+        n = 2 * half_n + 1
+        elev_grid: list[list[float]] = []
+        headroom_grid: list[list[float]] = []
+        tier_grid: list[list[str]] = []
+        max_obs_h = 0.0
+        max_slab_tilt_deg = 0.0
+        low_clearance_cells = 0
+
+        for iy in range(-half_n, half_n + 1):
+            e_row: list[float] = []
+            h_row: list[float] = []
+            t_row: list[str] = []
+            wy = cy + iy * resolution_m
+            for ix in range(-half_n, half_n + 1):
+                wx = cx + ix * resolution_m
+                rm = next((r for r in fl_rooms if contains(outline(r), wx, wy)), None)
+                if rm is None or point_in_floor_cutout(self.spec, rm, wx, wy, margin_m=0.0):
+                    e_row.append(round(fz - 1.0, 3))
+                    h_row.append(0.0)
+                    t_row.append("blocked")
+                    continue
+                tier, hits, headroom = classify_point_3d(
+                    wx, wy, fz, fl_objs, radius_m=robot_radius_m, use_obb_slices=True
+                )
+                obs_h = 0.0
+                for hid in hits:
+                    obj = q.objects_by_id.get(hid)
+                    if obj is not None:
+                        if obj.aabb_min[2] < fz + 0.45:
+                            obs_h = max(obs_h, max(0.0, obj.aabb_max[2] - fz))
+                        t_deg = float(
+                            obj.attributes.get(
+                                "baked_tilt_deg",
+                                max((abs(float(v)) for v in obj.attributes.get("tilt_deg", [0.0])), default=0.0),
+                            )
+                        )
+                        max_slab_tilt_deg = max(max_slab_tilt_deg, t_deg)
+                max_obs_h = max(max_obs_h, obs_h)
+                if tier == "low_clearance":
+                    low_clearance_cells += 1
+                e_row.append(round(fz + obs_h, 3))
+                h_row.append(round(float(headroom), 3))
+                t_row.append(tier)
+            elev_grid.append(e_row)
+            headroom_grid.append(h_row)
+            tier_grid.append(t_row)
+
+        return {
+            "center_xy": [round(cx, 3), round(cy, 3)],
+            "floor_index": floor_index,
+            "floor_z_m": round(fz, 4),
+            "resolution_m": resolution_m,
+            "shape_yx": [n, n],
+            "elevation_m": elev_grid,
+            "free_headroom_m": headroom_grid,
+            "traversability_tier": tier_grid,
+            "max_obstacle_height_m": round(max_obs_h, 3),
+            "max_slab_tilt_deg": round(max_slab_tilt_deg, 2),
+            "low_clearance_cells": low_clearance_cells,
+        }
+
+    def query_surface_friction_and_water(
+        self,
+        xyz: tuple[float, float, float],
+        *,
+        floor_index: int | None = None,
+    ) -> dict[str, Any]:
+        """Query floor-isolated dynamic surface friction, flood water depth & hydrodynamic drag at `xyz`."""
+        if self.engine is not None and hasattr(self.engine, "spatial_fields"):
+            return self.engine.spatial_fields.sample_water_and_drag(xyz, floor_index=floor_index)
+        from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
+
+        return SpatialFieldEngine(self.spec).sample_water_and_drag(xyz, floor_index=floor_index)
+
+    def query_door_and_elevator_states(self) -> dict[str, Any]:
+        """Query live USD door angles & modes plus elevator operational/fault states."""
+        doors: dict[str, dict[str, Any]] = {}
+        for op in self.spec.structure.openings:
+            if op.door_mode == "none" or "exterior" in op.connects:
+                continue
+            live_angle = float(op.initial_angle_deg)
+            if self.query is not None and self.stage is not None:
+                try:
+                    live_angle = round(float(self.query.door_angle(op.opening_id)), 2)
+                except Exception:
+                    pass
+            doors[op.opening_id] = {
+                "door_mode": op.door_mode,
+                "angle_deg": live_angle,
+                "connects": list(op.connects),
+                "center_xy": list(op.center_xy),
+            }
+        elevators: dict[str, dict[str, Any]] = {}
+        for ev in getattr(self.spec.structure, "elevators", ()):
+            elevators[ev.elevator_id] = {
+                "fault_mode": ev.fault_mode,
+                "fault_floor": ev.fault_floor,
+                "floor_indices": list(ev.floor_indices),
+                "operational": ev.fault_mode == "normal",
+            }
+        return {"doors": doors, "elevators": elevators}
+
+    def capture_dual_channel_rgbd(
+        self,
+        rgb: Any,
+        depth: Any,
+        *,
+        cam_pose_xyz: tuple[float, float, float] | None = None,
+        semantic_ids: Any = None,
+        instance_ids: Any = None,
+        seed: int = 0,
+    ) -> dict[str, Any]:
+        """Return synchronized clean ground-truth and disturbance-degraded RGB-D + segmentation bundle."""
+        import numpy as np
+        from sillage.worldgen.damage.operators.fire_smoke import apply_fire_sensor_degradation
+
+        clean_rgb = np.asarray(rgb, dtype=np.uint8)[..., :3].copy()
+        clean_depth = np.asarray(depth, dtype=np.float32).copy()
+
+        xyz = cam_pose_xyz or self._primary_agent_xyz() or (0.0, 0.0, 1.4)
+        rid = self.query.room_at(*xyz) if self.query is not None else self._get_offline_query().room_at(*xyz)
+        rm = next((r for r in self.spec.structure.rooms if r.room_id == rid), None)
+
+        smoke_d = 0.0
+        if self.engine is not None and hasattr(self.engine, "spatial_fields") and rid:
+            smoke_d = max(smoke_d, float(self.engine.spatial_fields.room_smoke_density.get(rid, 0.0)))
+        if rm is not None:
+            smoke_d = max(smoke_d, float(rm.attributes.get("smoke_density", 0.0)))
+        light_f = 1.0
+        if self.engine is not None and rid in self.engine.lighting.overrides:
+            light_f = float(self.engine.lighting.overrides[rid])
+        elif rm is not None:
+            light_f = float(rm.attributes.get("l2_light_factor", 1.0))
+
+        water_info = self.query_surface_friction_and_water(xyz, floor_index=rm.floor_index if rm else None)
+        fire_glow = 0.35 if any(f.channel == "fire_glow" and f.host_unit_id == rid for f in self.spec.disturbances.spatial_fields) else 0.0
+
+        deg_rgb, deg_depth, metrics = apply_fire_sensor_degradation(
+            clean_rgb,
+            clean_depth,
+            smoke_density=smoke_d,
+            light_factor=light_f,
+            fire_glow=fire_glow,
+            seed=seed,
+        )
+        # Specular standing-water depth reflection jitter on lower-half floor pixels when flooded
+        if water_info["flooded"]:
+            h = deg_depth.shape[0]
+            water_band = deg_depth[int(h * 0.55) :, :]
+            valid_w = np.isfinite(water_band) & (water_band > 0.1)
+            rng_w = np.random.default_rng(int(seed) + 919)
+            refl_mask = valid_w & (rng_w.random(size=water_band.shape) < min(0.35, water_info["water_depth_m"] * 1.6))
+            water_band[refl_mask] *= 1.35
+            metrics["water_reflection_ratio"] = round(float(np.sum(refl_mask)) / max(1, int(np.sum(valid_w))), 4)
+
+        return {
+            "clean_rgb": clean_rgb,
+            "clean_depth": clean_depth,
+            "degraded_rgb": deg_rgb,
+            "degraded_depth": deg_depth,
+            "semantic_ids": np.asarray(semantic_ids).copy() if semantic_ids is not None else None,
+            "instance_ids": np.asarray(instance_ids).copy() if instance_ids is not None else None,
+            "room_id": rid,
+            "cam_pose_xyz": [round(float(v), 4) for v in xyz],
+            "smoke_density": round(smoke_d, 4),
+            "light_factor": round(light_f, 4),
+            "water_depth_m": round(float(water_info["water_depth_m"]), 4),
+            "degradation_metrics": metrics,
+        }
+
+    def query_contact_forces(self, *, peak: bool = False) -> dict[str, list[float]]:
+        """Query per-link world contact forces (returns `{}` gracefully when no contact sensor is mounted)."""
+        if self.query is None or self.adapter is None or getattr(self.adapter, "contacts", None) is None:
+            return {}
+        return self.query.contacts(peak=peak)

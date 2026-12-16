@@ -1,0 +1,3145 @@
+{
+  "branch_a_world_id": "v2_office_lab_s12102_T1_midday_normal",
+  "branch_b_world_id": "v2_office_lab_s12102_T1_midday_composite",
+  "changed_object_count": 103,
+  "status_counts": {
+    "intact": 260,
+    "shifted": 14,
+    "scattered_from_support": 6,
+    "spawned_debris": 62,
+    "metastable_drop": 4
+  },
+  "objects": [
+    {
+      "object_id": "lt_f0_s1_open_office_archive_file_box_0",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        9.4873,
+        6.18,
+        0.142
+      ],
+      "after_center_xyz": [
+        10.3229,
+        5.1081,
+        0.142
+      ],
+      "displacement_m": 1.3591,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_archive_file_box_0",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_recycle_bin_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "trash_can",
+      "status": "shifted",
+      "before_center_xyz": [
+        14.58,
+        4.95,
+        0.212
+      ],
+      "after_center_xyz": [
+        6.3567,
+        4.7993,
+        0.212
+      ],
+      "displacement_m": 8.2247,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_recycle_bin_1",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_archive_file_box_2",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        14.56,
+        1.65,
+        0.142
+      ],
+      "after_center_xyz": [
+        12.201,
+        1.1886,
+        0.142
+      ],
+      "displacement_m": 2.4037,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_archive_file_box_2",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "displaced_by_shock"
+      }
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_archive_file_box_0",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        9.9073,
+        5.0769,
+        0.142
+      ],
+      "after_center_xyz": [
+        10.8605,
+        6.18,
+        0.142
+      ],
+      "displacement_m": 1.4578,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_archive_file_box_2",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cardboard_box",
+      "status": "shifted",
+      "before_center_xyz": [
+        14.56,
+        3.5538,
+        0.142
+      ],
+      "after_center_xyz": [
+        13.6068,
+        0.9277,
+        0.142
+      ],
+      "displacement_m": 2.7938,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": null,
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "f0_s1_open_office_open_office_group_work_desk_a_workstation_monitor",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "monitor",
+      "status": "intact",
+      "before_center_xyz": [
+        8.7926,
+        2.4512,
+        0.952
+      ],
+      "after_center_xyz": [
+        8.7926,
+        2.4512,
+        0.952
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "f0_s1_open_office_open_office_group_work_desk_a_workstation_monitor",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "f0_s1_open_office_open_office_group_work_desk_a_coffee_mug",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        8.4326,
+        2.4312,
+        0.807
+      ],
+      "after_center_xyz": [
+        8.4326,
+        2.4312,
+        0.807
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "f0_s1_open_office_open_office_group_work_desk_a_coffee_mug",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "f0_s1_open_office_open_office_group_work_desk_b_workstation_monitor",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "monitor",
+      "status": "intact",
+      "before_center_xyz": [
+        7.2626,
+        2.4512,
+        0.952
+      ],
+      "after_center_xyz": [
+        7.2626,
+        2.4512,
+        0.952
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "f0_s1_open_office_open_office_group_work_desk_b_workstation_monitor",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "f0_s1_open_office_open_office_group_work_desk_b_coffee_mug",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        6.9026,
+        2.4312,
+        0.807
+      ],
+      "after_center_xyz": [
+        6.9026,
+        2.4312,
+        0.807
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "f0_s1_open_office_open_office_group_work_desk_b_coffee_mug",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_notebook_stack_0",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        12.2337,
+        0.4,
+        0.022
+      ],
+      "after_center_xyz": [
+        14.58,
+        1.65,
+        0.022
+      ],
+      "displacement_m": 2.6585,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_notebook_stack_0",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_desk_organizer_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "box",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        6.741,
+        0.33,
+        0.052
+      ],
+      "after_center_xyz": [
+        14.65,
+        3.3,
+        0.052
+      ],
+      "displacement_m": 8.4482,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_desk_organizer_1",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_3",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cup",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        13.9958,
+        4.3559,
+        0.057
+      ],
+      "after_center_xyz": [
+        14.675,
+        4.95,
+        0.057
+      ],
+      "displacement_m": 0.9024,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_3",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_4",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "bottle",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        11.9971,
+        0.9776,
+        0.112
+      ],
+      "after_center_xyz": [
+        6.741,
+        0.3,
+        0.112
+      ],
+      "displacement_m": 5.2996,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_4",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_notebook_stack_0_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        5.252,
+        3.1436,
+        0.022
+      ],
+      "after_center_xyz": [
+        9.4873,
+        6.2,
+        0.022
+      ],
+      "displacement_m": 5.2229,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_a",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_notebook_stack_0_1",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_a",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_notebook_stack_0_2",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "book",
+      "status": "scattered_from_support",
+      "before_center_xyz": [
+        9.184,
+        4.896,
+        0.022
+      ],
+      "after_center_xyz": [
+        12.2337,
+        0.4,
+        0.022
+      ],
+      "displacement_m": 5.4327,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_notebook_stack_0_2",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_desk_organizer_1_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "box",
+      "status": "intact",
+      "before_center_xyz": [
+        14.3744,
+        2.8892,
+        0.052
+      ],
+      "after_center_xyz": [
+        14.3744,
+        2.8892,
+        0.052
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_desk_organizer_1_1",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_2",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        13.0771,
+        4.3264,
+        0.057
+      ],
+      "after_center_xyz": [
+        13.0771,
+        4.3264,
+        0.057
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_2",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_4_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        13.7369,
+        1.3439,
+        0.112
+      ],
+      "after_center_xyz": [
+        13.7369,
+        1.3439,
+        0.112
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_4_1",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_desk_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_0",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        10.5008,
+        5.5566,
+        0.057
+      ],
+      "after_center_xyz": [
+        10.5008,
+        5.5566,
+        0.057
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_0",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        5.6659,
+        2.0615,
+        0.112
+      ],
+      "after_center_xyz": [
+        5.6659,
+        2.0615,
+        0.112
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_1",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_5",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        10.4588,
+        3.6642,
+        0.057
+      ],
+      "after_center_xyz": [
+        10.4588,
+        3.6642,
+        0.057
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_5",
+        "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_work_laptop_0",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "laptop",
+      "status": "intact",
+      "before_center_xyz": [
+        4.9744,
+        0.6504,
+        0.017
+      ],
+      "after_center_xyz": [
+        4.9744,
+        0.6504,
+        0.017
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_work_laptop_0",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_notebook_stack_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "book",
+      "status": "intact",
+      "before_center_xyz": [
+        8.701,
+        5.3113,
+        0.022
+      ],
+      "after_center_xyz": [
+        8.701,
+        5.3113,
+        0.022
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_notebook_stack_1",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_2_1",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        13.7549,
+        4.8719,
+        0.057
+      ],
+      "after_center_xyz": [
+        13.7549,
+        4.8719,
+        0.057
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_2_1",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_3",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        5.2422,
+        0.9565,
+        0.112
+      ],
+      "after_center_xyz": [
+        5.2422,
+        0.9565,
+        0.112
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_3",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_desk",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_0",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        10.9183,
+        5.054,
+        0.112
+      ],
+      "after_center_xyz": [
+        10.9183,
+        5.054,
+        0.112
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_0",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_coffee_mug_2_2",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "cup",
+      "status": "intact",
+      "before_center_xyz": [
+        6.2557,
+        0.7145,
+        0.057
+      ],
+      "after_center_xyz": [
+        6.2557,
+        0.7145,
+        0.057
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_coffee_mug_2_2",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s1_open_office_thermos_flask_5",
+      "room_id_before": "f0_s1_open_office",
+      "room_id_after": "f0_s1_open_office",
+      "category": "bottle",
+      "status": "intact",
+      "before_center_xyz": [
+        5.8931,
+        2.1815,
+        0.112
+      ],
+      "after_center_xyz": [
+        5.8931,
+        2.1815,
+        0.112
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "support_broken": true,
+      "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+      "covered_by": [],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_prop_id": "lt_f0_s1_open_office_thermos_flask_5",
+        "former_supported_by": "f0_s1_open_office_workstation_addon_addon_chair",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "released_from_support"
+      }
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_pipette_tip_box_1",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "box",
+      "status": "shifted",
+      "before_center_xyz": [
+        13.6068,
+        0.8277,
+        0.047
+      ],
+      "after_center_xyz": [
+        13.6068,
+        6.28,
+        0.047
+      ],
+      "displacement_m": 5.4523,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_bench",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_lab_notebook_2",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "book",
+      "status": "shifted",
+      "before_center_xyz": [
+        9.8923,
+        2.0308,
+        0.017
+      ],
+      "after_center_xyz": [
+        13.0957,
+        5.2734,
+        0.017
+      ],
+      "displacement_m": 4.5581,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_bench",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_reagent_flask_a_3",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        10.8605,
+        6.295,
+        0.097
+      ],
+      "after_center_xyz": [
+        9.7923,
+        5.0769,
+        0.097
+      ],
+      "displacement_m": 1.6201,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_bench",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_reagent_flask_b_5",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s1_open_office",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        12.2337,
+        0.8077,
+        0.087
+      ],
+      "after_center_xyz": [
+        9.7873,
+        2.0308,
+        0.087
+      ],
+      "displacement_m": 2.7351,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_bench",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_reagent_flask_a_1",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        13.6068,
+        6.295,
+        0.097
+      ],
+      "after_center_xyz": [
+        14.0436,
+        1.4182,
+        0.097
+      ],
+      "displacement_m": 4.8963,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_reagent_cart",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_pipette_tip_box_0",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "box",
+      "status": "shifted",
+      "before_center_xyz": [
+        11.9701,
+        1.269,
+        0.047
+      ],
+      "after_center_xyz": [
+        14.2655,
+        3.6481,
+        0.047
+      ],
+      "displacement_m": 3.3058,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_stool",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_reagent_flask_b_2",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        13.2406,
+        4.6395,
+        0.087
+      ],
+      "after_center_xyz": [
+        12.2337,
+        0.8077,
+        0.087
+      ],
+      "displacement_m": 3.9619,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_wet_lab_group_lab_stool",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_reagent_flask_a_4",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "bottle",
+      "status": "shifted",
+      "before_center_xyz": [
+        10.2982,
+        2.2189,
+        0.097
+      ],
+      "after_center_xyz": [
+        10.8707,
+        2.361,
+        0.097
+      ],
+      "displacement_m": 0.5899,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_storage_shelf_addon_addon_shelf",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "lt_f0_s2_wet_lab_lab_notebook_0_1",
+      "room_id_before": "f0_s2_wet_lab",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "book",
+      "status": "shifted",
+      "before_center_xyz": [
+        10.729,
+        2.8534,
+        0.017
+      ],
+      "after_center_xyz": [
+        14.3747,
+        5.7727,
+        0.017
+      ],
+      "displacement_m": 4.6704,
+      "tilt_deg": 0.0,
+      "support_broken": false,
+      "former_supported_by": "f0_s2_wet_lab_storage_shelf_addon_addon_cabinet",
+      "covered_by": [],
+      "provenance": "life_traces"
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.991,
+        3.008,
+        3.227
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.414,
+        2.764,
+        3.0275
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.084,
+        2.517,
+        2.9355
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.967,
+        3.087,
+        2.7645
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.784,
+        4.059,
+        2.6165
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.805,
+        3.811,
+        2.449
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Ceiling",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "task_light",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.846,
+        3.208,
+        2.895
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "panel",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.718,
+        3.592,
+        2.995
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingFixture",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "ceiling_collapse_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.044,
+        0.352,
+        0.2845
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.665,
+        0.345,
+        0.6805
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.823,
+        0.351,
+        1.021
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.002,
+        0.833,
+        1.3035
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.528,
+        0.837,
+        0.3525
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.705,
+        0.44,
+        0.6975
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.127,
+        0.769,
+        1.0115
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.409,
+        0.414,
+        1.3085
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.098,
+        0.436,
+        0.3555
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.892,
+        0.652,
+        0.613
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.775,
+        0.538,
+        1.0105
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.023,
+        1.023,
+        1.3765
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.89,
+        0.316,
+        0.2835
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.613,
+        0.72,
+        0.6545
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Wall",
+        "source_material": "polyhaven/painted_plaster_wall",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "wall_breach_debris"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.642,
+        1.332,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.718,
+        0.18,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.201,
+        1.39,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.04,
+        0.265,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.985,
+        0.765,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_open_office",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.877,
+        0.325,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "slab_fulcrum_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s1_open_office",
+      "category": "rubble",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.057,
+        3.3,
+        0.382
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "slanted_slab_ev_0_earthquake_irregular",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.887,
+        3.3,
+        1.415
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/Beam",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "slanted_slab_collapse"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.056,
+        2.754,
+        3.2055
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_0",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.056,
+        2.852,
+        3.24
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.362,
+        2.736,
+        3.1965
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.582,
+        2.776,
+        3.1935
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_0_2",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.582,
+        2.903,
+        3.2805
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_0_3",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.936,
+        2.738,
+        3.179
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.008,
+        2.893,
+        3.2045
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_0",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.875,
+        2.893,
+        3.2905
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.105,
+        3.125,
+        3.1845
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.055,
+        3.414,
+        3.2005
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_1_2",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.925,
+        3.414,
+        3.2855
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_1_3",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.961,
+        3.722,
+        3.208
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.933,
+        3.757,
+        3.159
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_0",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.933,
+        3.651,
+        3.252
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.583,
+        3.744,
+        3.204
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.291,
+        3.792,
+        3.229
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_2_2",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.291,
+        3.606,
+        3.365
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_2_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.056,
+        3.775,
+        3.161
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.897,
+        3.664,
+        3.201
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_0",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.995,
+        3.664,
+        3.2395
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.992,
+        3.395,
+        3.2045
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.889,
+        3.172,
+        3.1935
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_rebar_ev_0_earthquake_irregular_3_2",
+      "room_id_after": "f1_s1_meeting_room",
+      "category": "rebar_bar",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.008,
+        3.172,
+        3.269
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_ceil_fracture_tooth_ev_0_earthquake_irregular_3_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        8.997,
+        2.921,
+        3.169
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/IrregularBreachRim",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "irregular_fracture_rim"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.969,
+        3.37,
+        2.9775
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        10.021,
+        3.358,
+        2.6825
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.54,
+        3.751,
+        3.1605
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.496,
+        3.821,
+        2.6345
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.014,
+        3.406,
+        2.9805
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_2",
+      "room_id_after": "f0_s1_open_office",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.086,
+        3.372,
+        2.807
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "m11_hanging_panel_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.444,
+        2.848,
+        3.1455
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "hanging_ceiling_collapse"
+      }
+    },
+    {
+      "object_id": "m11_dangling_cable_ev_0_earthquake_irregular_3",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "dangling_cable",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        9.504,
+        2.756,
+        2.807
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "dangling_utility_cable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        9.212,
+        3.55,
+        2.812
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        9.762,
+        3.05,
+        2.812
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_0_1",
+      "room_id_after": "f0_s1_open_office",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        9.212,
+        3.55,
+        2.812
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    },
+    {
+      "object_id": "metastable_drop_ev_0_earthquake_irregular_1_1",
+      "room_id_after": "f0_s2_wet_lab",
+      "category": "ceiling_tile",
+      "status": "metastable_drop",
+      "after_center_xyz": [
+        9.762,
+        3.05,
+        2.812
+      ],
+      "provenance": {
+        "source_world_id": "v2_office_lab_s12102_T1_midday",
+        "source_structure": "Room_f0_s1_open_office/CeilingEdge",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "secondary_drop_metastable"
+      }
+    }
+  ],
+  "door_deltas": [
+    {
+      "opening_id": "door_f0_s1_open_office",
+      "before": [
+        "closed_pushable",
+        0.0,
+        [
+          "corridor_f0",
+          "f0_s1_open_office"
+        ]
+      ],
+      "after": [
+        "open",
+        80.0,
+        [
+          "corridor_f0",
+          "f0_s1_open_office"
+        ]
+      ]
+    }
+  ],
+  "elevator_deltas": [],
+  "field_deltas_by_room": {
+    "corridor_f0": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.7309,
+        "delta": 0.7309
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "corridor_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3569,
+        "delta": 0.3569
+      }
+    },
+    "corridor_wing_f0": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.6902,
+        "delta": 0.6902
+      }
+    },
+    "corridor_wing_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.3343,
+        "delta": 0.3343
+      }
+    },
+    "f0_e0_meeting_room": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1694,
+        "delta": 0.1694
+      }
+    },
+    "f0_e1_wet_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1694,
+        "delta": 0.1694
+      }
+    },
+    "f0_n0_meeting_room": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_n1_break_lounge": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_s0_lobby": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.6952,
+        "delta": 0.6952
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_s1_open_office": {
+      "light_factor": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      },
+      "smoke_density": {
+        "a": 0.0,
+        "b": 1.09,
+        "delta": 1.09
+      },
+      "flicker": {
+        "a": false,
+        "b": true
+      },
+      "power_outage": {
+        "a": false,
+        "b": true
+      }
+    },
+    "f0_s2_wet_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      }
+    },
+    "f1_e0_wet_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0667,
+        "delta": 0.0667
+      }
+    },
+    "f1_e1_exec_office": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0642,
+        "delta": 0.0642
+      }
+    },
+    "f1_n0_wet_lab": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    "f1_n1_break_lounge": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    "f1_s0_open_office": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0757,
+        "delta": 0.0757
+      }
+    },
+    "f1_s1_meeting_room": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    "f1_s2_exec_office": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.0706,
+        "delta": 0.0706
+      }
+    },
+    "stair_f0": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.6279,
+        "delta": 0.6279
+      }
+    },
+    "stair_f1": {
+      "smoke_density": {
+        "a": 0.0,
+        "b": 0.421,
+        "delta": 0.421
+      }
+    }
+  },
+  "void_deltas_by_floor": {
+    "floor_0": {
+      "a": 0,
+      "b": 42,
+      "delta": 42
+    },
+    "floor_1": {
+      "a": 0,
+      "b": 0,
+      "delta": 0
+    }
+  },
+  "traversability_3d_delta": {
+    "floor_0": {
+      "before_tiers": {
+        "clear": 5665,
+        "step_over": 921,
+        "low_clearance": 0,
+        "pushable_block": 535,
+        "blocked": 1039
+      },
+      "after_tiers": {
+        "clear": 5549,
+        "step_over": 950,
+        "low_clearance": 36,
+        "pushable_block": 569,
+        "blocked": 1056
+      },
+      "delta_clear_cells": -116,
+      "new_step_over_cells": 29,
+      "new_low_clearance_cells": 36,
+      "new_pushable_block_cells": 34,
+      "new_blocked_cells": 17
+    },
+    "floor_1": {
+      "before_tiers": {
+        "clear": 6058,
+        "step_over": 0,
+        "low_clearance": 0,
+        "pushable_block": 533,
+        "blocked": 1569
+      },
+      "after_tiers": {
+        "clear": 6048,
+        "step_over": 10,
+        "low_clearance": 0,
+        "pushable_block": 533,
+        "blocked": 1569
+      },
+      "delta_clear_cells": -10,
+      "new_step_over_cells": 10,
+      "new_low_clearance_cells": 0,
+      "new_pushable_block_cells": 0,
+      "new_blocked_cells": 0
+    }
+  },
+  "multifloor_connectivity_a": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "multifloor_connectivity_b": {
+    "floors": [
+      0,
+      1
+    ],
+    "floors_reachable_from_f0": [
+      0,
+      1
+    ],
+    "all_floors_reachable": true,
+    "connectivity_status": "full",
+    "working_stairs": [
+      "stair_f0_to_f1"
+    ],
+    "blocked_stairs": [],
+    "working_elevators": [
+      "elev_main"
+    ],
+    "faulted_elevators": []
+  },
+  "affected_rooms": [
+    "corridor_f0",
+    "corridor_f1",
+    "corridor_wing_f0",
+    "corridor_wing_f1",
+    "f0_e0_meeting_room",
+    "f0_e1_wet_lab",
+    "f0_n0_meeting_room",
+    "f0_n1_break_lounge",
+    "f0_s0_lobby",
+    "f0_s1_open_office",
+    "f0_s2_wet_lab",
+    "f1_e0_wet_lab",
+    "f1_e1_exec_office",
+    "f1_n0_wet_lab",
+    "f1_n1_break_lounge",
+    "f1_s0_open_office",
+    "f1_s1_meeting_room",
+    "f1_s2_exec_office",
+    "stair_f0",
+    "stair_f1"
+  ],
+  "unaffected_rooms": [],
+  "unaffected_rooms_discrete_diff_count": 0,
+  "causal_attribution_edges": [
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:light_factor",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.7309,
+        "delta": 0.7309
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:power_outage",
+      "target": "corridor_f0",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3569,
+        "delta": 0.3569
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_wing_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.6902,
+        "delta": 0.6902
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "corridor_wing_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.3343,
+        "delta": 0.3343
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_e0_meeting_room",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1694,
+        "delta": 0.1694
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_e1_wet_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1694,
+        "delta": 0.1694
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:light_factor",
+      "target": "f0_n0_meeting_room",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_n0_meeting_room",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:power_outage",
+      "target": "f0_n0_meeting_room",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:light_factor",
+      "target": "f0_n1_break_lounge",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_n1_break_lounge",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:power_outage",
+      "target": "f0_n1_break_lounge",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:light_factor",
+      "target": "f0_s0_lobby",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_s0_lobby",
+      "delta": {
+        "a": 0.0,
+        "b": 0.6952,
+        "delta": 0.6952
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:power_outage",
+      "target": "f0_s0_lobby",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:light_factor",
+      "target": "f0_s1_open_office",
+      "delta": {
+        "a": 1.0,
+        "b": 0.092,
+        "delta": -0.908
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_s1_open_office",
+      "delta": {
+        "a": 0.0,
+        "b": 1.09,
+        "delta": 1.09
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:flicker",
+      "target": "f0_s1_open_office",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:power_outage",
+      "target": "f0_s1_open_office",
+      "delta": {
+        "a": false,
+        "b": true
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f0_s2_wet_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.1831,
+        "delta": 0.1831
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_e0_wet_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0667,
+        "delta": 0.0667
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_e1_exec_office",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0642,
+        "delta": 0.0642
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_n0_wet_lab",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_n1_break_lounge",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_s0_open_office",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0757,
+        "delta": 0.0757
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_s1_meeting_room",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0732,
+        "delta": 0.0732
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "f1_s2_exec_office",
+      "delta": {
+        "a": 0.0,
+        "b": 0.0706,
+        "delta": 0.0706
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "stair_f0",
+      "delta": {
+        "a": 0.0,
+        "b": 0.6279,
+        "delta": 0.6279
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "field:smoke_density",
+      "target": "stair_f1",
+      "delta": {
+        "a": 0.0,
+        "b": 0.421,
+        "delta": 0.421
+      }
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_open_office_archive_file_box_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_open_office_recycle_bin_1",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s1_open_office_archive_file_box_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_archive_file_box_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_archive_file_box_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "f0_s1_open_office_open_office_group_work_desk_a_workstation_monitor",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "f0_s1_open_office_open_office_group_work_desk_a_coffee_mug",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "f0_s1_open_office_open_office_group_work_desk_b_workstation_monitor",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "f0_s1_open_office_open_office_group_work_desk_b_coffee_mug",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_notebook_stack_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_desk_organizer_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_coffee_mug_3",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_thermos_flask_4",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_notebook_stack_0_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:scattered_from_support",
+      "target": "lt_f0_s1_open_office_notebook_stack_0_2",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_desk_organizer_1_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_coffee_mug_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_thermos_flask_4_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_coffee_mug_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_thermos_flask_1",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_coffee_mug_5",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_work_laptop_0",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_notebook_stack_1",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_coffee_mug_2_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_thermos_flask_3",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_thermos_flask_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_coffee_mug_2_2",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:intact",
+      "target": "lt_f0_s1_open_office_thermos_flask_5",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_pipette_tip_box_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_lab_notebook_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_reagent_flask_a_3",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_reagent_flask_b_5",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_reagent_flask_a_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_pipette_tip_box_0",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_reagent_flask_b_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_reagent_flask_a_4",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:shifted",
+      "target": "lt_f0_s2_wet_lab_lab_notebook_0_1",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_0",
+      "room_id": "f1_s1_meeting_room"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_1",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_2",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_3",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_4",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_tile_ev_0_earthquake_irregular_5",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_fixture_ev_0_earthquake_irregular",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "ceil_duct_ev_0_earthquake_irregular",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_0",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_1",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_2",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_3",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_4",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_5",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_6",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_7",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_8",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_9",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_10",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_11",
+      "room_id": "f0_s2_wet_lab"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_12",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "wall_rubble_ev_0_earthquake_irregular_13",
+      "room_id": "f0_s1_open_office"
+    },
+    {
+      "cause": "intervention:door_angle:door_f0_s1_open_office",
+      "effect_type": "object:spawned_debris",
+      "target": "glass_shard_ev_0_earthquake_irregular_0",
+      "room_id": "f0_s1_open_office"
+    }
+  ]
+}

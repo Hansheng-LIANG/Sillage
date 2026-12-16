@@ -1,0 +1,616 @@
+{
+  "theme": "hospital_clinic",
+  "skeleton_type": "dual_core_split",
+  "reports": {
+    "T0_morning": {
+      "level": "clean",
+      "base_props": 103,
+      "added_tabletop": 0,
+      "added_floor": 0,
+      "angled_chairs": 0,
+      "dimmed_rooms": 0,
+      "total_props": 103,
+      "density_ratio": 1.0
+    },
+    "T1_midday": {
+      "level": "lived_in",
+      "base_props": 103,
+      "added_tabletop": 101,
+      "added_floor": 48,
+      "angled_chairs": 15,
+      "dimmed_rooms": 0,
+      "total_props": 252,
+      "density_ratio": 2.447
+    },
+    "T2_evening": {
+      "level": "post_shift",
+      "removed_from_t1": 37,
+      "added_evening": 18,
+      "dimmed_rooms": 8,
+      "total_props": 233
+    }
+  },
+  "diffs": {
+    "T0_to_T1": {
+      "transition": "T0_morning->T1_midday",
+      "added_count": 149,
+      "removed_count": 0,
+      "moved_count": 0,
+      "rotated_count": 15,
+      "light_changes_count": 0,
+      "added_ids": [
+        "lt_f0_n0_nurse_station_bio_waste_bin_1",
+        "lt_f0_n0_nurse_station_label_printer_box_0",
+        "lt_f0_n0_nurse_station_med_cups_tray_0",
+        "lt_f0_n0_nurse_station_med_cups_tray_2",
+        "lt_f0_n0_nurse_station_medical_supply_case_0",
+        "lt_f0_n0_nurse_station_medical_supply_case_2",
+        "lt_f0_n0_nurse_station_nurse_coffee_0",
+        "lt_f0_n0_nurse_station_nurse_coffee_3",
+        "lt_f0_n0_nurse_station_nurse_coffee_4",
+        "lt_f0_n0_nurse_station_nurse_coffee_5",
+        "lt_f0_n0_nurse_station_shift_binder_0",
+        "lt_f0_n0_nurse_station_shift_binder_1",
+        "lt_f0_n0_nurse_station_water_bottle_1",
+        "lt_f0_n0_nurse_station_water_bottle_2",
+        "lt_f0_n0_nurse_station_water_bottle_2_1",
+        "lt_f0_n0_nurse_station_water_bottle_3",
+        "lt_f0_n1_clinic_exam_bio_waste_bin_1",
+        "lt_f0_n1_clinic_exam_clinician_mug_2",
+        "lt_f0_n1_clinic_exam_clinician_mug_4",
+        "lt_f0_n1_clinic_exam_cotton_swab_box_0",
+        "lt_f0_n1_clinic_exam_cotton_swab_box_3",
+        "lt_f0_n1_clinic_exam_exam_kit_tray_0",
+        "lt_f0_n1_clinic_exam_medical_supply_case_0",
+        "lt_f0_n1_clinic_exam_medical_supply_case_2",
+        "lt_f0_n1_clinic_exam_patient_folder_0",
+        "lt_f0_n1_clinic_exam_patient_folder_0_1",
+        "lt_f0_n1_clinic_exam_sanitizer_pump_1",
+        "lt_f0_n1_clinic_exam_sanitizer_pump_3",
+        "lt_f0_nc0_clinic_exam_bio_waste_bin_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_0",
+        "lt_f0_nc0_clinic_exam_clinician_mug_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_1_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_5",
+        "lt_f0_nc0_clinic_exam_cotton_swab_box_4",
+        "lt_f0_nc0_clinic_exam_exam_kit_tray_0",
+        "lt_f0_nc0_clinic_exam_medical_supply_case_0",
+        "lt_f0_nc0_clinic_exam_medical_supply_case_2",
+        "lt_f0_nc0_clinic_exam_patient_folder_0",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_2",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_3",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_3_1",
+        "lt_f0_s0_triage_lobby_bio_waste_bin_1",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_1",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_3",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_4",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_4_1",
+        "lt_f0_s0_triage_lobby_intake_clipboard_0",
+        "lt_f0_s0_triage_lobby_intake_clipboard_3",
+        "lt_f0_s0_triage_lobby_mask_dispenser_1",
+        "lt_f0_s0_triage_lobby_mask_dispenser_1_1",
+        "lt_f0_s0_triage_lobby_mask_dispenser_4",
+        "lt_f0_s0_triage_lobby_medical_supply_case_0",
+        "lt_f0_s0_triage_lobby_medical_supply_case_2",
+        "lt_f0_s0_triage_lobby_triage_tray_0",
+        "lt_f0_s0_triage_lobby_triage_tray_0_1",
+        "lt_f0_s0_triage_lobby_triage_tray_2",
+        "lt_f0_s0_triage_lobby_triage_tray_5",
+        "lt_f0_s0_triage_lobby_water_cup_0",
+        "lt_f0_s0_triage_lobby_water_cup_2",
+        "lt_f0_s0_triage_lobby_water_cup_2_1",
+        "lt_f0_s0_triage_lobby_water_cup_3",
+        "lt_f0_s0_triage_lobby_water_cup_5",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_3",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_3_1",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_4",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_4_1",
+        "lt_f0_s1_emergency_bay_bio_waste_bin_1",
+        "lt_f0_s1_emergency_bay_er_chart_0",
+        "lt_f0_s1_emergency_bay_er_chart_4",
+        "lt_f0_s1_emergency_bay_glove_box_1",
+        "lt_f0_s1_emergency_bay_glove_box_1_1",
+        "lt_f0_s1_emergency_bay_instrument_tray_0",
+        "lt_f0_s1_emergency_bay_instrument_tray_2",
+        "lt_f0_s1_emergency_bay_medical_supply_case_0",
+        "lt_f0_s1_emergency_bay_medical_supply_case_2",
+        "lt_f0_s1_emergency_bay_saline_bottle_0",
+        "lt_f0_s1_emergency_bay_saline_bottle_3",
+        "lt_f0_s1_emergency_bay_saline_bottle_4",
+        "lt_f0_s1_emergency_bay_saline_bottle_5",
+        "lt_f0_sc0_pharmacy_lab_bio_waste_bin_1",
+        "lt_f0_sc0_pharmacy_lab_med_carton_0",
+        "lt_f0_sc0_pharmacy_lab_med_carton_2",
+        "lt_f0_sc0_pharmacy_lab_medical_supply_case_0",
+        "lt_f0_sc0_pharmacy_lab_medical_supply_case_2",
+        "lt_f0_sc0_pharmacy_lab_pharmacy_log_1",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_a_4",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_a_4_1",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_b_0",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_b_2",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_2",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_2_1",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_4",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_4_1",
+        "lt_f0_se0_emergency_bay_bio_waste_bin_1",
+        "lt_f0_se0_emergency_bay_er_chart_1",
+        "lt_f0_se0_emergency_bay_glove_box_0",
+        "lt_f0_se0_emergency_bay_glove_box_0_1",
+        "lt_f0_se0_emergency_bay_glove_box_2",
+        "lt_f0_se0_emergency_bay_instrument_tray_0",
+        "lt_f0_se0_emergency_bay_instrument_tray_1",
+        "lt_f0_se0_emergency_bay_instrument_tray_5",
+        "lt_f0_se0_emergency_bay_medical_supply_case_0",
+        "lt_f0_se0_emergency_bay_medical_supply_case_2",
+        "lt_f0_se0_emergency_bay_saline_bottle_0",
+        "lt_f0_se0_emergency_bay_saline_bottle_1",
+        "lt_f0_se0_emergency_bay_saline_bottle_3",
+        "lt_f0_se0_emergency_bay_saline_bottle_3_1",
+        "lt_f0_se1_pharmacy_lab_bio_waste_bin_1",
+        "lt_f0_se1_pharmacy_lab_dispense_tray_0",
+        "lt_f0_se1_pharmacy_lab_dispense_tray_2",
+        "lt_f0_se1_pharmacy_lab_med_carton_1",
+        "lt_f0_se1_pharmacy_lab_med_carton_1_1",
+        "lt_f0_se1_pharmacy_lab_medical_supply_case_0",
+        "lt_f0_se1_pharmacy_lab_medical_supply_case_2",
+        "lt_f0_se1_pharmacy_lab_pharmacy_log_0",
+        "lt_f0_se1_pharmacy_lab_pharmacy_log_0_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_2",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_4",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_4_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_0",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_2",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_3",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_5",
+        "lt_f1_n0_nurse_station_bio_waste_bin_1",
+        "lt_f1_n0_nurse_station_medical_supply_case_0",
+        "lt_f1_n0_nurse_station_medical_supply_case_2",
+        "lt_f1_n1_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_n1_inpatient_ward_medical_supply_case_0",
+        "lt_f1_n1_inpatient_ward_medical_supply_case_2",
+        "lt_f1_nc0_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_nc0_inpatient_ward_medical_supply_case_0",
+        "lt_f1_nc0_inpatient_ward_medical_supply_case_2",
+        "lt_f1_s0_clinic_exam_bio_waste_bin_1",
+        "lt_f1_s0_clinic_exam_medical_supply_case_0",
+        "lt_f1_s0_clinic_exam_medical_supply_case_2",
+        "lt_f1_s1_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_s1_inpatient_ward_medical_supply_case_0",
+        "lt_f1_s1_inpatient_ward_medical_supply_case_2",
+        "lt_f1_sc0_pharmacy_lab_bio_waste_bin_1",
+        "lt_f1_sc0_pharmacy_lab_medical_supply_case_0",
+        "lt_f1_sc0_pharmacy_lab_medical_supply_case_2",
+        "lt_f1_se0_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_se0_inpatient_ward_medical_supply_case_0",
+        "lt_f1_se0_inpatient_ward_medical_supply_case_2",
+        "lt_f1_se1_pharmacy_lab_bio_waste_bin_1",
+        "lt_f1_se1_pharmacy_lab_medical_supply_case_0",
+        "lt_f1_se1_pharmacy_lab_medical_supply_case_2"
+      ],
+      "removed_ids": [],
+      "moved": [],
+      "rotated": [
+        {
+          "prop_id": "f0_n0_nurse_station_nurse_station_group_nurse_chair",
+          "delta_yaw_deg": 13.57
+        },
+        {
+          "prop_id": "f0_n0_nurse_station_workstation_addon_addon_chair",
+          "delta_yaw_deg": 17.61
+        },
+        {
+          "prop_id": "f0_n1_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 19.97
+        },
+        {
+          "prop_id": "f0_nc0_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 20.59
+        },
+        {
+          "prop_id": "f0_sc0_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 11.48
+        },
+        {
+          "prop_id": "f0_se1_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 17.42
+        },
+        {
+          "prop_id": "f1_n0_nurse_station_workstation_addon_addon_chair",
+          "delta_yaw_deg": 18.64
+        },
+        {
+          "prop_id": "f1_n1_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 20.24
+        },
+        {
+          "prop_id": "f1_nc0_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 13.05
+        },
+        {
+          "prop_id": "f1_s0_clinic_exam_exam_desk_group_doctor_chair",
+          "delta_yaw_deg": 9.72
+        },
+        {
+          "prop_id": "f1_s0_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 19.99
+        },
+        {
+          "prop_id": "f1_s1_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 9.41
+        },
+        {
+          "prop_id": "f1_sc0_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 20.24
+        },
+        {
+          "prop_id": "f1_se0_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 19.32
+        },
+        {
+          "prop_id": "f1_se1_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 15.94
+        }
+      ],
+      "light_changes": []
+    },
+    "T1_to_T2": {
+      "transition": "T1_midday->T2_evening",
+      "added_count": 18,
+      "removed_count": 37,
+      "moved_count": 0,
+      "rotated_count": 0,
+      "light_changes_count": 8,
+      "added_ids": [
+        "eve_lt_f0_n0_nurse_station_label_printer_box_2",
+        "eve_lt_f0_n0_nurse_station_water_bottle_0_1",
+        "eve_lt_f0_n0_nurse_station_water_bottle_2",
+        "eve_lt_f0_n1_clinic_exam_clinician_mug_0",
+        "eve_lt_f0_n1_clinic_exam_sanitizer_pump_1",
+        "eve_lt_f0_nc0_clinic_exam_clinician_mug_0",
+        "eve_lt_f0_nc0_clinic_exam_patient_folder_0",
+        "eve_lt_f0_nc0_clinic_exam_sanitizer_pump_2",
+        "eve_lt_f0_s1_emergency_bay_antiseptic_bottle_2",
+        "eve_lt_f0_s1_emergency_bay_glove_box_0",
+        "eve_lt_f0_s1_emergency_bay_instrument_tray_2",
+        "eve_lt_f0_s1_emergency_bay_saline_bottle_1_1",
+        "eve_lt_f0_sc0_pharmacy_lab_rx_vial_b_0",
+        "eve_lt_f0_se0_emergency_bay_antiseptic_bottle_2",
+        "eve_lt_f0_se0_emergency_bay_antiseptic_bottle_2_1",
+        "eve_lt_f0_se0_emergency_bay_saline_bottle_2",
+        "eve_lt_f0_se1_pharmacy_lab_med_carton_1",
+        "eve_lt_f0_se1_pharmacy_lab_rx_vial_a_2"
+      ],
+      "removed_ids": [
+        "lt_f0_n0_nurse_station_label_printer_box_0",
+        "lt_f0_n0_nurse_station_med_cups_tray_2",
+        "lt_f0_n0_nurse_station_medical_supply_case_2",
+        "lt_f0_n0_nurse_station_shift_binder_1",
+        "lt_f0_n0_nurse_station_water_bottle_2",
+        "lt_f0_n1_clinic_exam_cotton_swab_box_0",
+        "lt_f0_n1_clinic_exam_cotton_swab_box_3",
+        "lt_f0_n1_clinic_exam_medical_supply_case_2",
+        "lt_f0_nc0_clinic_exam_bio_waste_bin_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_0",
+        "lt_f0_nc0_clinic_exam_patient_folder_0",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_4_1",
+        "lt_f0_s0_triage_lobby_mask_dispenser_1_1",
+        "lt_f0_s0_triage_lobby_triage_tray_5",
+        "lt_f0_s0_triage_lobby_water_cup_2",
+        "lt_f0_s0_triage_lobby_water_cup_3",
+        "lt_f0_s1_emergency_bay_er_chart_0",
+        "lt_f0_s1_emergency_bay_glove_box_1",
+        "lt_f0_s1_emergency_bay_glove_box_1_1",
+        "lt_f0_s1_emergency_bay_saline_bottle_0",
+        "lt_f0_s1_emergency_bay_saline_bottle_4",
+        "lt_f0_sc0_pharmacy_lab_pharmacy_log_1",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_2",
+        "lt_f0_se0_emergency_bay_glove_box_0",
+        "lt_f0_se0_emergency_bay_saline_bottle_0",
+        "lt_f0_se1_pharmacy_lab_pharmacy_log_0",
+        "lt_f0_se1_pharmacy_lab_pharmacy_log_0_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_2",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_4_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_0",
+        "lt_f1_n1_inpatient_ward_medical_supply_case_2",
+        "lt_f1_s0_clinic_exam_medical_supply_case_2",
+        "lt_f1_s1_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_sc0_pharmacy_lab_medical_supply_case_0",
+        "lt_f1_se0_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_se1_pharmacy_lab_medical_supply_case_0",
+        "lt_f1_se1_pharmacy_lab_medical_supply_case_2"
+      ],
+      "moved": [],
+      "rotated": [],
+      "light_changes": [
+        {
+          "room_id": "f0_s0_triage_lobby",
+          "before": 1.0,
+          "after": 0.35
+        },
+        {
+          "room_id": "f0_se0_emergency_bay",
+          "before": 1.0,
+          "after": 0.37
+        },
+        {
+          "room_id": "f0_se1_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.31
+        },
+        {
+          "room_id": "f1_nc0_inpatient_ward",
+          "before": 1.0,
+          "after": 0.32
+        },
+        {
+          "room_id": "f1_s1_inpatient_ward",
+          "before": 1.0,
+          "after": 0.22
+        },
+        {
+          "room_id": "f1_sc0_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.23
+        },
+        {
+          "room_id": "f1_se0_inpatient_ward",
+          "before": 1.0,
+          "after": 0.22
+        },
+        {
+          "room_id": "f1_se1_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.33
+        }
+      ]
+    },
+    "T0_to_T2": {
+      "transition": "T0_morning->T2_evening",
+      "added_count": 130,
+      "removed_count": 0,
+      "moved_count": 0,
+      "rotated_count": 15,
+      "light_changes_count": 8,
+      "added_ids": [
+        "eve_lt_f0_n0_nurse_station_label_printer_box_2",
+        "eve_lt_f0_n0_nurse_station_water_bottle_0_1",
+        "eve_lt_f0_n0_nurse_station_water_bottle_2",
+        "eve_lt_f0_n1_clinic_exam_clinician_mug_0",
+        "eve_lt_f0_n1_clinic_exam_sanitizer_pump_1",
+        "eve_lt_f0_nc0_clinic_exam_clinician_mug_0",
+        "eve_lt_f0_nc0_clinic_exam_patient_folder_0",
+        "eve_lt_f0_nc0_clinic_exam_sanitizer_pump_2",
+        "eve_lt_f0_s1_emergency_bay_antiseptic_bottle_2",
+        "eve_lt_f0_s1_emergency_bay_glove_box_0",
+        "eve_lt_f0_s1_emergency_bay_instrument_tray_2",
+        "eve_lt_f0_s1_emergency_bay_saline_bottle_1_1",
+        "eve_lt_f0_sc0_pharmacy_lab_rx_vial_b_0",
+        "eve_lt_f0_se0_emergency_bay_antiseptic_bottle_2",
+        "eve_lt_f0_se0_emergency_bay_antiseptic_bottle_2_1",
+        "eve_lt_f0_se0_emergency_bay_saline_bottle_2",
+        "eve_lt_f0_se1_pharmacy_lab_med_carton_1",
+        "eve_lt_f0_se1_pharmacy_lab_rx_vial_a_2",
+        "lt_f0_n0_nurse_station_bio_waste_bin_1",
+        "lt_f0_n0_nurse_station_med_cups_tray_0",
+        "lt_f0_n0_nurse_station_medical_supply_case_0",
+        "lt_f0_n0_nurse_station_nurse_coffee_0",
+        "lt_f0_n0_nurse_station_nurse_coffee_3",
+        "lt_f0_n0_nurse_station_nurse_coffee_4",
+        "lt_f0_n0_nurse_station_nurse_coffee_5",
+        "lt_f0_n0_nurse_station_shift_binder_0",
+        "lt_f0_n0_nurse_station_water_bottle_1",
+        "lt_f0_n0_nurse_station_water_bottle_2_1",
+        "lt_f0_n0_nurse_station_water_bottle_3",
+        "lt_f0_n1_clinic_exam_bio_waste_bin_1",
+        "lt_f0_n1_clinic_exam_clinician_mug_2",
+        "lt_f0_n1_clinic_exam_clinician_mug_4",
+        "lt_f0_n1_clinic_exam_exam_kit_tray_0",
+        "lt_f0_n1_clinic_exam_medical_supply_case_0",
+        "lt_f0_n1_clinic_exam_patient_folder_0",
+        "lt_f0_n1_clinic_exam_patient_folder_0_1",
+        "lt_f0_n1_clinic_exam_sanitizer_pump_1",
+        "lt_f0_n1_clinic_exam_sanitizer_pump_3",
+        "lt_f0_nc0_clinic_exam_clinician_mug_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_1_1",
+        "lt_f0_nc0_clinic_exam_clinician_mug_5",
+        "lt_f0_nc0_clinic_exam_cotton_swab_box_4",
+        "lt_f0_nc0_clinic_exam_exam_kit_tray_0",
+        "lt_f0_nc0_clinic_exam_medical_supply_case_0",
+        "lt_f0_nc0_clinic_exam_medical_supply_case_2",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_2",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_3",
+        "lt_f0_nc0_clinic_exam_sanitizer_pump_3_1",
+        "lt_f0_s0_triage_lobby_bio_waste_bin_1",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_1",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_3",
+        "lt_f0_s0_triage_lobby_hand_sanitizer_4",
+        "lt_f0_s0_triage_lobby_intake_clipboard_0",
+        "lt_f0_s0_triage_lobby_intake_clipboard_3",
+        "lt_f0_s0_triage_lobby_mask_dispenser_1",
+        "lt_f0_s0_triage_lobby_mask_dispenser_4",
+        "lt_f0_s0_triage_lobby_medical_supply_case_0",
+        "lt_f0_s0_triage_lobby_medical_supply_case_2",
+        "lt_f0_s0_triage_lobby_triage_tray_0",
+        "lt_f0_s0_triage_lobby_triage_tray_0_1",
+        "lt_f0_s0_triage_lobby_triage_tray_2",
+        "lt_f0_s0_triage_lobby_water_cup_0",
+        "lt_f0_s0_triage_lobby_water_cup_2_1",
+        "lt_f0_s0_triage_lobby_water_cup_5",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_3",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_3_1",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_4",
+        "lt_f0_s1_emergency_bay_antiseptic_bottle_4_1",
+        "lt_f0_s1_emergency_bay_bio_waste_bin_1",
+        "lt_f0_s1_emergency_bay_er_chart_4",
+        "lt_f0_s1_emergency_bay_instrument_tray_0",
+        "lt_f0_s1_emergency_bay_instrument_tray_2",
+        "lt_f0_s1_emergency_bay_medical_supply_case_0",
+        "lt_f0_s1_emergency_bay_medical_supply_case_2",
+        "lt_f0_s1_emergency_bay_saline_bottle_3",
+        "lt_f0_s1_emergency_bay_saline_bottle_5",
+        "lt_f0_sc0_pharmacy_lab_bio_waste_bin_1",
+        "lt_f0_sc0_pharmacy_lab_med_carton_0",
+        "lt_f0_sc0_pharmacy_lab_med_carton_2",
+        "lt_f0_sc0_pharmacy_lab_medical_supply_case_0",
+        "lt_f0_sc0_pharmacy_lab_medical_supply_case_2",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_a_4",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_a_4_1",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_b_0",
+        "lt_f0_sc0_pharmacy_lab_rx_vial_b_2",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_2_1",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_4",
+        "lt_f0_se0_emergency_bay_antiseptic_bottle_4_1",
+        "lt_f0_se0_emergency_bay_bio_waste_bin_1",
+        "lt_f0_se0_emergency_bay_er_chart_1",
+        "lt_f0_se0_emergency_bay_glove_box_0_1",
+        "lt_f0_se0_emergency_bay_glove_box_2",
+        "lt_f0_se0_emergency_bay_instrument_tray_0",
+        "lt_f0_se0_emergency_bay_instrument_tray_1",
+        "lt_f0_se0_emergency_bay_instrument_tray_5",
+        "lt_f0_se0_emergency_bay_medical_supply_case_0",
+        "lt_f0_se0_emergency_bay_medical_supply_case_2",
+        "lt_f0_se0_emergency_bay_saline_bottle_1",
+        "lt_f0_se0_emergency_bay_saline_bottle_3",
+        "lt_f0_se0_emergency_bay_saline_bottle_3_1",
+        "lt_f0_se1_pharmacy_lab_bio_waste_bin_1",
+        "lt_f0_se1_pharmacy_lab_dispense_tray_0",
+        "lt_f0_se1_pharmacy_lab_dispense_tray_2",
+        "lt_f0_se1_pharmacy_lab_med_carton_1",
+        "lt_f0_se1_pharmacy_lab_med_carton_1_1",
+        "lt_f0_se1_pharmacy_lab_medical_supply_case_0",
+        "lt_f0_se1_pharmacy_lab_medical_supply_case_2",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_a_4",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_1",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_2",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_3",
+        "lt_f0_se1_pharmacy_lab_rx_vial_b_5",
+        "lt_f1_n0_nurse_station_bio_waste_bin_1",
+        "lt_f1_n0_nurse_station_medical_supply_case_0",
+        "lt_f1_n0_nurse_station_medical_supply_case_2",
+        "lt_f1_n1_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_n1_inpatient_ward_medical_supply_case_0",
+        "lt_f1_nc0_inpatient_ward_bio_waste_bin_1",
+        "lt_f1_nc0_inpatient_ward_medical_supply_case_0",
+        "lt_f1_nc0_inpatient_ward_medical_supply_case_2",
+        "lt_f1_s0_clinic_exam_bio_waste_bin_1",
+        "lt_f1_s0_clinic_exam_medical_supply_case_0",
+        "lt_f1_s1_inpatient_ward_medical_supply_case_0",
+        "lt_f1_s1_inpatient_ward_medical_supply_case_2",
+        "lt_f1_sc0_pharmacy_lab_bio_waste_bin_1",
+        "lt_f1_sc0_pharmacy_lab_medical_supply_case_2",
+        "lt_f1_se0_inpatient_ward_medical_supply_case_0",
+        "lt_f1_se0_inpatient_ward_medical_supply_case_2",
+        "lt_f1_se1_pharmacy_lab_bio_waste_bin_1"
+      ],
+      "removed_ids": [],
+      "moved": [],
+      "rotated": [
+        {
+          "prop_id": "f0_n0_nurse_station_nurse_station_group_nurse_chair",
+          "delta_yaw_deg": 13.57
+        },
+        {
+          "prop_id": "f0_n0_nurse_station_workstation_addon_addon_chair",
+          "delta_yaw_deg": 17.61
+        },
+        {
+          "prop_id": "f0_n1_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 19.97
+        },
+        {
+          "prop_id": "f0_nc0_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 20.59
+        },
+        {
+          "prop_id": "f0_sc0_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 11.48
+        },
+        {
+          "prop_id": "f0_se1_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 17.42
+        },
+        {
+          "prop_id": "f1_n0_nurse_station_workstation_addon_addon_chair",
+          "delta_yaw_deg": 18.64
+        },
+        {
+          "prop_id": "f1_n1_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 20.24
+        },
+        {
+          "prop_id": "f1_nc0_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 13.05
+        },
+        {
+          "prop_id": "f1_s0_clinic_exam_exam_desk_group_doctor_chair",
+          "delta_yaw_deg": 9.72
+        },
+        {
+          "prop_id": "f1_s0_clinic_exam_exam_desk_group_patient_chair",
+          "delta_yaw_deg": 19.99
+        },
+        {
+          "prop_id": "f1_s1_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 9.41
+        },
+        {
+          "prop_id": "f1_sc0_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 20.24
+        },
+        {
+          "prop_id": "f1_se0_inpatient_ward_ward_bed_group_visitor_chair",
+          "delta_yaw_deg": 19.32
+        },
+        {
+          "prop_id": "f1_se1_pharmacy_lab_pharmacy_dispense_group_pharma_chair",
+          "delta_yaw_deg": 15.94
+        }
+      ],
+      "light_changes": [
+        {
+          "room_id": "f0_s0_triage_lobby",
+          "before": 1.0,
+          "after": 0.35
+        },
+        {
+          "room_id": "f0_se0_emergency_bay",
+          "before": 1.0,
+          "after": 0.37
+        },
+        {
+          "room_id": "f0_se1_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.31
+        },
+        {
+          "room_id": "f1_nc0_inpatient_ward",
+          "before": 1.0,
+          "after": 0.32
+        },
+        {
+          "room_id": "f1_s1_inpatient_ward",
+          "before": 1.0,
+          "after": 0.22
+        },
+        {
+          "room_id": "f1_sc0_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.23
+        },
+        {
+          "room_id": "f1_se0_inpatient_ward",
+          "before": 1.0,
+          "after": 0.22
+        },
+        {
+          "room_id": "f1_se1_pharmacy_lab",
+          "before": 1.0,
+          "after": 0.33
+        }
+      ]
+    }
+  }
+}

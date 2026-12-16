@@ -1,0 +1,52 @@
+{
+  "theme": "hospital_clinic",
+  "skeleton_type": "dual_core_split",
+  "composite_preset": "composite_quake_fire",
+  "branches": {
+    "normal": {
+      "dynamic_bodies": 24,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "earthquake": {
+      "dynamic_bodies": 47,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "fire_outage": {
+      "dynamic_bodies": 24,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": {
+        "smoke_density": 1.106,
+        "light_factor": 0.089,
+        "mean_transmittance": 0.328,
+        "depth_dropout_ratio": 0.2339
+      },
+      "passed": true
+    },
+    "flood": {
+      "dynamic_bodies": 24,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": null,
+      "passed": true
+    },
+    "composite": {
+      "dynamic_bodies": 47,
+      "settle_drift_mm": 0.0,
+      "oob_count": 0,
+      "degradation_metrics": {
+        "smoke_density": 1.09,
+        "light_factor": 0.092,
+        "mean_transmittance": 0.3463,
+        "depth_dropout_ratio": 0.2191
+      },
+      "passed": true
+    }
+  }
+}

@@ -1,12 +1,14 @@
-# Empirical Verification & 6-Theme Benchmark Results
+# Empirical Verification, Benchmarks & Ablation Results (v1.0.0)
 
-All metrics below were measured in a single consistent **M9 verified batch** (`batch_20261216_131929_6b23fe9e`, **6/6 themes passing**) on **NVIDIA Isaac Sim 5.1 (PhysX + RTX + `omni.anim.people`)** on RTX 4090 GPUs using `scripts/run_all_themes_isaac.py` (`build_all` → 6× `verify_theme --sim-seconds 120` → `report`), alongside full Tier 0/1 offline verification (`107/107` passing in `pytest -q`) and independent disk-USD truth auditing (`sillage.verification.truth_audit`).
+All GPU metrics below were measured on **NVIDIA Isaac Sim 5.1 (PhysX + RTX + `omni.anim.people`)** running on NVIDIA RTX 4090 GPUs with a 50,072-entry photorealistic 3D asset & PolyHaven PBR catalog, paired with live `Qwen4-35B-A3B-FP8` (LLM/VLM) and `Hunyuan3D 2.0` (Image-to-3D) providers, plus independent disk-USD truth auditing (`sillage.verification.truth_audit`) and Tier 0/1 CPU regression testing (`pytest -q`).
 
-## 1. Full 6-Theme Parity Matrix (`L1 → L2 → L3 → L4`)
+---
 
-Every theme was generated via **empty-shell reverse inference** (`reverse_infer_from_shell=True`), partitioned into interlocking irregular wing polygons, populated with domain-specific furniture groups + large-room complementary groups (`area > 28 m²`), evolved robot-free with 6 animated SimLife actors for 120 s (real actuated hinged doors, physically colocated resource handoffs, synchronized `t = 60.0 s` / tick 3600 midpoint snapshot export & stage rollback check), and branched from the live `L2` snapshot into a **zero-relocation** (`natural_in_place=True`) sequential 4-batch PhysX floor-slab breach + corridor slanted-slab disaster with PhysX CCD, pre-freeze convergence gating, building-bounds checks, and exact continuous OBB/USD posture clearance auditing.
+## 1. Six-Theme Lifecycle Parity & Independent Disk-USD Truth Audit (`L1 → L2 → L3 → L4`)
 
-| Theme | Floors / Rooms (Irregular) | L1 Objs (Hunyuan3D) | L1 30s Drift / Door Probe / Blocked Stairs | SimLife Moving / MultiF / Elev Trips / Anim Miss | Midpoint Restore Err / Contentions / Moved / Spills | L3 Reloc / Cross-Floor Falls (Orig + Debris) / OOB / Drift | OBB Voids (Rec) / Daily→Damaged | Independent USD Audit (`Prop/Actor/Door/Pickup/L4 Isect`) / Stage Leaks |
+Measured in a single consistent batch (`batch_20261216_131929_6b23fe9e`, **6/6 themes passing**). Every theme is generated via **empty-shell reverse inference** (`reverse_infer_from_shell=True`), partitioned into interlocking irregular wing polygons, populated with domain-specific furniture + large-room complementary groups, evolved robot-free with 6 animated SimLife actors for 120 s (real actuated hinged doors, physically colocated resource handoffs, synchronized `t = 60.0 s` / tick 3600 midpoint snapshot export & rollback check), and branched in place (`natural_in_place=True`, `relocated = 0`) into a sequential 4-batch PhysX floor-slab breach + corridor slanted-slab collapse.
+
+| Theme | Floors / Rooms (Irregular) | L1 Objs (3D Gen) | L1 30 s Drift / Door Probe / Blocked Stairs | SimLife Moving / MultiF / Elev Trips / Anim Miss | Midpoint Restore Err / Contentions / Moved / Spills | L3 Reloc / Cross-Floor Falls (Orig + Debris) / OOB / Drift | OBB Voids (Rec) / Daily→Damaged | Independent USD Audit (`Prop/Actor/Door/Pickup/L4 Isect`) / Stage Leaks |
 |---|---:|---:|---|---|---|---|---|---|
 | **`hospital_clinic`** | 3F / 21 (11) | 112 (5) | **0.0 mm** / 45.0° / **0** | 6/6 · 6 · 15 · **0** | **0.0 m** / 2 / 3 / 4→4 | **0** / **18** (6+12) / **0** / **0.0 mm** | 14 (9) / **3** | **0 / 0 / 0 / 0 / 0** (0/15) · **0** |
 | **`office_lab`** | 3F / 21 (11) | 127 (6) | **0.0 mm** / 45.0° / **0** | 6/6 · 6 · 15 · **0** | **0.0 m** / 2 / 3 / 4→4 | **0** / **19** (7+12) / **0** / **0.0 mm** | 13 (24) / **3** | **0 / 0 / 0 / 0 / 0** (0/15) · **0** |
@@ -16,24 +18,90 @@ Every theme was generated via **empty-shell reverse inference** (`reverse_infer_
 | **`hotel_residence`** | 3F / 21 (11) | 97 (20) | **0.0 mm** / 45.0° / **0** | 6/6 · 6 · 15 · **0** | **0.0 m** / 3 / 3 / 6→4 | **0** / **15** (3+12) / **0** / **0.0 mm** | 17 (21) / **0** | **0 / 0 / 0 / 0 / 0** (0/15) · **0** |
 
 **Independent Re-Opened Disk-USD Truth Audit (6/6 Themes, Zero Self-Certification):**
-- **Exact `L2` Physical Snapshot Consistency**: Re-opening every exported `L2` USD stage directly against the captured `t = 60.0 s` physical snapshot (`l2_state_t60.json`) verifies **0 / 128** dynamic prop pose errors (`<= 1 mm` position, `<= 0.5°` yaw) and **0 / 36** actor orientation or floor-elevation label errors, with `0.0 m` midpoint rollback error and `0.0 m` 10 s continuation error.
-- **Actuable Hinged Doors & Physical Spatial Handoffs**: All **43 / 43** recorded door angle deltas correspond to real `UsdPhysics.RevoluteJoint` doors (`<= 1°` ledger vs USD delta; `0` phantom open-portal records). All **18 / 18** snapshot resource pickups occur physically colocated in the same room and floor (`0` cross-floor or out-of-room acquisitions).
-- **Intact Multi-Floor Connectivity & Breach Hole Queries**: **0 / 6** blocked stairs on intact `L1` buildings (`6 / 6` `all_floors_reachable = True`, including walk-up 3F `dorm_apartment`). **8 / 8** post-collapse breach/atrium cutout point queries agree with grid traversal (`unsupported/blocked`).
+- **Exact `L2` Physical Snapshot Consistency**: **0 / 128** dynamic prop pose errors (`<= 1 mm`, `<= 0.5°` yaw) and **0 / 36** actor orientation or floor-elevation label errors; `0.0 m` midpoint rollback error and `0.0 m` 10 s continuation error.
+- **Actuable Hinged Doors & Physical Spatial Handoffs**: **43 / 43** door angle deltas correspond to real `UsdPhysics.RevoluteJoint` doors (`<= 1°` ledger vs USD delta); **18 / 18** snapshot resource pickups occur physically colocated in the same room and floor.
+- **Intact Multi-Floor Connectivity & Breach Cutouts**: **0 / 6** blocked stairs (`6 / 6` `all_floors_reachable = True`, including walk-up 3F `dorm_apartment`); **8 / 8** breach/atrium cutout point queries agree with grid traversal (`unsupported/blocked`).
 - **Continuous Posture-Volume vs USD Slanted-Slab Clearance**: **90 / 90** sampled `L4` survivors pass exact continuous posture-volume intersection checks against re-opened `L3` USD collision slabs (`0 / 90` intersections).
-- **True `L1 → L2 → L3` Causal Continuity**: **5 / 6** themes (`hospital_clinic=3`, `office_lab=3`, `dorm_apartment=3`, `warehouse_factory=2`, `retail_mall=1`) directly document **12** daily-life moved/placed objects subsequently damaged in place by `L3` collapse (`relocated_props_count = 0`, `0` OOB escapes, `0.0 m` max pre-freeze residual, `0` stage cache leaks).
+- **True `L1 → L2 → L3` Causal Continuity**: **12** daily-life moved/placed objects across **5 / 6** themes are directly damaged in place by subsequent `L3` collapse (`relocated = 0`, `0` OOB escapes, `0` stage leaks).
 
-## 2. Unified 3D Spatial Disturbance Field Physical Controls
+---
 
-Measured on the 3-floor `hospital_clinic` benchmark under PhysX + RTX:
+## 2. Structural Diversity, Life-Traces & Multimodal Authoring
 
-| Spatial Field Channel | Experimental Setup | Measured Result | Isolation / Causality |
+### 2.1 Six Non-Isomorphic Multi-Floor Skeletons & Life-Traces Layer (`36` Room Roles)
+
+| Theme | Skeleton Type | Unique Topology Hash | Floors / Rooms | Base → Lived-In Props | Density Gain | Geometry Audit (Float/Clip/OOB) | 30 s PhysX Drift |
+|---|---|---|---:|---:|---:|---:|---:|
+| `hospital_clinic` | `dual_core_split` | `414fb1c0c38c31cb` | 3F / 39 | 155 → 341 | **2.20×** | **0 / 0 / 0** | **0.0 mm** (`208` dyn) |
+| `office_lab` | `l_wing` | `9d6dea01c32fe338` | 3F / 30 | 176 → 377 | **2.14×** | **0 / 0 / 0** | **0.0 mm** (`207` dyn, `T1`) |
+| `dorm_apartment` | `single_corridor` | `7c912cf89a05242b` | 3F / 21 | 97 → 225 | **2.32×** | **0 / 0 / 0** | — |
+| `warehouse_factory` | `u_courtyard` | `a46b83d73bc6bea1` | 3F / 21 | 63 → 149 | **2.37×** | **0 / 0 / 0** | — |
+| `retail_mall` | `atrium_gallery` | `d15f6215092d8f8d` | 3F / 28 | 114 → 239 | **2.10×** | **0 / 0 / 0** | — |
+| `hotel_residence` | `loop_ring` | `f41d0c00f8cebdbb` | 3F / 33 | 115 → 277 | **2.41×** | **0 / 0 / 0** | — |
+
+- **Topological Uniqueness**: **6 / 6** pairwise non-isomorphic default building graphs (`0` collisions).
+- **Multi-Timepoint Evolution (`T0_morning → T1_midday → T2_evening`)**: On `office_lab`, prop count evolves `117 → 297 → 266` (`149` added daily objects, `10` chair angle shifts, `5` evening room dimmings) with `0.0 mm` 30 s PhysX settle drift across `207` dynamic rigid bodies.
+- **Declarative Local Patch Editing (`WorldEditor`, 10 Operators)**: 8-operator composite patch on `hospital_clinic` yields **`0.0 m`** pose delta on all untouched rooms while passing post-edit stability checks.
+
+### 2.2 Multimodal World Construction Benchmarks (Floorplans, Natural Language, Few-Photo Semantic Real-to-Sim)
+
+| Input Modality | Pipeline / Providers | Benchmark Coverage | Success & QA Rate | 30 s PhysX Settle Drift |
+|---|---|---|---|---:|
+| **Floorplans (DXF / JSON / MansionWorld / ProcTHOR / Raster)** | `cad_json.py` + `floorplan_import.py` | 20 diverse multi-floor plans | **20 / 20 (100%)** USD compile & connectivity pass | — (CPU USD verified) |
+| **Natural Language + 3-Round Local Editing** | `text_architect.py` + live `Qwen4-35B-A3B-FP8` | 3 multi-floor worlds (`office_lab`, `hotel_residence`, `hospital_clinic`) × 3 edit rounds | **3 / 3 worlds**, **9 / 9 edit rounds** applied (`[1,1,1]`) | **0.000 – 0.001 mm** (`24–216` dyn) |
+| **Few-Photo Semantic Real-to-Sim** | `photo_reconstruct.py` + live `Qwen4-35B` VLM + live `Hunyuan3D 2.0` + Physics Ingest QA Gate | 3 indoor photo sets (`clinic_waiting_room`, `modern_waiting_area`, `hotel_lobby_lounge`) | **3 / 3 worlds**; 3 bespoke 3D meshes (`62k–108k` verts, `bottom_z = 0.0 m`, `convexHull+boxProxy`) | **0.0 mm** across all 3 |
+
+---
+
+## 3. Multi-Disaster Evolution & Single-Variable Counterfactual Matrix
+
+### 3.1 3-Building × 5-Branch GPU Multi-Disaster Matrix (15 Branches Forked from Live `L2_snapshot_t60`)
+
+All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and verified in Isaac Sim 5.1 (RTX + 30 s PhysX settle + independent re-opened disk-USD recon-void collision audit).
+
+| Source Building (`L2_t60`) | Branch Preset | Independent USD Recon-Void Audit (`Voids / Penetrations`) | Dynamic Bodies | 30 s PhysX Drift | OOB Escapes | Sensor Degradation (`Depth Dropout / Transmittance`) or Floor Isolation | Status |
+|---|---|---:|---:|---:|---:|---|:---:|
+| `hospital_clinic` | `normal` | — | 24 | **0.0 mm** | **0** | Clean baseline | **PASS** |
+| `hospital_clinic` | `earthquake` | **8 / 0** | 47 | **0.0 mm** | **0** | Serrated breach + slanted slab + rebar/cables | **PASS** |
+| `hospital_clinic` | `fire_outage` | — | 24 | **0.0 mm** | **0** | **23.4%** dropout / **0.328** trans. | **PASS** |
+| `hospital_clinic` | `flood` | — | 24 | **0.0 mm** | **0** | **0** upper-floor leaks (`< 1e-6 m³` vol. err) | **PASS** |
+| `hospital_clinic` | `composite_quake_fire` | **8 / 0** | 47 | **0.0 mm** | **0** | **21.9%** dropout / **0.346** trans. | **PASS** |
+| `office_lab` | `normal` | — | 29 | **0.0 mm** | **0** | Clean baseline | **PASS** |
+| `office_lab` | `earthquake` | **8 / 0** | 52 | **0.0 mm** | **0** | Serrated breach + slanted slab + rebar/cables | **PASS** |
+| `office_lab` | `fire_outage` | — | 29 | **0.0 mm** | **0** | **23.8%** dropout / **0.323** trans. | **PASS** |
+| `office_lab` | `flood` | — | 29 | **0.0 mm** | **0** | **0** upper-floor leaks (`< 1e-6 m³` vol. err) | **PASS** |
+| `office_lab` | `composite_quake_fire` | **8 / 0** | 52 | **0.0 mm** | **0** | **21.8%** dropout / **0.349** trans. | **PASS** |
+| `hotel_residence` | `normal` | — | 25 | **0.0 mm** | **0** | Clean baseline | **PASS** |
+| `hotel_residence` | `earthquake` | **2 / 0** | 48 | **0.0 mm** | **0** | Serrated breach + slanted slab + rebar/cables | **PASS** |
+| `hotel_residence` | `fire_outage` | — | 25 | **0.0 mm** | **0** | **21.9%** dropout / **0.347** trans. | **PASS** |
+| `hotel_residence` | `flood` | — | 25 | **0.0 mm** | **0** | **0** upper-floor leaks (`< 1e-6 m³` vol. err) | **PASS** |
+| `hotel_residence` | `composite_quake_flood` | **2 / 0** | 48 | **0.0 mm** | **0** | **11.7%** dropout / **0.496** trans. | **PASS** |
+
+### 3.2 Unified 3D Spatial Fields & Single-Variable Counterfactual Isolation Controls
+
+| Control / Ablation Study | Setup | Measured Result | Isolation Guarantee |
 |---|---|---|---|
-| **3D Wind Force** (`wind_force`) | 3 identical 1.2 kg boxes: inside 1F doorway field, outside 1F field, directly upstairs on 2F (same XY) — zero robot present | Inside 1F: **4.027 m** displacement; Outside 1F: **0.0 m**; Upstairs 2F: **0.0 m** | Strict 3D AABB & floor isolation |
-| **Floor-Bound Friction** (`surface_friction`) | Wet spill patch (`μ = 0.22`) applied on 2F corridor (`corridor_f1`) | 2F query `μ_s = 0.22`; 1F same-XY query `μ_s = 2.0` (dry baseline) | Zero cross-floor friction bleed |
-| **Door-Gated Smoke Diffusion** (`smoke_diffusion`) | Identical smoke source in pharmacy lab connected to 1F corridor via hinged door at `0°` (closed) vs `75°` (open) | Door `0°`: corridor density **0.040** (RGB MAE **0.098**); Door `75°`: corridor density **0.605** (RGB MAE **72.149**) | Real door angle controls optical & depth haze |
-| **Concave Window Glare** (`window_glare`) | Recessed exterior wall normal computed from true 2D room polygon | Outward normal accurately oriented on recessed walls (not bounding box) | Polygon-exact azimuth alignment |
+| **3D Wind Force** (`wind_force`) | 3 identical 1.2 kg boxes: inside 1F doorway field, outside 1F field, directly upstairs on 2F (same XY) — zero robot present | Inside 1F: **4.027 m**; Outside 1F: **0.0 m**; Upstairs 2F: **0.0 m** | Strict 3D AABB & floor isolation |
+| **Floor-Bound Friction** (`surface_friction`) | Wet spill patch (`μ = 0.22`) on 2F corridor (`corridor_f1`) | 2F query `μ_s = 0.22`; 1F same-XY query `μ_s = 2.0` | Zero cross-floor friction bleed |
+| **Door-Gated Smoke Diffusion** (`smoke_diffusion`) | Identical smoke source connected to 1F corridor via hinged door at `0°` (closed) vs `75°` (open) | Door `0°`: density **0.040** (RGB MAE **0.098**); Door `75°`: density **0.605** (RGB MAE **72.149**) | Real door angle controls optical & depth haze |
+| **Concave Window Glare** (`window_glare`) | Recessed exterior wall normal computed from true 2D room polygon | Outward normal accurately oriented on recessed walls | Polygon-exact azimuth alignment |
+| **16-Pair Counterfactual Suite** (`BranchManager`) | 5 intervention axes (`door_angle`, `power_elevator_outage`, `l2_prop_move`, `disaster_kind_severity`, `trigger_time`) + no-op repeat & isolated-room negative controls | **16 / 16 pairs PASS**; unaffected-room discrete diffs = **0**; GPU isolated-circuit negative control = **0** diffs across **17** untouched rooms | Deterministic entity RNG & zero cross-branch bleed |
 
-## 3. Visual Overview
+---
+
+## 4. Downstream Runtime Stability & Exporter Contract Benchmarks
+
+| Benchmark | Execution Tier | Measured Result |
+|---|---|---|
+| **High-Frequency `reset()` Leak Test** | Tier 1 CPU (`50×`) & Tier 2 Isaac Sim GPU (`20×` on `hospital_clinic`) | **0** `/World` Prim leaks (`5085 == 5085` on GPU), **0** stage cache leaks |
+| **Multi-Branch `switch_branch()` Stress** | Tier 1 CPU (`50×` alternating) & Tier 2 GPU (`normal → fire_outage → flood → composite → normal → fire_outage → normal`) | **0** warm-cycle Prim leaks (`5091 == 5091`, `5124 == 5124`), **0** stage leaks |
+| **Perception-Locomotion Realtime APIs** | `WorldEnv` + `IsaacLabWorldAdapter` (`elevation/clearance slice`, `friction/water`, `door/elevator`, `dual RGB-D`, `contact forces`, `set_curriculum`) | **100% pass** (CPU + GPU `13 × 13` local clearance slice & dual-channel RTX RGB-D) |
+| **Multimodal Trajectory HDF5 & 5-Family EQA JSONL** | Tier 1 CPU (`3` pre-baked bundles) + Tier 2 GPU (`episode_m12_gpu.h5`, `11.68 MB`, `6` frames `360 × 640`) | **5 / 5 EQA task families** covered, **100%** evidence ID & frame index traceability (`missing_refs = []`) |
+| **Clean Packaging, CLI & Examples** | Fresh editable install of `sillage==1.0.0`, CLI (`themes`, `inspect --diff`), examples `01..08`, full `pytest -q` | **8 / 8 examples PASS**, **`133 / 133` pytest PASS** (both repos, `0` sync drift, `0` privacy leaks) |
+
+---
+
+## 5. Visual Overview
 
 ### Multi-Theme Worlds, Living Occupants & Causal Collapse
 ![Sillage Overview](assets/fig1-sillage.jpg)
@@ -41,11 +109,17 @@ Measured on the 3-floor `hospital_clinic` benchmark under PhysX + RTX:
 ### Single-Building Lifecycle (`L1 → L2 → L3 → L4`)
 ![Single-Building Lifecycle](assets/fig2-lifecycle.jpg)
 
-### Whole-Building Modularity & Irregular Multi-Floor Blueprints
-![Whole-Building Modularity](assets/whole_building_modularity.jpg)
+### Six Non-Isomorphic Multi-Floor Skeletons & Architectural Details
+![Six Non-Isomorphic Skeletons](assets/m10_six_skeletons_overview.jpg)
 
-### Six Functional Themes (36 Room Roles)
-![Six Themes Showcase](assets/six_themes_showcase.jpg)
+### Multi-Timepoint Life-Traces Evolution (`T0_morning → T1_midday → T2_evening`)
+![Multi-Timepoint Life Traces](assets/m10_life_traces_t0_t1_t2.jpg)
 
-### Robot-Free SimLife Occupants & Door-Gated 3D Smoke Diffusion
-![Living World & Spatial Fields](assets/living_world_simlife.jpg)
+### Few-Photo Semantic Real-to-Sim Reconstruction (VLM + Image-to-3D + Physics QA)
+![Photo Semantic Real-to-Sim](assets/m10_photo_real2sim_overview.jpg)
+
+### 3-Building × 5-Branch Multi-Disaster Matrix (Normal / Earthquake / Fire+Outage / Flood / Composite)
+![Multi-Disaster 3x5 Matrix](assets/m11_multi_disaster_matrix_3x5.jpg)
+
+### Dual-Channel Sensor Degradation Pairs (Clean RGB vs Fire/Smoke/Outage Degraded RGB)
+![Dual-Channel Sensor Degradation](assets/m11_sensor_degradation_pairs.jpg)

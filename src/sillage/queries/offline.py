@@ -198,6 +198,150 @@ class OfflineWorldQuery:
         q_other = other if isinstance(other, OfflineWorldQuery) else OfflineWorldQuery(other)
         return diff_loaded_branches(self, q_other, resolution_m=resolution_m)
 
+    def diff_states(
+        self,
+        other: "OfflineWorldQuery | str | Path",
+        *,
+        resolution_m: float = 0.20,
+    ) -> dict[str, Any]:
+        """Compare this world snapshot against another timepoint snapshot (`T0->T1`, `L1->L2`, `L2->L3`)."""
+        q_other = other if isinstance(other, OfflineWorldQuery) else OfflineWorldQuery(other)
+        return diff_loaded_worlds(self, q_other, resolution_m=resolution_m)
+
+    def query_reachability(
+        self,
+        start_xy: tuple[float, float],
+        goal_xy: tuple[float, float],
+        *,
+        posture: str = "standing",
+        floor_index: int = 0,
+        resolution_m: float = 0.20,
+    ) -> dict[str, Any]:
+        """Posture-aware 3D reachability query (`standing`, `step_over`, `crouch`, `quadruped_low`, `prone`, `push`)."""
+        res = self.path_3d(start_xy, goal_xy, floor_index=floor_index, resolution_m=resolution_m)
+        p = str(posture).lower()
+        req = res.get("required_tier", "blocked")
+        allowed_by_posture = {
+            "standing": {"clear"},
+            "step_over": {"clear", "step_over"},
+            "crouch": {"clear", "step_over", "low_clearance"},
+            "quadruped_low": {"clear", "step_over", "low_clearance"},
+            "prone": {"clear", "step_over", "low_clearance"},
+            "push": {"clear", "step_over", "low_clearance", "pushable_block"},
+        }
+        allowed = allowed_by_posture.get(p, {"clear"})
+        reachable = req in allowed
+        return {
+            "posture": posture,
+            "floor_index": floor_index,
+            "start_xy": [round(float(start_xy[0]), 3), round(float(start_xy[1]), 3)],
+            "goal_xy": [round(float(goal_xy[0]), 3), round(float(goal_xy[1]), 3)],
+            "reachable": reachable,
+            "required_tier": req,
+            "path_length_m": res.get("path_length_m"),
+            "blocking_objects": res.get("blocking_objects", []),
+            "tiers": res.get("tiers", {}),
+        }
+
+    def query_visibility(
+        self,
+        cam_pose_xyz: tuple[float, float, float],
+        lookat_xyz: tuple[float, float, float],
+        *,
+        fov_deg: float = 78.0,
+        max_range_m: float = 14.0,
+    ) -> dict[str, Any]:
+        """Offline frustum + line-of-sight AABB occlusion visibility query with smoke attenuation."""
+        cx, cy, cz = [float(v) for v in cam_pose_xyz]
+        lx, ly, lz = [float(v) for v in lookat_xyz]
+        fx, fy, fz = lx - cx, ly - cy, lz - cz
+        fnorm = max(math.sqrt(fx * fx + fy * fy + fz * fz), 1e-6)
+        fx, fy, fz = fx / fnorm, fy / fnorm, fz / fnorm
+        cos_half_fov = math.cos(math.radians(max(10.0, min(160.0, float(fov_deg))) * 0.5))
+
+        cam_room = self.room_at(cx, cy, cz)
+        fields = _room_field_summary(self.spec)
+        smoke_d = float(fields.get(cam_room, {}).get("smoke_density", 0.0)) if cam_room else 0.0
+
+        # Precompute candidate objects within frustum & range
+        in_frustum: list[tuple[float, ObjectGroundTruth, tuple[float, float, float]]] = []
+        for o in self.manifest.objects:
+            if o.attributes.get("visual_only"):
+                continue
+            oc = _aabb_center(o)
+            vx, vy, vz = oc[0] - cx, oc[1] - cy, oc[2] - cz
+            dist = math.sqrt(vx * vx + vy * vy + vz * vz)
+            if dist < 0.05 or dist > max_range_m:
+                continue
+            dot = (vx * fx + vy * fy + vz * fz) / dist
+            if dot >= cos_half_fov:
+                in_frustum.append((dist, o, oc))
+
+        in_frustum.sort(key=lambda t: t[0])
+
+        def _ray_hits_aabb(
+            p0: tuple[float, float, float],
+            p1: tuple[float, float, float],
+            bmin: tuple[float, float, float],
+            bmax: tuple[float, float, float],
+        ) -> bool:
+            tmin, tmax = 0.02, 0.96
+            for i in range(3):
+                d = p1[i] - p0[i]
+                if abs(d) < 1e-8:
+                    if p0[i] < bmin[i] or p0[i] > bmax[i]:
+                        return False
+                else:
+                    t1 = (bmin[i] - p0[i]) / d
+                    t2 = (bmax[i] - p0[i]) / d
+                    if t1 > t2:
+                        t1, t2 = t2, t1
+                    tmin = max(tmin, t1)
+                    tmax = min(tmax, t2)
+                    if tmin > tmax:
+                        return False
+            return tmin <= tmax
+
+        visible_ids: list[str] = []
+        occluded_by: dict[str, list[str]] = {}
+        for idx, (dist, obj, oc) in enumerate(in_frustum):
+            # Check occlusion by closer objects or covering debris
+            blockers: list[str] = []
+            for d_prev, prev_o, _ in in_frustum[:idx]:
+                if prev_o.object_id == obj.object_id:
+                    continue
+                if _ray_hits_aabb((cx, cy, cz), oc, prev_o.aabb_min, prev_o.aabb_max):
+                    blockers.append(prev_o.object_id)
+            buried = _is_buried(obj, self.manifest.objects)
+            for b_id in buried:
+                if b_id not in blockers:
+                    blockers.append(b_id)
+            if blockers:
+                occluded_by[obj.object_id] = blockers
+            else:
+                visible_ids.append(obj.object_id)
+
+        est_trans = round(math.exp(-smoke_d * 0.42 * min(max_range_m, 4.0)), 4) if smoke_d > 1e-4 else 1.0
+        return {
+            "cam_pose_xyz": [round(cx, 3), round(cy, 3), round(cz, 3)],
+            "lookat_xyz": [round(lx, 3), round(ly, 3), round(lz, 3)],
+            "room_id": cam_room,
+            "smoke_density": round(smoke_d, 4),
+            "estimated_transmittance_4m": est_trans,
+            "visible_object_ids": visible_ids,
+            "occluded_object_ids": sorted(occluded_by.keys()),
+            "occluded_by": occluded_by,
+        }
+
+    def query_object_history(
+        self,
+        prop_id: str,
+        timeline_dirs: list[str | Path] | None = None,
+    ) -> dict[str, Any]:
+        """Track one object's poses, room membership, support & provenance across timeline snapshots."""
+        dirs = [self.world_dir] if not timeline_dirs else list(timeline_dirs)
+        return query_object_history(prop_id, dirs)
+
 
 def diff_worlds(
     intact_dir: str | Path,
@@ -605,3 +749,53 @@ def diff_branches(
         OfflineWorldQuery(branch_b_dir),
         resolution_m=resolution_m,
     )
+
+
+def query_object_history(
+    prop_id: str,
+    timeline_dirs: list[str | Path],
+) -> dict[str, Any]:
+    """Track one object's full lifecycle across an ordered sequence of compiled world snapshots."""
+    states: list[dict[str, Any]] = []
+    prev_center: tuple[float, float, float] | None = None
+    total_disp = 0.0
+
+    for idx, d in enumerate(timeline_dirs):
+        q = OfflineWorldQuery(d)
+        obj = q.objects_by_id.get(prop_id)
+        if obj is None:
+            states.append(
+                {
+                    "step_index": idx,
+                    "world_id": q.spec.meta.world_id,
+                    "world_dir": str(Path(d)),
+                    "present": False,
+                }
+            )
+            continue
+        c = _aabb_center(obj)
+        step_disp = round(math.dist(prev_center, c), 4) if prev_center is not None else 0.0
+        total_disp += step_disp
+        prev_center = c
+        states.append(
+            {
+                "step_index": idx,
+                "world_id": q.spec.meta.world_id,
+                "world_dir": str(Path(d)),
+                "present": True,
+                "room_id": q.room_at(*c) or obj.room_id,
+                "category": obj.category,
+                "center_xyz": [round(v, 4) for v in c],
+                "step_displacement_m": step_disp,
+                "supported_by": obj.attributes.get("supported_by"),
+                "buoyant_displaced": bool(obj.attributes.get("buoyant_displaced", False)),
+                "provenance": obj.attributes.get("provenance"),
+            }
+        )
+
+    return {
+        "object_id": prop_id,
+        "snapshot_count": len(states),
+        "total_displacement_m": round(total_disp, 4),
+        "timeline": states,
+    }

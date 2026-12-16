@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sillage"
-version = "0.1.0"
-description = "Sillage: Living Multi-Floor OpenUSD Worlds & Causal Pre/Post-Disaster Data Infrastructure for Embodied AI"
+version = "1.0.0"
+description = "Sillage: Living Multi-Floor OpenUSD Worlds, Multimodal Authoring & Multi-Disaster Counterfactual Infrastructure for Embodied AI"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ keywords = [
     "search-and-rescue",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
