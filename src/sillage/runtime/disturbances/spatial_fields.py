@@ -110,6 +110,7 @@ class SpatialFieldEngine:
                         "friction_static": float(ev.friction_static if ev.friction_static is not None else 0.30),
                         "friction_dynamic": float(ev.friction_dynamic if ev.friction_dynamic is not None else 0.22),
                         "active": True,
+                        "has_runtime_collider": True,
                     },
                 )
 
@@ -162,6 +163,7 @@ class SpatialFieldEngine:
             "friction_static": float(spill_rec.get("friction_static", 0.22)),
             "friction_dynamic": float(spill_rec.get("friction_dynamic", 0.18)),
             "active": True,
+            "has_runtime_collider": False,
         }
         if stage is not None:
             try:
@@ -177,6 +179,12 @@ class SpatialFieldEngine:
                     xf.AddScaleOp().Set(Gf.Vec3f(max(0.1, x1 - x0), max(0.1, y1 - y0), 0.004))
                 else:
                     UsdGeom.Imageable(prim).MakeVisible()
+                    xf = UsdGeom.Xformable(prim)
+                    for op in xf.GetOrderedXformOps():
+                        if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                            op.Set(Gf.Vec3d(0.5 * (x0 + x1), 0.5 * (y0 + y1), z_surf + 0.002))
+                        elif op.GetOpType() == UsdGeom.XformOp.TypeScale:
+                            op.Set(Gf.Vec3f(max(0.1, x1 - x0), max(0.1, y1 - y0), 0.004))
             except Exception:
                 pass
 
@@ -186,9 +194,13 @@ class SpatialFieldEngine:
         *,
         stage: Any = None,
         world_root: str = "/World",
+        remove: bool = False,
     ) -> None:
         if spill_id in self.friction_patches:
-            self.friction_patches[spill_id]["active"] = False
+            if remove:
+                self.friction_patches.pop(spill_id, None)
+            else:
+                self.friction_patches[spill_id]["active"] = False
         if stage is not None:
             try:
                 from pxr import UsdGeom
@@ -379,14 +391,106 @@ class SpatialFieldEngine:
     def restore(self, data: dict[str, Any], stage: Any = None, world_root: str = "/World") -> None:
         if not data:
             return
-        self.friction_patches = deepcopy(data.get("friction_patches", self.friction_patches))
+        prev_patches = dict(self.friction_patches)
+        self.friction_patches = deepcopy(data.get("friction_patches", {}))
         self.room_smoke_density = deepcopy(data.get("room_smoke_density", self.room_smoke_density))
         self._last_diffusion_t = float(data.get("last_diffusion_t", 0.0))
         self._active_wind_bodies = set(data.get("active_wind_bodies", []))
         if stage is not None:
+            # Hide any dynamic spills created after the snapshot
+            for sid in set(prev_patches) - set(self.friction_patches):
+                self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root)
+            try:
+                from pxr import UsdGeom
+
+                phys_root = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides")
+                if phys_root and phys_root.IsValid():
+                    for prim in phys_root.GetChildren():
+                        name = prim.GetName()
+                        if name.startswith("live_spill_"):
+                            p_rec = self.friction_patches.get(name)
+                            if p_rec is None or not p_rec.get("active", True):
+                                UsdGeom.Imageable(prim).MakeInvisible()
+                            else:
+                                UsdGeom.Imageable(prim).MakeVisible()
+            except Exception:
+                pass
             for sid, patch in self.friction_patches.items():
                 if not patch.get("active", True):
                     self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root)
+                else:
+                    # Re-ensure visible if prim already exists on stage
+                    try:
+                        from pxr import UsdGeom
+
+                        prim = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides/{sid}")
+                        if prim and prim.IsValid():
+                            UsdGeom.Imageable(prim).MakeVisible()
+                    except Exception:
+                        pass
+
+
+def evaluate_wheel_friction_patches(
+    wheel_pos_xyz: Any,
+    spec: WorldSpec,
+    *,
+    spatial_fields: SpatialFieldEngine | None = None,
+    wheel_radius_m: float = 0.081,
+) -> tuple[Any, Any]:
+    """Evaluate per-wheel floor-isolated static contact patches vs dynamic query friction patches.
+
+    Returns `(on_compiled_patch, on_query_friction_patch)` as boolean numpy arrays of shape `(N,)`.
+    """
+    import numpy as np
+
+    pos_np = np.asarray(wheel_pos_xyz, dtype=np.float64)
+    n_wheels = pos_np.shape[0]
+    wheel_bottom_z = pos_np[:, 2] - float(wheel_radius_m)
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+
+    def _patch_z(ev: Any) -> float:
+        if ev.room_id and ev.room_id in rooms_by_id:
+            return float(rooms_by_id[ev.room_id].elevation_z)
+        if ev.bounds_xy:
+            (x0, y0), (x1, y1) = ev.bounds_xy
+            cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            for r in spec.structure.rooms:
+                if ev.floor_index is not None and r.floor_index != ev.floor_index:
+                    continue
+                (rx0, ry0), (rx1, ry1) = r.bounds_xy
+                if rx0 <= cx <= rx1 and ry0 <= cy <= ry1:
+                    return float(r.elevation_z)
+        return float((ev.floor_index or 0) * 3.36)
+
+    patch = np.zeros(n_wheels, dtype=bool)
+    for ev in spec.disturbances.physics_forces:
+        if ev.kind == "friction_patch" and ev.bounds_xy:
+            (a, b), (c, g) = ev.bounds_xy
+            z_surf = _patch_z(ev)
+            patch |= (
+                (pos_np[:, 0] >= a)
+                & (pos_np[:, 0] <= c)
+                & (pos_np[:, 1] >= b)
+                & (pos_np[:, 1] <= g)
+                & (wheel_bottom_z >= z_surf - 0.15)
+                & (wheel_bottom_z <= z_surf + 0.25)
+            )
+
+    query_patch = patch.copy()
+    if spatial_fields is not None:
+        for sp in getattr(spatial_fields, "friction_patches", {}).values():
+            if not sp.get("active", True):
+                continue
+            b0, b1 = sp["bounds_xyz"]
+            query_patch |= (
+                (pos_np[:, 0] >= float(b0[0]))
+                & (pos_np[:, 0] <= float(b1[0]))
+                & (pos_np[:, 1] >= float(b0[1]))
+                & (pos_np[:, 1] <= float(b1[1]))
+                & (wheel_bottom_z >= float(b0[2]) - 0.10)
+                & (wheel_bottom_z <= float(b1[2]) + 0.10)
+            )
+    return patch, query_patch
 
 
 def resolve_window_glare_field(

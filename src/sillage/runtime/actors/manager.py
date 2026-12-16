@@ -256,6 +256,7 @@ class ActorManager:
             )) or in_elev_zone
             grid = self._grid_for(st.z)
             gate = None if on_stair else goals.get(actor.actor_id)
+            owner = False
             if gate:
                 (tx, ty), owner = gate
             elif not on_stair and not actor.routine:
@@ -269,6 +270,21 @@ class ActorManager:
                         break
                     st.wp_idx += st.direction
                     tx, ty, tz = nxt
+            # Advance routine waypoints even while crossing a doorway as portal owner so
+            # the synthetic portal exit point never overshoots a doorway waypoint.
+            if actor.routine and gate and owner and not ev_hold and len(pts_3d) > 1:
+                awx, awy, awz = pts_3d[st.wp_idx]
+                if (
+                    math.hypot(awx - st.x, awy - st.y) < max(0.32, actor.speed_mps * dt * 1.5)
+                    and abs(awz - st.z) <= 0.15
+                ):
+                    st.z = awz
+                    dwell = float(actor.dwell_by_wp.get(st.wp_idx, 0.0))
+                    if dwell > 0.0:
+                        st.pause_until_s = sim_time_s + dwell
+                        st.activity = actor.activity_by_wp.get(st.wp_idx, "dwell")
+                        st.stops_completed += 1
+                    st.wp_idx = (st.wp_idx + 1) % len(pts_3d)
             dx, dy = tx - st.x, ty - st.y
             dist_wp = math.hypot(dx, dy)
             if (

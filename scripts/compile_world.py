@@ -58,12 +58,7 @@ PRESETS: tuple[DisturbancePreset, ...] = (
 
 
 def main() -> None:
-    root = Path(
-        os.environ.get(
-            "DATA_INFRA_ROOT",
-            str(Path.home() / ".cache" / "sillage" / "assets"),
-        )
-    )
+    root = Path(os.environ.get("DATA_INFRA_ROOT", str(Path.cwd() / "data_infra")))
     p = argparse.ArgumentParser(
         description="Compile single or batch WorldSpecs into OpenUSD World Bundles."
     )

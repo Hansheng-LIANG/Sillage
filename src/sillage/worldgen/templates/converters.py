@@ -19,7 +19,7 @@ import numpy as np
 
 from .schema import FloorplanTemplate, TemplateOpening, TemplateRoom
 
-# Mapping from CubiCasa5k space class names to Sillage ROOM_PROFILES types
+# Mapping from CubiCasa5k space class names to Code-as-World ROOM_PROFILES types
 CUBICASA_TYPE_MAP: dict[str, str] = {
     "livingroom": "living_room",
     "living": "living_room",

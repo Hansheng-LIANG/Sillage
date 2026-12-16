@@ -333,9 +333,9 @@ def _create_box_mesh(
         UsdShade.MaterialBindingAPI.Apply(prim).Bind(visual_mat)
     if collider:
         UsdPhysics.CollisionAPI.Apply(prim)
+        mesh_col = UsdPhysics.MeshCollisionAPI.Apply(prim)
+        mesh_col.CreateApproximationAttr("boundingCube")
         if dynamic_mass_kg is not None:
-            mesh_col = UsdPhysics.MeshCollisionAPI.Apply(prim)
-            mesh_col.CreateApproximationAttr("convexHull")
             UsdPhysics.RigidBodyAPI.Apply(prim)
             mass_api = UsdPhysics.MassAPI.Apply(prim)
             mass_api.CreateMassAttr(float(dynamic_mass_kg))

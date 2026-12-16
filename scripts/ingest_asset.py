@@ -6,7 +6,7 @@ Examples:
   python3 scripts/server/ingest_asset.py \
       --input /path/to/monitor.glb --category medical_monitor --height-m 1.45
 
-  # Generate via local Hunyuan3D 2.0 API server (local GPU server)
+  # Generate via local Hunyuan3D 2.0 API server on 4090-3
   python3 scripts/server/ingest_asset.py \
       --provider hunyuan3d --prompt "modern hospital vital signs monitor on wheeled stand" \
       --category medical_monitor --height-m 1.45 --asset-name vital_monitor_01
@@ -45,12 +45,7 @@ def main():
     p.add_argument("--registry", type=Path, default=None)
     args = p.parse_args()
 
-    data_root = Path(
-        os.environ.get(
-            "DATA_INFRA_ROOT",
-            str(Path.home() / ".cache" / "sillage" / "assets"),
-        )
-    )
+    data_root = Path(os.environ.get("DATA_INFRA_ROOT", str(Path.cwd() / "data_infra")))
     out_root = args.out_root or (data_root / "assets" / "gen3d")
     registry_path = args.registry or (data_root / "assets" / "registry" / "asset_index.json")
 

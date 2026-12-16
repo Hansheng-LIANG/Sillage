@@ -62,11 +62,14 @@ def _build_actors_layer(
             used_person_ids.add(entry.asset_id)
         prim_path = f"/World/Actors/{actor.actor_id}"
         x0, y0 = actor.waypoints_xy[0] if actor.waypoints_xy else (2.5, 2.5)
-        yaw = 0.0
-        if len(actor.waypoints_xy) >= 2:
+        if actor.initial_yaw_rad is not None:
+            yaw = float(actor.initial_yaw_rad)
+        elif len(actor.waypoints_xy) >= 2:
             yaw = math.atan2(
                 actor.waypoints_xy[1][1] - y0, actor.waypoints_xy[1][0] - x0
             )
+        else:
+            yaw = 0.0
 
         xf = UsdGeom.Xform.Define(stage, prim_path)
         xf.AddTranslateOp().Set(Gf.Vec3d(x0, y0, float(actor.elevation_z)))
@@ -79,6 +82,15 @@ def _build_actors_layer(
         xf.GetPrim().SetCustomDataByKey("animation", actor.animation)
         xf.GetPrim().SetCustomDataByKey("floor_index", int(actor.floor_index))
         xf.GetPrim().SetCustomDataByKey("elevation_z", float(actor.elevation_z))
+        xf.GetPrim().SetCustomDataByKey("initial_yaw_rad", float(yaw))
+        if actor.transit_zone is not None:
+            xf.GetPrim().SetCustomDataByKey("transit_zone", str(actor.transit_zone))
+        if actor.transit_facility_id is not None:
+            xf.GetPrim().SetCustomDataByKey("transit_facility_id", str(actor.transit_facility_id))
+        if actor.transit_from_floor is not None:
+            xf.GetPrim().SetCustomDataByKey("transit_from_floor", int(actor.transit_from_floor))
+        if actor.transit_to_floor is not None:
+            xf.GetPrim().SetCustomDataByKey("transit_to_floor", int(actor.transit_to_floor))
         xf.GetPrim().SetCustomDataByKey("avoid_robot", bool(actor.avoid_robot))
         xf.GetPrim().SetCustomDataByKey("speed_mps", float(actor.speed_mps))
         xf.GetPrim().SetCustomDataByKey(

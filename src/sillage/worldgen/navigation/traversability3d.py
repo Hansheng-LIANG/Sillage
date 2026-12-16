@@ -25,6 +25,46 @@ TIER_COST = {
 }
 
 
+def room_floor_cutouts(
+    spec: WorldSpec,
+    room: RoomSpec,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Collect all floor cutouts (atria, breach holes, stairwells) belonging to `room`."""
+    cutouts: list[tuple[tuple[float, float], tuple[float, float]]] = []
+
+    def _add(raw: Any) -> None:
+        if raw is None:
+            return
+        b = raw["bounds_xy"] if isinstance(raw, dict) else raw
+        cutouts.append(((float(b[0][0]), float(b[0][1])), (float(b[1][0]), float(b[1][1]))))
+
+    for fc in room.attributes.get("floor_cutouts", []):
+        _add(fc)
+    if room.attributes.get("floor_cutout_xy") is not None:
+        _add(room.attributes["floor_cutout_xy"])
+    if room.attributes.get("damage", {}).get("floor_hole") is not None:
+        _add(room.attributes["damage"]["floor_hole"])
+    for tr in spec.structure.elevation_transitions:
+        if tr.to_room == room.room_id and tr.floor_cutout_xy is not None:
+            _add(tr.floor_cutout_xy)
+    return cutouts
+
+
+def point_in_floor_cutout(
+    spec: WorldSpec,
+    room: RoomSpec,
+    x: float,
+    y: float,
+    *,
+    margin_m: float = 0.0,
+) -> bool:
+    """Return True if `(x, y)` (expanded by `margin_m`) intersects any floor opening in `room`."""
+    for (x0, y0), (x1, y1) in room_floor_cutouts(spec, room):
+        if x0 - margin_m <= x <= x1 + margin_m and y0 - margin_m <= y <= y1 + margin_m:
+            return True
+    return False
+
+
 def _room_at_floor(rooms: list[RoomSpec], x: float, y: float, floor_index: int) -> RoomSpec | None:
     for r in rooms:
         if r.floor_index != floor_index:
@@ -32,6 +72,135 @@ def _room_at_floor(rooms: list[RoomSpec], x: float, y: float, floor_index: int) 
         if contains(outline(r), x, y):
             return r
     return None
+
+
+_OBB_EDGES: tuple[tuple[int, int], ...] = (
+    (0, 1), (1, 3), (3, 2), (2, 0),
+    (4, 5), (5, 7), (7, 6), (6, 4),
+    (0, 4), (1, 5), (2, 6), (3, 7),
+)
+
+
+def _extract_obb_corners(
+    obj: ObjectGroundTruth,
+) -> tuple[list[tuple[float, float, float]], float, float] | None:
+    """Return 8 world-space corners and `(z_min, z_max)` for an OBB object, or None if unavailable."""
+    bmat = obj.attributes.get("baked_matrix")
+    if not bmat or len(bmat) != 16:
+        return None
+    r0 = (float(bmat[0]), float(bmat[1]), float(bmat[2]))
+    r1 = (float(bmat[4]), float(bmat[5]), float(bmat[6]))
+    r2 = (float(bmat[8]), float(bmat[9]), float(bmat[10]))
+    tx, ty, tz = float(bmat[12]), float(bmat[13]), float(bmat[14])
+
+    # Only need OBB path when rotated/tilted beyond tiny numerical noise
+    if abs(r2[2]) > 0.999 and abs(r0[1]) < 1e-3 and abs(r1[0]) < 1e-3:
+        return None
+
+    lb = obj.attributes.get("local_bounds")
+    if lb and len(lb) == 2 and len(lb[0]) == 3 and len(lb[1]) == 3:
+        lo_x, lo_y, lo_z = float(lb[0][0]), float(lb[0][1]), float(lb[0][2])
+        hi_x, hi_y, hi_z = float(lb[1][0]), float(lb[1][1]), float(lb[1][2])
+    else:
+        sz = obj.attributes.get("size_xyz")
+        if not sz or len(sz) != 3:
+            return None
+        hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2]) * 0.5
+        lo_x, hi_x = -hx, hx
+        lo_y, hi_y = -hy, hy
+        if bool(obj.attributes.get("procedural")):
+            lo_z, hi_z = -hz, hz
+        else:
+            lo_z, hi_z = 0.0, float(sz[2])
+
+    corners: list[tuple[float, float, float]] = []
+    zmin = float("inf")
+    zmax = float("-inf")
+    for lx in (lo_x, hi_x):
+        for ly in (lo_y, hi_y):
+            for lz in (lo_z, hi_z):
+                wx = lx * r0[0] + ly * r1[0] + lz * r2[0] + tx
+                wy = lx * r0[1] + ly * r1[1] + lz * r2[1] + ty
+                wz = lx * r0[2] + ly * r1[2] + lz * r2[2] + tz
+                corners.append((wx, wy, wz))
+                if wz < zmin:
+                    zmin = wz
+                if wz > zmax:
+                    zmax = wz
+    return corners, zmin, zmax
+
+
+def _obb_slice_polygon_xy(
+    corners: list[tuple[float, float, float]], z: float
+) -> list[tuple[float, float]]:
+    """Exact 2D convex polygon formed by slicing the OBB with horizontal plane `Z = z`."""
+    pts: list[tuple[float, float]] = []
+    eps = 1e-9
+    for i, j in _OBB_EDGES:
+        x0, y0, z0 = corners[i]
+        x1, y1, z1 = corners[j]
+        dz0 = z0 - z
+        dz1 = z1 - z
+        if abs(dz0) <= eps and abs(dz1) <= eps:
+            pts.append((x0, y0))
+            pts.append((x1, y1))
+        elif abs(dz0) <= eps:
+            pts.append((x0, y0))
+        elif abs(dz1) <= eps:
+            pts.append((x1, y1))
+        elif (dz0 < 0.0 < dz1) or (dz1 < 0.0 < dz0):
+            t = (z - z0) / (z1 - z0)
+            pts.append((x0 + t * (x1 - x0), y0 + t * (y1 - y0)))
+    if not pts:
+        return []
+    # Deduplicate near-coincident vertices
+    uniq: list[tuple[float, float]] = []
+    for px, py in pts:
+        if all(abs(px - ux) > 1e-7 or abs(py - uy) > 1e-7 for ux, uy in uniq):
+            uniq.append((px, py))
+    if len(uniq) <= 2:
+        return uniq
+    cx = sum(p[0] for p in uniq) / len(uniq)
+    cy = sum(p[1] for p in uniq) / len(uniq)
+    uniq.sort(key=lambda p: math.atan2(p[1] - cy, p[0] - cx))
+    return uniq
+
+
+def _point_to_segment_dist_sq(
+    px: float, py: float, ax: float, ay: float, bx: float, by: float
+) -> float:
+    vx, vy = bx - ax, by - ay
+    l2 = vx * vx + vy * vy
+    if l2 <= 1e-18:
+        return (px - ax) ** 2 + (py - ay) ** 2
+    t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+    qx, qy = ax + t * vx, ay + t * vy
+    return (px - qx) ** 2 + (py - qy) ** 2
+
+
+def _point_to_convex_polygon_dist_xy(
+    px: float, py: float, poly: list[tuple[float, float]]
+) -> float:
+    """Exact Euclidean distance from `(px, py)` to a CCW convex 2D polygon (0.0 if inside)."""
+    n = len(poly)
+    if n == 0:
+        return float("inf")
+    if n == 1:
+        return math.hypot(px - poly[0][0], py - poly[0][1])
+    if n == 2:
+        return math.sqrt(_point_to_segment_dist_sq(px, py, poly[0][0], poly[0][1], poly[1][0], poly[1][1]))
+    inside = True
+    min_d2 = float("inf")
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+        if cross < -1e-9:
+            inside = False
+        d2 = _point_to_segment_dist_sq(px, py, ax, ay, bx, by)
+        if d2 < min_d2:
+            min_d2 = d2
+    return 0.0 if inside else math.sqrt(min_d2)
 
 
 def _obb_vertical_occupancy_slices(
@@ -42,57 +211,85 @@ def _obb_vertical_occupancy_slices(
     radius_m: float,
     obj: ObjectGroundTruth,
 ) -> tuple[bool, float, float] | None:
-    """For rotated/tilted bodies with `baked_matrix` + `size_xyz`, test exact OBB vertical slices.
+    """Exact continuous intersection between vertical cylinder `(x, y, radius_m, [floor_z, floor_z+H])` and OBB.
 
-    Returns `(hits_any, lowest_hit_z, highest_hit_z)` or `None` if object has no OBB transform.
-    This reveals true crawlable voids underneath slanted slabs that coarse AABBs falsely block.
+    Because the 2D XY distance `f(z) = dist_xy((x, y), OBB ∩ {Z=z})` is a convex function of `z`
+    over `[z_a, z_b]`, golden-section minimization finds the exact closest approach without grid
+    aliasing, and two binary searches locate the exact `[lowest_hit_z, highest_hit_z]` to < 0.5 mm.
     """
-    bmat = obj.attributes.get("baked_matrix")
-    sz = obj.attributes.get("size_xyz")
-    if not bmat or not sz or len(bmat) != 16 or len(sz) != 3:
+    extracted = _extract_obb_corners(obj)
+    if extracted is None:
         return None
-    # Row-vector Gf.Matrix4d convention: p_world = p_local @ R + T
-    # Row 0,1,2 are transformed local X,Y,Z basis vectors; Row 3 is translation T
-    r0 = (float(bmat[0]), float(bmat[1]), float(bmat[2]))
-    r1 = (float(bmat[4]), float(bmat[5]), float(bmat[6]))
-    r2 = (float(bmat[8]), float(bmat[9]), float(bmat[10]))
-    tx, ty, tz = float(bmat[12]), float(bmat[13]), float(bmat[14])
+    corners, obb_zmin, obb_zmax = extracted
 
-    # Only use OBB path when the body is meaningfully tilted (otherwise AABB is exact & faster)
-    if abs(r2[2]) > 0.985:
-        return None
+    z_a = max(floor_z + 0.005, obb_zmin)
+    z_b = min(floor_z + standing_height_m, obb_zmax)
+    if z_a > z_b + 1e-9:
+        return (False, floor_z + standing_height_m, floor_z)
 
-    hx = float(sz[0]) * 0.5 + radius_m * 0.65
-    hy = float(sz[1]) * 0.5 + radius_m * 0.65
-    hz = float(sz[2]) * 0.5 + 0.02
+    def _dist_at(zv: float) -> float:
+        poly = _obb_slice_polygon_xy(corners, zv)
+        return _point_to_convex_polygon_dist_xy(x, y, poly)
 
-    # Compute local center offset: procedural boxes are centered at local origin; USD refs may be bottom-centered
-    is_proc = bool(obj.attributes.get("procedural"))
-    local_z_mid = 0.0 if is_proc else float(sz[2]) * 0.5
+    # Golden-section search on convex f(z) over [z_a, z_b]
+    phi = 0.6180339887498949
+    lo, hi = z_a, z_b
+    c = hi - phi * (hi - lo)
+    d = lo + phi * (hi - lo)
+    fc = _dist_at(c)
+    fd = _dist_at(d)
+    for _ in range(22):
+        if hi - lo < 1e-4:
+            break
+        if fc < fd:
+            hi, d, fd = d, c, fc
+            c = hi - phi * (hi - lo)
+            fc = _dist_at(c)
+        else:
+            lo, c, fc = c, d, fd
+            d = lo + phi * (hi - lo)
+            fd = _dist_at(d)
 
-    # Inverse orthogonal basis dot products (normalize rows in case of scale)
-    n0 = max(math.sqrt(r0[0] ** 2 + r0[1] ** 2 + r0[2] ** 2), 1e-6)
-    n1 = max(math.sqrt(r1[0] ** 2 + r1[1] ** 2 + r1[2] ** 2), 1e-6)
-    n2 = max(math.sqrt(r2[0] ** 2 + r2[1] ** 2 + r2[2] ** 2), 1e-6)
+    # Also check endpoints (handles flat/degenerate Z slices cleanly)
+    fa = _dist_at(z_a)
+    fb = _dist_at(z_b)
+    z_star = 0.5 * (lo + hi)
+    f_star = _dist_at(z_star)
+    if fa < f_star:
+        z_star, f_star = z_a, fa
+    if fb < f_star:
+        z_star, f_star = z_b, fb
 
-    low_z: float | None = None
-    high_z: float | None = None
-    step_z = 0.06
-    z = floor_z + 0.04
-    z_end = floor_z + standing_height_m
-    while z <= z_end + 1e-6:
-        dx, dy, dz = x - tx, y - ty, z - tz
-        lx = (dx * r0[0] + dy * r0[1] + dz * r0[2]) / (n0 * n0)
-        ly = (dx * r1[0] + dy * r1[1] + dz * r1[2]) / (n1 * n1)
-        lz = (dx * r2[0] + dy * r2[1] + dz * r2[2]) / (n2 * n2) - local_z_mid
-        if abs(lx) <= hx and abs(ly) <= hy and abs(lz) <= hz:
-            if low_z is None:
-                low_z = z
-            high_z = z
-        z += step_z
+    eff_r = float(radius_m) + 1e-4
+    if f_star > eff_r:
+        return (False, floor_z + standing_height_m, floor_z)
 
-    if low_z is None or high_z is None:
-        return (False, z_end, floor_z)
+    # Binary search for exact lowest_hit_z in [z_a, z_star]
+    if fa <= eff_r:
+        low_z = z_a
+    else:
+        bl, bh = z_a, z_star
+        for _ in range(16):
+            bm = 0.5 * (bl + bh)
+            if _dist_at(bm) <= eff_r:
+                bh = bm
+            else:
+                bl = bm
+        low_z = bh
+
+    # Binary search for exact highest_hit_z in [z_star, z_b]
+    if fb <= eff_r:
+        high_z = z_b
+    else:
+        bl, bh = z_star, z_b
+        for _ in range(16):
+            bm = 0.5 * (bl + bh)
+            if _dist_at(bm) <= eff_r:
+                bl = bm
+            else:
+                bh = bm
+        high_z = bl
+
     return (True, low_z, high_z)
 
 
@@ -193,7 +390,7 @@ def measure_void_pockets(
         while x < x1:
             y = y0 + resolution_m * 0.5
             while y < y1:
-                if contains(poly, x, y):
+                if contains(poly, x, y) and not point_in_floor_cutout(spec, rm, x, y, margin_m=radius_m):
                     tier_obb, _, hr_obb = classify_point_3d(x, y, fz, fl_objs, radius_m=radius_m, use_obb_slices=True)
                     tier_aabb, _, _ = classify_point_3d(x, y, fz, fl_objs, radius_m=radius_m, use_obb_slices=False)
                     if tier_obb == "low_clearance":
@@ -281,18 +478,8 @@ def build_floor_traversability_grid(
             rm = _room_at_floor(fl_rooms, wx, wy, floor_index)
             if rm is None:
                 continue
-            # Floor cutouts (atrium voids & cross-floor breach holes) are non-traversable hazards
-            in_floor_hole = False
-            for fc in rm.attributes.get("floor_cutouts", []):
-                b = fc["bounds_xy"] if isinstance(fc, dict) else fc
-                if b[0][0] <= wx <= b[1][0] and b[0][1] <= wy <= b[1][1]:
-                    in_floor_hole = True
-                    break
-            if not in_floor_hole and rm.attributes.get("damage", {}).get("floor_hole"):
-                b = rm.attributes["damage"]["floor_hole"]
-                if b[0][0] <= wx <= b[1][0] and b[0][1] <= wy <= b[1][1]:
-                    in_floor_hole = True
-            if in_floor_hole:
+            # Floor cutouts (atrium voids, stairwells & cross-floor breach holes) are non-traversable hazards
+            if point_in_floor_cutout(spec, rm, wx, wy, margin_m=0.0):
                 tier, hits = "blocked", [f"floor_cutout:{rm.room_id}"]
             else:
                 tier, hits, _ = classify_point_3d(wx, wy, floor_z, fl_objs, radius_m=radius_m)
@@ -503,6 +690,72 @@ def analyze_multifloor_connectivity(
                         passable += 1
         return total > 0 and (passable / total) < 0.35
 
+    def _stair_approach_points(rm: RoomSpec, tr_xy: tuple[float, float]) -> list[tuple[float, float]]:
+        """Return solid landing & corridor approach points serving stairwell room `rm` (outside shaft cutout)."""
+        pts: list[tuple[float, float]] = []
+        # 1. Corridor opening serving this stairwell room -> probe corridor side just outside doorway
+        for op in spec.structure.openings:
+            if rm.room_id not in op.connects:
+                continue
+            other_id = next((c for c in op.connects if c != rm.room_id and c in rooms_by_id), None)
+            if other_id is None:
+                continue
+            other_rm = rooms_by_id[other_id]
+            ox_op, oy_op = float(op.center_xy[0]), float(op.center_xy[1])
+            (rx0, ry0), (rx1, ry1) = other_rm.bounds_xy
+            ocx, ocy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+            vx, vy = ocx - ox_op, ocy - oy_op
+            d = max(math.hypot(vx, vy), 1e-6)
+            # Step 0.45 m into corridor/adjacent room so we verify approach is unblocked
+            pts.append((ox_op + (vx / d) * 0.45, oy_op + (vy / d) * 0.45))
+            # Also check doorway threshold itself
+            pts.append((ox_op, oy_op))
+        # 2. If stairwell has a solid apron strip between room edge and cutout, add its center
+        (sx0, sy0), (sx1, sy1) = rm.bounds_xy
+        cutouts = room_floor_cutouts(spec, rm)
+        if not cutouts:
+            pts.append((float(tr_xy[0]), float(tr_xy[1])))
+        else:
+            cx0, cy0 = cutouts[0][0]
+            if cy0 - sy0 >= 0.15:
+                pts.append((float(tr_xy[0]), 0.5 * (sy0 + cy0)))
+        return pts or [(0.5 * (sx0 + sx1), sy0 + 0.15)]
+
+    def _stair_end_blocked(rm: RoomSpec, tr_xy: tuple[float, float]) -> bool:
+        """Check whether either the corridor approach or the stairwell landing/step zone is obstructed by obstacles."""
+        fl = rm.floor_index
+        fz = float(rm.elevation_z)
+        ceil_z = fz + float(rm.ceiling_height)
+        fl_objs = [
+            o for o in manifest.objects if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_z
+        ]
+        # 1. Check stair step mouth AND stairwell entry landing against physical obstacles
+        #    (ignores expected shaft cutout on upper floors while reliably catching rubble piled inside stair_f0/f1)
+        (sx0, sy0), (sx1, sy1) = rm.bounds_xy
+        scx = 0.5 * (sx0 + sx1)
+        landing_probes: list[tuple[float, float]] = [
+            (float(tr_xy[0]), float(tr_xy[1])),
+            (scx, min(sy1 - 0.15, sy0 + 0.45)),
+        ]
+        for px, py in landing_probes:
+            step_tier, _, _ = classify_point_3d(px, py, fz, fl_objs, radius_m=0.22)
+            if step_tier == "blocked":
+                return True
+        if not room_floor_cutouts(spec, rm):
+            if _zone_blocked(fl, scx, min(sy1 - 0.15, sy0 + 0.55), half_w=0.45):
+                return True
+        # 2. Check corridor approach outside the stairwell doorway using the floor traversability grid
+        approach_pts = _stair_approach_points(rm, tr_xy)
+        corridor_probes = [
+            (px, py)
+            for (px, py) in approach_pts
+            if not point_in_floor_cutout(spec, rm, px, py, margin_m=0.05)
+        ]
+        if not corridor_probes:
+            return False
+        # Stair is reachable if at least one valid corridor/landing approach point is unblocked
+        return all(_zone_blocked(fl, px, py, half_w=0.40) for px, py in corridor_probes)
+
     working_stairs: list[str] = []
     blocked_stairs: list[str] = []
     working_elevators: list[str] = []
@@ -514,9 +767,7 @@ def analyze_multifloor_connectivity(
         rt = rooms_by_id.get(tr.to_room)
         if rf is None or rt is None:
             continue
-        (sx0, sy0), (sx1, _) = rf.bounds_xy
-        entry_x, entry_y = 0.5 * (sx0 + sx1), sy0 + 0.85
-        if _zone_blocked(rf.floor_index, entry_x, entry_y, half_w=0.65):
+        if _stair_end_blocked(rf, tr.start_xy) or _stair_end_blocked(rt, tr.end_xy):
             blocked_stairs.append(tr.transition_id)
         else:
             working_stairs.append(tr.transition_id)

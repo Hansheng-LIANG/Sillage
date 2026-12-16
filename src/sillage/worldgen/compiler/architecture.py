@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from pxr import UsdGeom, UsdShade
+from pxr import Sdf, UsdGeom, UsdShade
 
 from sillage.assets.registry import AssetRegistry
 from sillage.specs.manifest import (
@@ -105,9 +105,15 @@ def _build_architecture_layer(
     )
     glass_shader = stage.GetPrimAtPath("/World/Materials/AtriumGlass/PreviewSurface")
     if glass_shader.IsValid():
-        from pxr import Sdf
-
         glass_shader.CreateAttribute("inputs:opacity", Sdf.ValueTypeNames.Float).Set(0.32)
+    window_glass_mat = _define_pbr_material(
+        stage,
+        "/World/Materials/WindowGlass",
+        (0.82, 0.90, 0.96),
+        roughness=0.05,
+        metallic=0.05,
+        opacity=0.16,
+    )
     elevator_steel_mat = _define_pbr_material(
         stage,
         "/World/Materials/ElevatorSteel",
@@ -161,6 +167,29 @@ def _build_architecture_layer(
             floor_cutouts.setdefault(room.room_id, []).append(_norm_cutout_entry(raw_c))
         for raw_c in room.attributes.get("ceiling_cutouts", []):
             ceil_cutouts.setdefault(room.room_id, []).append(_norm_cutout_entry(raw_c))
+        # Backward compatibility for legacy specs that used singular `floor_cutout_xy` / `ceiling_cutout_xy`
+        if room.attributes.get("floor_cutout_xy") and room.room_type != "stairwell":
+            legacy_kind = "atrium_void" if room.attributes.get("role") == "atrium_well" else "generic"
+            floor_cutouts.setdefault(room.room_id, []).append(
+                _norm_cutout_entry(
+                    {
+                        "bounds_xy": room.attributes["floor_cutout_xy"],
+                        "kind": legacy_kind,
+                        "guardrail": legacy_kind == "atrium_void",
+                    }
+                )
+            )
+        if room.attributes.get("ceiling_cutout_xy") and room.room_type != "stairwell":
+            legacy_kind = "atrium_void" if room.attributes.get("role") == "atrium_well" else "generic"
+            ceil_cutouts.setdefault(room.room_id, []).append(
+                _norm_cutout_entry(
+                    {
+                        "bounds_xy": room.attributes["ceiling_cutout_xy"],
+                        "kind": legacy_kind,
+                        "guardrail": False,
+                    }
+                )
+            )
         dmg = room.attributes.get("damage", {})
         if dmg.get("ceiling_hole"):
             ceil_cutouts.setdefault(room.room_id, []).append(
@@ -428,7 +457,7 @@ def _build_architecture_layer(
                 leaf_cy = hinge_y + (door_w / 2.0) * math.sin(swing_rad)
                 size = (door_w, door_t, door_h)
                 yaw = swing_rad
-            _create_box_mesh(
+            door_mesh = _create_box_mesh(
                 stage,
                 f"/World/Architecture/Door_{op.opening_id}",
                 center=(leaf_cx, leaf_cy, z_base + door_h / 2.0 + 0.01),
@@ -438,11 +467,15 @@ def _build_architecture_layer(
                 phys_mat=wall_phys_mat,
                 collider=True,
             )
+            door_mesh.GetPrim().SetCustomDataByKey("door_mode", "ajar")
+            door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
+            door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(swing_deg))
+            door_mesh.GetPrim().SetCustomDataByKey("actuable", False)
         elif op.door_mode == "closed_pushable":
             size = (
                 (door_w, door_t, door_h) if is_horiz_wall else (door_t, door_w, door_h)
             )
-            _create_box_mesh(
+            door_mesh = _create_box_mesh(
                 stage,
                 f"/World/Architecture/Door_{op.opening_id}",
                 center=(dx, dy, z_base + door_h / 2.0 + 0.02),
@@ -452,6 +485,11 @@ def _build_architecture_layer(
                 collider=True,
                 dynamic_mass_kg=4.5,
             )
+            door_mesh.GetPrim().SetCustomDataByKey("door_mode", "closed_pushable")
+            door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
+            door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", 0.0)
+            door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(op.initial_angle_deg))
+            door_mesh.GetPrim().SetCustomDataByKey("actuable", True)
             # Visual-only metallic door handle on latch side (child of Door prim so it swings with the leaf)
             h_off = (door_w * 0.38, 0.0, -0.05) if is_horiz_wall else (0.0, door_w * 0.38, -0.05)
             h_sz = (0.12, door_t + 0.09, 0.03) if is_horiz_wall else (door_t + 0.09, 0.12, 0.03)
@@ -514,6 +552,24 @@ def _build_architecture_layer(
             _trim_bar(
                 "MullionH", dx, dy, z_bot + op.height_m * 0.55, op.width_m, ft * 0.55
             )
+            # Glazed exterior window pane with physics collider seals building envelope against debris escape
+            pane_sz = (
+                (op.width_m, 0.03, op.height_m)
+                if is_horiz_wall
+                else (0.03, op.width_m, op.height_m)
+            )
+            pane_mesh = _create_box_mesh(
+                stage,
+                f"{f_root}/GlassPane",
+                center=(dx, dy, (z_bot + z_top) * 0.5),
+                size=pane_sz,
+                visual_mat=window_glass_mat,
+                phys_mat=wall_phys_mat,
+                collider=True,
+            )
+            pane_mesh.GetPrim().CreateAttribute(
+                "primvars:doNotCastShadows", Sdf.ValueTypeNames.Bool
+            ).Set(True)
         # Left & right vertical jambs
         for sign, tag in ((-1.0, "JambA"), (1.0, "JambB")):
             jx = dx + sign * (op.width_m * 0.5 - ft * 0.4) if is_horiz_wall else dx

@@ -180,24 +180,16 @@ class WorldEnv:
         from sillage.runtime.disturbances.engine import DisturbanceEngine
         from .world_state import capture_bodies, has_gpu_tensor_backend, write_bodies
 
-        if self.clock.tick and self._stage_owner is not None:
-            self.scheduler.clear_effects()
-            if hasattr(self.engine.physics, "clear_all"):
+        if self.engine is not None:
+            if self.scheduler is not None:
+                self.scheduler.clear_effects()
+            if self._stage_owner is not None and hasattr(self.engine.physics, "clear_all"):
                 self.engine.physics.clear_all(
                     self._stage_owner.robot, self._stage_owner.device
                 )
-            for path, value in self.engine.lighting._base_intensity.items():
-                self.stage.GetPrimAtPath(path).GetAttribute("inputs:intensity").Set(
-                    value
-                )
-        elif self.clock.tick and self._stage_owner is None and self.sim is not None:
-            self.scheduler.clear_effects()
-            if self.initial_bodies is not None:
+            self.engine.reset_stage(self.stage, world_root=self.world_root)
+            if self._stage_owner is None and self.initial_bodies is not None:
                 write_bodies(self, self.initial_bodies)
-            for path, value in self.engine.lighting._base_intensity.items():
-                self.stage.GetPrimAtPath(path).GetAttribute("inputs:intensity").Set(
-                    value
-                )
         self.clock.tick = 0
         from .events.scheduler import Scheduler
 

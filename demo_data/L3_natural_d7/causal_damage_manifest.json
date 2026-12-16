@@ -1,0 +1,1032 @@
+{
+  "source_world_id": "m9_hospital_clinic_L2_snapshot",
+  "baked_world_id": "m9_hospital_clinic_L2_snapshot_L3_natural_d7",
+  "geometry_stage": "physx_baked",
+  "bake_seconds": 7.0,
+  "bake_elapsed_seconds": 7.0,
+  "events": [
+    {
+      "event_id": "hospital_clinic_natural_d7",
+      "kind": "floor_slab_breach",
+      "target_room_id": "f1_s0_clinic_exam",
+      "epicenter_xyz": null,
+      "shock_dir_xy": [
+        1.0,
+        0.0
+      ],
+      "intensity": 0.85,
+      "radius_m": 5.5,
+      "include_secondary_hazards": false,
+      "include_secondary_drop": false,
+      "seed": 8401,
+      "natural_in_place": true,
+      "select_loaded_slab_zone": true,
+      "batched_release": true,
+      "params": {}
+    },
+    {
+      "event_id": "hospital_clinic_corridor_slabs",
+      "kind": "slanted_slab",
+      "target_room_id": "corridor_f0",
+      "epicenter_xyz": null,
+      "shock_dir_xy": [
+        1.0,
+        0.0
+      ],
+      "intensity": 0.8,
+      "radius_m": 5.5,
+      "include_secondary_hazards": false,
+      "include_secondary_drop": false,
+      "seed": 8402,
+      "natural_in_place": true,
+      "select_loaded_slab_zone": true,
+      "batched_release": true,
+      "params": {}
+    }
+  ],
+  "structural_changes": [
+    {
+      "event_id": "hospital_clinic_natural_d7",
+      "kind": "floor_slab_breach",
+      "upper_room_id": "f1_s0_clinic_exam",
+      "lower_room_id": "f0_s0_triage_lobby",
+      "origin_floor": 1,
+      "target_floor": 0,
+      "hole_bounds_xy": [
+        [
+          2.55,
+          1.6
+        ],
+        [
+          4.95,
+          3.8
+        ]
+      ],
+      "natural_in_place": true,
+      "relocated_props_count": 0,
+      "original_props_released": 11,
+      "spawned_debris_chunks": 12,
+      "volume_accounting_m3": {
+        "gross_slab_m3": 0.8448,
+        "large_chunks_m3": 0.1236,
+        "fine_rubble_m3": 0.068,
+        "unmodeled_dust_loss_m3": 0.6532
+      }
+    }
+  ],
+  "secondary_hazards": [
+    {
+      "event_id": "hospital_clinic_natural_d7",
+      "kind": "collapse_dust_plume",
+      "room_id": "f0_s0_triage_lobby"
+    }
+  ],
+  "metastable_drops": [],
+  "total_objects": 129,
+  "affected_count": 24,
+  "original_props_affected_count": 11,
+  "toppled_count": 4,
+  "fell_through_floor_count": 18,
+  "original_props_fell_through_floor_count": 6,
+  "spawned_debris_fell_through_floor_count": 12,
+  "escaped_out_of_bounds_count": 0,
+  "escaped_out_of_bounds_ids": [],
+  "unsettled_before_freeze_count": 0,
+  "unsettled_before_freeze_ids": [],
+  "pre_freeze_converged": true,
+  "frozen_affected_count": 22,
+  "interactive_affected_count": 2,
+  "scattered_from_support_count": 0,
+  "spawned_debris_count": 13,
+  "bake_batches_executed": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "max_settle_residual_m": 0.0,
+  "max_linear_vel_mps": 0.0,
+  "max_angular_vel_rps": 0.0,
+  "objects": [
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "desk",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.9477,
+      "before_xyz": [
+        3.5242,
+        2.3342,
+        3.4573
+      ],
+      "after_xyz": [
+        3.4479,
+        2.7276,
+        0.5095
+      ],
+      "displacement_m": 2.9749,
+      "tilt_deg": 83.86,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_doctor_chair",
+      "room_id": "f1_s0_clinic_exam",
+      "category": "chair",
+      "status": "toppled",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 1,
+      "vertical_drop_m": 0.0845,
+      "before_xyz": [
+        3.5242,
+        1.6642,
+        3.4597
+      ],
+      "after_xyz": [
+        3.6418,
+        1.4543,
+        3.3753
+      ],
+      "displacement_m": 0.255,
+      "tilt_deg": 117.52,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_doctor_chair",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_patient_chair",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "chair",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.2571,
+      "before_xyz": [
+        3.8842,
+        3.0442,
+        3.4573
+      ],
+      "after_xyz": [
+        3.915,
+        3.5751,
+        0.2002
+      ],
+      "displacement_m": 3.3002,
+      "tilt_deg": 77.63,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_patient_chair",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_cabinet",
+      "room_id": "f1_s0_clinic_exam",
+      "category": "cabinet",
+      "status": "toppled",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 1,
+      "vertical_drop_m": -0.0041,
+      "before_xyz": [
+        2.4742,
+        2.3342,
+        3.46
+      ],
+      "after_xyz": [
+        2.6244,
+        2.331,
+        3.4641
+      ],
+      "displacement_m": 0.1503,
+      "tilt_deg": 76.54,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_cabinet",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk_exam_pc",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "monitor",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.9148,
+      "before_xyz": [
+        3.8842,
+        2.2742,
+        4.2073
+      ],
+      "after_xyz": [
+        4.6008,
+        3.0832,
+        0.2925
+      ],
+      "displacement_m": 4.0612,
+      "tilt_deg": 105.52,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk_exam_pc",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": "f1_s0_clinic_exam_exam_desk_group_exam_desk",
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk_patient_chart",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "book",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 4.2073,
+      "before_xyz": [
+        3.1642,
+        2.2942,
+        4.2073
+      ],
+      "after_xyz": [
+        5.0285,
+        3.3389,
+        0.0
+      ],
+      "displacement_m": 4.7189,
+      "tilt_deg": 0.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "interactive_pushable",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_desk_patient_chart",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": "f1_s0_clinic_exam_exam_desk_group_exam_desk",
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_cabinet_instrument_tray",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "tray",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.1755,
+      "before_xyz": [
+        2.4742,
+        2.1942,
+        4.1773
+      ],
+      "after_xyz": [
+        4.1606,
+        1.9879,
+        1.0018
+      ],
+      "displacement_m": 3.6014,
+      "tilt_deg": 8.94,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_exam_desk_group_exam_cabinet_instrument_tray",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": "f1_s0_clinic_exam_exam_desk_group_exam_cabinet",
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_s0_clinic_exam_storage_shelf_addon_addon_shelf",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "bookshelf",
+      "status": "fell_through_floor",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.425,
+      "before_xyz": [
+        3.024,
+        3.434,
+        3.4597
+      ],
+      "after_xyz": [
+        1.8874,
+        5.0462,
+        1.0347
+      ],
+      "displacement_m": 3.1259,
+      "tilt_deg": 107.64,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_s0_clinic_exam_storage_shelf_addon_addon_shelf",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart",
+      "room_id": "f1_s0_clinic_exam",
+      "category": "crash_cart",
+      "status": "disturbed_in_place",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 1,
+      "vertical_drop_m": -0.0,
+      "before_xyz": [
+        4.8857,
+        3.9142,
+        3.456
+      ],
+      "after_xyz": [
+        4.8857,
+        3.9142,
+        3.456
+      ],
+      "displacement_m": 0.0,
+      "tilt_deg": 0.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": null,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart_emergency_med_kit",
+      "room_id": "f1_s0_clinic_exam",
+      "category": "box",
+      "status": "toppled",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 1,
+      "vertical_drop_m": 0.8667,
+      "before_xyz": [
+        5.0453,
+        3.9249,
+        4.4133
+      ],
+      "after_xyz": [
+        5.7429,
+        3.3818,
+        3.5466
+      ],
+      "displacement_m": 1.2381,
+      "tilt_deg": 90.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart_emergency_med_kit",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart",
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart_saline_bottle",
+      "room_id": "f1_s0_clinic_exam",
+      "category": "bottle",
+      "status": "toppled",
+      "is_original_prop": true,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 1,
+      "vertical_drop_m": 0.9136,
+      "before_xyz": [
+        4.7261,
+        3.9035,
+        4.4133
+      ],
+      "after_xyz": [
+        4.2261,
+        3.91,
+        3.4997
+      ],
+      "displacement_m": 1.0415,
+      "tilt_deg": 90.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_prop_id": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart_saline_bottle",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "former_supported_by": "f1_n0_nurse_station_nurse_station_group_shared_crash_cart",
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "cross_floor_slab_collapse",
+        "natural_in_place": true
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_0",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.0029,
+      "before_xyz": [
+        3.0998,
+        2.3044,
+        3.313
+      ],
+      "after_xyz": [
+        3.1379,
+        2.7591,
+        0.3101
+      ],
+      "displacement_m": 3.0373,
+      "tilt_deg": 123.89,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "large_slab",
+        "volume_m3": 0.0422
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_1",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.0433,
+      "before_xyz": [
+        3.7062,
+        2.4436,
+        3.2594
+      ],
+      "after_xyz": [
+        3.8916,
+        2.955,
+        0.2161
+      ],
+      "displacement_m": 3.0915,
+      "tilt_deg": 29.38,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "large_slab",
+        "volume_m3": 0.0504
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_2",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 3.162,
+      "before_xyz": [
+        4.274,
+        2.301,
+        3.2405
+      ],
+      "after_xyz": [
+        3.0285,
+        1.0865,
+        0.0785
+      ],
+      "displacement_m": 3.6089,
+      "tilt_deg": 180.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "large_slab",
+        "volume_m3": 0.031
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_3",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.9168,
+      "before_xyz": [
+        3.15,
+        2.97,
+        3.0583
+      ],
+      "after_xyz": [
+        3.3685,
+        3.0572,
+        0.1415
+      ],
+      "displacement_m": 2.9262,
+      "tilt_deg": 89.99,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0082
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_4",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.9593,
+      "before_xyz": [
+        3.742,
+        3.054,
+        3.0228
+      ],
+      "after_xyz": [
+        3.8651,
+        3.5548,
+        0.0635
+      ],
+      "displacement_m": 3.0039,
+      "tilt_deg": 180.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0058
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_5",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.9193,
+      "before_xyz": [
+        4.341,
+        2.96,
+        2.9728
+      ],
+      "after_xyz": [
+        4.3832,
+        2.6008,
+        0.0535
+      ],
+      "displacement_m": 2.9416,
+      "tilt_deg": 0.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "interactive_pushable",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0061
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_6",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.7593,
+      "before_xyz": [
+        3.101,
+        2.363,
+        2.8223
+      ],
+      "after_xyz": [
+        3.016,
+        2.3333,
+        0.063
+      ],
+      "displacement_m": 2.7607,
+      "tilt_deg": 0.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0101
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_7",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.6559,
+      "before_xyz": [
+        3.683,
+        2.385,
+        2.7593
+      ],
+      "after_xyz": [
+        3.4998,
+        2.9371,
+        0.1034
+      ],
+      "displacement_m": 2.7188,
+      "tilt_deg": 124.53,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0041
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_8",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.6793,
+      "before_xyz": [
+        4.329,
+        2.405,
+        2.7428
+      ],
+      "after_xyz": [
+        4.5677,
+        2.8574,
+        0.0635
+      ],
+      "displacement_m": 2.7277,
+      "tilt_deg": 180.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0083
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_9",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.5193,
+      "before_xyz": [
+        3.193,
+        3.048,
+        2.5783
+      ],
+      "after_xyz": [
+        2.7506,
+        3.2328,
+        0.059
+      ],
+      "displacement_m": 2.5645,
+      "tilt_deg": 180.0,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0097
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_10",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.4766,
+      "before_xyz": [
+        3.741,
+        3.07,
+        2.5313
+      ],
+      "after_xyz": [
+        3.9801,
+        2.8228,
+        0.0547
+      ],
+      "displacement_m": 2.5003,
+      "tilt_deg": 179.98,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0066
+      }
+    },
+    {
+      "prop_id": "d7_slab_chunk_hospital_clinic_natural_d7_11",
+      "room_id": "f0_s0_triage_lobby",
+      "category": "brick_fragment",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 1,
+      "resting_floor": 0,
+      "vertical_drop_m": 2.4366,
+      "before_xyz": [
+        4.356,
+        3.01,
+        2.5013
+      ],
+      "after_xyz": [
+        4.7039,
+        3.265,
+        0.0647
+      ],
+      "displacement_m": 2.4745,
+      "tilt_deg": 179.98,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_f1_s0_clinic_exam/FloorSlab",
+        "origin_room_id": "f1_s0_clinic_exam",
+        "origin_floor": 1,
+        "event_id": "hospital_clinic_natural_d7",
+        "mechanism": "floor_slab_breach_debris",
+        "material_prior": "concrete",
+        "debris_tier": "fine_rubble",
+        "volume_m3": 0.0092
+      }
+    },
+    {
+      "prop_id": "slanted_slab_hospital_clinic_corridor_slabs",
+      "room_id": "corridor_f0",
+      "category": "slab_debris",
+      "status": "spawned_debris",
+      "is_original_prop": false,
+      "in_bounds": true,
+      "settled_before_freeze": true,
+      "origin_floor": 0,
+      "resting_floor": 0,
+      "vertical_drop_m": 0.8993,
+      "before_xyz": [
+        10.9,
+        6.8,
+        1.4123
+      ],
+      "after_xyz": [
+        10.9019,
+        6.7891,
+        0.5129
+      ],
+      "displacement_m": 0.8994,
+      "tilt_deg": 28.15,
+      "settle_residual_m": 0.0,
+      "linear_vel_mps": 0.0,
+      "angular_vel_rps": 0.0,
+      "post_bake_tier": "frozen_heavy",
+      "provenance": {
+        "source_world_id": "m9_hospital_clinic_L2_snapshot",
+        "source_structure": "Room_corridor_f0/Beam",
+        "event_id": "hospital_clinic_corridor_slabs",
+        "mechanism": "slanted_slab_collapse"
+      }
+    }
+  ]
+}

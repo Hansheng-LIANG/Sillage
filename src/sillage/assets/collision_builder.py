@@ -140,6 +140,8 @@ def ensure_collision(stage, prim, prop, size, material):
 
 
 def inspect_objects(stage, objects, spec):
+    from sillage.specs.manifest import rotation_from_row_matrix4d
+
     cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"])
     physical = UsdGeom.BBoxCache(
         Usd.TimeCode.Default(), ["default", "render", "guide", "proxy"]
@@ -152,11 +154,14 @@ def inspect_objects(stage, objects, spec):
             raise ValueError(f"Empty visual bounds: {obj.object_id}")
         obj.aabb_min = tuple(box.GetMin())
         obj.aabb_max = tuple(box.GetMax())
-        obj.pose_xyz = tuple(
-            UsdGeom.Xformable(prim)
-            .ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-            .ExtractTranslation()
+        world_mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(
+            Usd.TimeCode.Default()
         )
+        obj.pose_xyz = tuple(world_mat.ExtractTranslation())
+        flat16 = [float(world_mat[r][c]) for r in range(4) for c in range(4)]
+        quat, front = rotation_from_row_matrix4d(flat16)
+        obj.quat_wxyz = quat
+        obj.canonical_front_w = front
         prop = by_id[obj.object_id]
         collision = []
         for child in colliders(prim):
@@ -194,3 +199,7 @@ def inspect_objects(stage, objects, spec):
                 if not parent.aabb_min[2] <= surface <= parent.aabb_max[2]:
                     raise ValueError(f"Invalid support height for {obj.object_id}")
             obj.attributes["support_gap_m"] = obj.aabb_min[2] - surface
+            ov_x = min(obj.aabb_max[0], parent.aabb_max[0]) - max(obj.aabb_min[0], parent.aabb_min[0])
+            ov_y = min(obj.aabb_max[1], parent.aabb_max[1]) - max(obj.aabb_min[1], parent.aabb_min[1])
+            obj.attributes["support_xy_overlap_m"] = [round(float(ov_x), 4), round(float(ov_y), 4)]
+            obj.attributes["support_xy_valid"] = bool(ov_x >= -0.02 and ov_y >= -0.02)

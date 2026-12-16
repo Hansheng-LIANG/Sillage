@@ -73,7 +73,11 @@ def _build_disturbance_env_layer(
         rl.CreateWidthAttr(lw)
         rl.CreateHeightAttr(lh)
         style = room.attributes.get("lighting", {})
-        rl.CreateIntensityAttr(float(style.get("ceiling", 12000.0)))
+        light_factor = max(0.0, float(room.attributes.get("l2_light_factor", 1.0)))
+        base_ceil = float(style.get("ceiling", 12000.0))
+        rl.CreateIntensityAttr(base_ceil * light_factor)
+        rl.GetPrim().SetCustomDataByKey("base_intensity", base_ceil)
+        rl.GetPrim().SetCustomDataByKey("initial_light_factor", light_factor)
         if style:
             rl.CreateEnableColorTemperatureAttr(True)
             rl.CreateColorTemperatureAttr(float(style["kelvin"]))
@@ -88,7 +92,7 @@ def _build_disturbance_env_layer(
             nx, ny = math.ceil((x1 - x0) / 6), math.ceil((y1 - y0) / 6)
             if nx * ny > 1:
                 placed_panels = 0
-                panel_intensity = float(style.get("ceiling", 10500.0)) * 1.15 if style else 11500.0
+                panel_base = float(style.get("ceiling", 10500.0)) * 1.15 if style else 11500.0
                 for i in range(nx):
                     for j in range(ny):
                         px = x0 + (i + 0.5) * (x1 - x0) / nx
@@ -100,7 +104,9 @@ def _build_disturbance_env_layer(
                         )
                         panel.CreateWidthAttr(1.55)
                         panel.CreateHeightAttr(0.8)
-                        panel.CreateIntensityAttr(panel_intensity)
+                        panel.CreateIntensityAttr(panel_base * light_factor)
+                        panel.GetPrim().SetCustomDataByKey("base_intensity", panel_base)
+                        panel.GetPrim().SetCustomDataByKey("initial_light_factor", light_factor)
                         if style and "kelvin" in style:
                             panel.CreateEnableColorTemperatureAttr(True)
                             panel.CreateColorTemperatureAttr(float(style["kelvin"]))
@@ -115,6 +121,7 @@ def _build_disturbance_env_layer(
                         placed_panels += 1
                 if placed_panels:
                     rl.CreateIntensityAttr(0.0)
+                    rl.GetPrim().SetCustomDataByKey("base_intensity", 0.0)
     for prop in spec.props:
         if prop.category != "task_light" or not prop.pose_xyz_yaw:
             continue

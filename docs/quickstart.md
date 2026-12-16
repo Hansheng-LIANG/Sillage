@@ -42,7 +42,8 @@ sillage build --theme hospital_clinic --spec-only --out outputs/L1
 # Run 120s robot-free SimLife daily life & export L2 snapshot
 sillage run --spec outputs/L1 --duration 120 --snapshot-at 60 --spec-only --out outputs/live
 
-# Branch zero-relocation natural D7 + slanted slab L3 disaster & 3 frozen L4 variants
+# Branch zero-relocation natural D7 + slanted slab L3 disaster plan & 3 L4 preview variants
+# (Note: Tier 0/1 writes geometry_stage="pre_bake_planned"; pass --from-baked <baked_l3_dir> to evaluate L4 on PhysX-baked geometry)
 sillage branch --l2 outputs/live/L2_snapshot --l1 outputs/L1 --spec-only --out outputs/L3
 
 # Query 3D traversability, OBB void pockets, and dual-stage lifecycle diff
@@ -93,7 +94,7 @@ python examples/04_custom_embodiment_and_hdf5.py
    python scripts/download_assets.py --out "${SILLAGE_ASSETS_DIR}"
    python -m sillage.assets.registry
    ```
-3. Run full 6-theme build, GPU PhysX settling, SimLife `omni.anim.people` rollout, batched causal disaster baking, and RTX rendering:
+3. Run full 6-theme build, GPU PhysX settling, SimLife `omni.anim.people` rollout, batched causal disaster baking, and RTX rendering (pass `--procedural-only` on `build_all` / `verify_theme` if running without optional furniture/PBR asset packs):
    ```bash
    export PYTHONPATH="${PWD}/src:${PYTHONPATH}"
    "${ISAAC_SIM_PATH}/python.sh" scripts/run_all_themes_isaac.py --stage build_all --out outputs/tier2_all_themes

@@ -46,6 +46,7 @@ def hinge(stage, body, opening, horizontal, anchor_prim=None):
     drive = UsdPhysics.DriveAPI.Apply(joint.GetPrim(), "angular")
     drive.CreateDampingAttr(opening.damping)
     drive.CreateStiffnessAttr(0.0)
+    drive.CreateTargetPositionAttr(float(opening.initial_angle_deg))
 
 
 def drawer(stage, path, distance=0.35, anchor_prim=None):

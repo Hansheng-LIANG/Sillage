@@ -45,7 +45,7 @@ try:
         from sillage.assets.registry import AssetRegistry
 
         registry = AssetRegistry.load(
-            Path(os.environ.get("SILLAGE_ASSETS_DIR", os.environ.get("DATA_INFRA_ROOT", str(Path.home() / ".cache" / "sillage" / "assets")))) / "assets/registry/asset_index.json"
+            Path(os.environ["DATA_INFRA_ROOT"]) / "assets/registry/asset_index.json"
         )
         scenario.compile(args.world_dir, registry, args.out_dir / "world")
         args.world_dir = args.out_dir / "world"

@@ -42,41 +42,9 @@ def all_six_v2_bundles() -> dict[str, tuple]:
 
 
 def _manifest_from_spec(spec) -> WorldManifest:
-    objs: list[ObjectGroundTruth] = []
-    for p in spec.props:
-        if not p.pose_xyz_yaw:
-            continue
-        x, y, z, _ = p.pose_xyz_yaw
-        sz = p.attributes.get("size_xyz", [0.5, 0.5, 0.8])
-        hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2])
-        objs.append(
-            ObjectGroundTruth(
-                object_id=p.prop_id,
-                prim_path=f"/World/Props/{p.prop_id}",
-                asset_id=p.asset_id or f"procedural/{p.category}",
-                category=p.category,
-                room_id=p.room_id,
-                pose_xyz=(float(x), float(y), float(z)),
-                quat_wxyz=(1.0, 0.0, 0.0, 0.0),
-                canonical_front_w=(1.0, 0.0, 0.0),
-                aabb_min=(float(x - hx), float(y - hy), float(z)),
-                aabb_max=(float(x + hx), float(y + hy), float(z + hz)),
-                physics_mode=p.physics_mode,
-                attributes=dict(p.attributes),
-            )
-        )
-    return WorldManifest(
-        world_id=spec.meta.world_id,
-        seed=spec.meta.seed,
-        spec_sha256="test_sha",
-        compiled_at="2026-01-01T00:00:00Z",
-        world_usda="world.usda",
-        bounds_min=(0.0, 0.0, 0.0),
-        bounds_max=(22.0, 15.0, 12.0),
-        objects=objs,
-        anchors=[],
-        actors=[],
-    )
+    from sillage.cli import _offline_manifest_from_spec
+
+    return _offline_manifest_from_spec(spec)
 
 
 def test_all_six_canonical_shells_reverse_infer_exact_theme() -> None:

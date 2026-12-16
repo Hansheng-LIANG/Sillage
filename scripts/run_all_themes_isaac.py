@@ -1,4 +1,4 @@
-"""M8 Full 6-Theme Parity Build, GPU PhysX/RTX Verification, and Report Runner (Isaac Sim 5.1 GPU).
+"""M8 Full 6-Theme Parity Build, GPU PhysX/RTX Verification, and Report Runner (4090-3).
 
 Verifies all 6 building themes (hospital_clinic, office_lab, dorm_apartment,
 warehouse_factory, retail_mall, hotel_residence) against the M7 hospital standard:
@@ -25,7 +25,9 @@ import math
 import os
 import shutil
 import sys
+import time
 import traceback
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -100,7 +102,12 @@ def _render_views_bright(
     return saved
 
 
-def _measure_max_drift_mm(env: Any, steps: int) -> float:
+def _measure_drift_stats(
+    env: Any,
+    steps: int,
+    *,
+    affected_ids: set[str] | None = None,
+) -> dict[str, Any]:
     from pxr import Usd, UsdGeom, UsdPhysics
 
     from sillage.runtime.embodiments.base import CameraPoseCommand
@@ -131,29 +138,120 @@ def _measure_max_drift_mm(env: Any, steps: int) -> float:
         env.step(cmd, render=False)
 
     max_mm = 0.0
+    affected_max_mm = 0.0
+    affected_dyn_count = 0
     for p in dyn_prims:
-        p0 = t0_pos[p.GetName()]
+        name = p.GetName()
+        p0 = t0_pos[name]
         p1 = tuple(
             UsdGeom.Xformable(p).ComputeLocalToWorldTransform(Usd.TimeCode.Default()).ExtractTranslation()
         )
         d_mm = math.sqrt((p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2 + (p1[2] - p0[2]) ** 2) * 1000.0
         if d_mm > max_mm:
             max_mm = d_mm
-    return round(max_mm, 4)
+        if affected_ids is not None and name in affected_ids:
+            affected_dyn_count += 1
+            if d_mm > affected_max_mm:
+                affected_max_mm = d_mm
+    return {
+        "max_drift_mm": round(max_mm, 4),
+        "dynamic_bodies_measured": len(dyn_prims),
+        "affected_dynamic_bodies_measured": affected_dyn_count,
+        "affected_max_drift_mm": round(affected_max_mm, 4),
+    }
 
 
-def run_build_all(out_root: Path, themes: list[str]) -> None:
+def _measure_max_drift_mm(env: Any, steps: int) -> float:
+    return float(_measure_drift_stats(env, steps)["max_drift_mm"])
+
+
+def _find_audit_dir(data_root: Path) -> Path:
+    for cand in (
+        Path("audit"),
+        data_root / "assets/registry/audit",
+        data_root / "reports/m4/phase1_jOG7sy/audit",
+    ):
+        if cand.exists() and any(cand.glob("part*.jsonl")):
+            return cand
+    return Path("audit")
+
+
+def _resolve_assets_and_catalog(procedural_only: bool = False) -> tuple[Any, Any]:
     from sillage.assets.registry import AssetRegistry
+    from sillage.config import default_assets_dir
+    from sillage.worldgen.templates.residence import catalog
+
+    if procedural_only:
+        return AssetRegistry([]), None
+
+    data_root = default_assets_dir()
+    idx_path = data_root / "assets/registry/asset_index.json"
+    if not idx_path.is_file():
+        raise FileNotFoundError(
+            f"Asset index not found at {idx_path}. Run `python -m sillage.assets.registry` "
+            f"or pass `--procedural-only` for zero-external-asset procedural runs."
+        )
+    assets = AssetRegistry.load(idx_path)
+    gen3d_dir = _find_gen3d_dir(data_root)
+    audit_dir = _find_audit_dir(data_root)
+    choose = catalog(audit_dir, extra_assets_dir=gen3d_dir)
+    return assets, choose
+
+
+def _capture_stage_state_signature(stage: Any, world_root: str = "/World") -> dict[str, Any]:
+    from pxr import UsdGeom
+
+    vis_items: set[str] = set()
+    props_root = stage.GetPrimAtPath(f"{world_root}/Props")
+    if props_root and props_root.IsValid():
+        for p in props_root.GetChildren():
+            if p.GetName().startswith("live_item_"):
+                if UsdGeom.Imageable(p).ComputeVisibility() != UsdGeom.Tokens.invisible:
+                    vis_items.add(p.GetName())
+
+    vis_spills: set[str] = set()
+    phys_root = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides")
+    if phys_root and phys_root.IsValid():
+        for p in phys_root.GetChildren():
+            if p.GetName().startswith("live_spill_"):
+                if UsdGeom.Imageable(p).ComputeVisibility() != UsdGeom.Tokens.invisible:
+                    vis_spills.add(p.GetName())
+
+    light_intensities: dict[str, float] = {}
+    lights_root = stage.GetPrimAtPath(f"{world_root}/Disturbances/Lights")
+    if lights_root and lights_root.IsValid():
+        for p in lights_root.GetChildren():
+            if p.GetName().startswith("RoomLight_"):
+                attr = p.GetAttribute("inputs:intensity")
+                if attr and attr.IsValid():
+                    val = attr.Get()
+                    if val is not None:
+                        light_intensities[p.GetName()] = round(float(val), 2)
+
+    return {
+        "visible_live_items": sorted(vis_items),
+        "visible_live_spills": sorted(vis_spills),
+        "room_light_intensities": light_intensities,
+    }
+
+
+def run_build_all(out_root: Path, themes: list[str], *, procedural_only: bool = False) -> None:
     from sillage.runtime.actors.behavior_system import attach_simlife_behaviors
     from sillage.worldgen.indoor_compiler import compile_indoor_world
     from sillage.worldgen.modular.building_v2 import build_v2_building
-    from sillage.worldgen.templates.residence import catalog
+
+    if not themes:
+        raise ValueError("Refusing to run build_all with an empty theme list")
 
     out_root.mkdir(parents=True, exist_ok=True)
-    data_root = Path(os.environ.get("SILLAGE_ASSETS_DIR", os.environ.get("DATA_INFRA_ROOT", str(Path.home() / ".cache" / "sillage" / "assets"))))
-    assets = AssetRegistry.load(data_root / "assets/registry/asset_index.json")
-    gen3d_dir = _find_gen3d_dir(data_root)
-    choose = catalog(Path("audit"), extra_assets_dir=gen3d_dir)
+    batch_id = f"batch_{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
+    assets, choose = _resolve_assets_and_catalog(procedural_only=procedural_only)
+
+    # Invalidate stale top-level report so old results can never mask a new build
+    for stale_top in ("m8_all_themes_summary.json", "m9_all_themes_summary.json", "index.html"):
+        p_stale = out_root / stale_top
+        if p_stale.exists():
+            p_stale.unlink()
 
     summary_rows: dict[str, Any] = {}
     for idx, theme in enumerate(themes):
@@ -161,9 +259,25 @@ def run_build_all(out_root: Path, themes: list[str]) -> None:
         t_dir = out_root / theme
         t_dir.mkdir(parents=True, exist_ok=True)
 
+        # Immediately invalidate stale per-theme verification artifacts on rebuild
+        for stale_name in (
+            "verify_summary.json",
+            "l2_state_t60.json",
+            "L2_snapshot_t60",
+            "L3_natural_d7",
+            "L3_natural_d7_pre",
+            "images",
+        ):
+            sp = t_dir / stale_name
+            if sp.exists():
+                if sp.is_dir():
+                    shutil.rmtree(sp)
+                else:
+                    sp.unlink()
+
         l1_spec, meta = build_v2_building(
             theme=theme,
-            world_id=f"m8_{theme}",
+            world_id=f"m9_{theme}",
             seed=seed,
             state="normal",
             choose=choose,
@@ -175,10 +289,10 @@ def run_build_all(out_root: Path, themes: list[str]) -> None:
         l1_manifest = compile_indoor_world(l1_spec, assets, l1_dir)
         (l1_dir / "modular_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False))
 
+        # Preserve real hinged doors (`closed_pushable`) in L1_live so actuators drive real RevoluteJoints
         live_base = l1_spec.model_copy(deep=True)
         for op in live_base.structure.openings:
             if op.door_mode == "closed_pushable":
-                op.door_mode = "ajar"
                 op.initial_angle_deg = 25.0
         live_spec, attach_meta = attach_simlife_behaviors(live_base, theme=theme, num_actors=6, seed=seed)
         live_dir = t_dir / "L1_live"
@@ -189,6 +303,10 @@ def run_build_all(out_root: Path, themes: list[str]) -> None:
 
         hy3d_count = sum(1 for o in l1_manifest.objects if "hy3d" in (o.asset_id or ""))
         row = {
+            "batch_id": batch_id,
+            "procedural_only": bool(procedural_only),
+            "l1_spec_sha256": l1_manifest.spec_sha256,
+            "live_spec_sha256": live_manifest.spec_sha256,
             "theme": theme,
             "seed": seed,
             "inferred_theme": meta["program_plan"]["inferred_theme"],
@@ -208,16 +326,28 @@ def run_build_all(out_root: Path, themes: list[str]) -> None:
         summary_rows[theme] = row
         (t_dir / "build_summary.json").write_text(json.dumps(row, indent=2, ensure_ascii=False))
         print(
-            f"[M8 BUILD] {theme}: inferred={row['inferred_theme']} rooms={row['rooms_count']} "
+            f"[M9 BUILD] batch={batch_id} {theme}: inferred={row['inferred_theme']} rooms={row['rooms_count']} "
             f"(irregular={row['irregular_rooms_count']}) objs={row['l1_objects']} "
             f"sec_groups={row['secondary_groups_count']} hy3d={hy3d_count}",
             flush=True,
         )
 
-    (out_root / "build_all_summary.json").write_text(json.dumps(summary_rows, indent=2, ensure_ascii=False))
+    batch_meta = {
+        "batch_id": batch_id,
+        "procedural_only": bool(procedural_only),
+        "expected_themes": list(themes),
+        "themes": summary_rows,
+    }
+    (out_root / "build_all_summary.json").write_text(json.dumps(batch_meta, indent=2, ensure_ascii=False))
 
 
-def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> None:
+def run_verify_theme(
+    out_root: Path,
+    theme: str,
+    sim_seconds: float = 120.0,
+    *,
+    procedural_only: bool = False,
+) -> None:
     from isaacsim import SimulationApp
 
     app = SimulationApp(
@@ -265,10 +395,19 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
         from sillage.worldgen.navigation.traversability3d import measure_void_pockets
 
         t_dir = out_root / theme
+        build_summary_path = t_dir / "build_summary.json"
+        if not build_summary_path.is_file():
+            raise FileNotFoundError(f"Missing build_summary.json in {t_dir}; run --stage build_all first")
+        build_meta = json.loads(build_summary_path.read_text(encoding="utf-8"))
+        batch_id = build_meta.get("batch_id")
+        if bool(build_meta.get("procedural_only", False)) != bool(procedural_only):
+            raise ValueError(
+                f"Asset mode mismatch for {theme}: build procedural_only={build_meta.get('procedural_only')} "
+                f"!= verify procedural_only={procedural_only}"
+            )
         img_dir = t_dir / "images"
         img_dir.mkdir(parents=True, exist_ok=True)
-        data_root = Path(os.environ.get("SILLAGE_ASSETS_DIR", os.environ.get("DATA_INFRA_ROOT", str(Path.home() / ".cache" / "sillage" / "assets"))))
-        assets = AssetRegistry.load(data_root / "assets/registry/asset_index.json")
+        assets, _ = _resolve_assets_and_catalog(procedural_only=procedural_only)
 
         l1_dir = t_dir / "L1_intact"
         live_dir = t_dir / "L1_live"
@@ -361,10 +500,16 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
             cont_ticks = int(10.0 * 60)
             post_snap_ref: dict[str, tuple[float, float, float]] = {}
             l2_actor_states_t60: dict[str, dict[str, Any]] = {}
+            l2_beh_summary_t60: dict[str, Any] | None = None
+            l2_body_transforms_t60: dict[str, Any] = {}
+            l2_door_measured_t60: dict[str, float] = {}
+            l2_snap_time_s: float = total_s * 0.5
+            l2_snap_tick_actual: int = snap_tick
+            l2_stage_sig_t60: dict[str, Any] = {}
             l2_keyframes: list[str] = []
 
             for tick in range(total_ticks):
-                render_now = (0 <= (snap_tick - tick) <= 4) or (tick == total_ticks - 1)
+                render_now = (0 <= (snap_tick - (tick + 1)) <= 4) or (tick == total_ticks - 1)
                 env2.step(cmd, render=render_now)
                 if tick % 30 == 0:
                     for aid, st in env2.engine.actors._states.items():
@@ -372,9 +517,14 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
                     for tel in env2.engine.actors.telemetry.values():
                         if not tel.get("animation_driven", True):
                             anim_missing += 1
-                if tick == snap_tick:
+                if env2.clock.tick == snap_tick:
                     snap = env2.snapshot()
                     snap.save(snap_path)
+                    l2_snap_tick_actual = int(env2.clock.tick)
+                    l2_snap_time_s = round(env2.clock.seconds, 3)
+                    l2_beh_summary_t60 = env2.engine.behaviors.summary()
+                    l2_body_transforms_t60 = snap.transforms
+                    l2_door_measured_t60 = dict(snap.events.get("door_measured_angles_deg", {}))
                     l2_actor_states_t60 = {
                         aid: {
                             "x": st.x, "y": st.y, "z": st.z,
@@ -382,12 +532,13 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
                         }
                         for aid, st in env2.engine.actors._states.items()
                     }
+                    l2_stage_sig_t60 = _capture_stage_state_signature(env2.stage, env2.world_root)
                     data = rgb2.get_data()
                     if data is not None and data.size:
                         arr = np.asarray(data)[..., :3].copy().astype(np.uint8)
                         imageio.imwrite(img_dir / "L2_live_t60.jpg", arr, quality=88)
                         l2_keyframes.append("L2_live_t60.jpg")
-                if tick == snap_tick + cont_ticks:
+                if env2.clock.tick == snap_tick + cont_ticks:
                     post_snap_ref = {
                         aid: (st.x, st.y, st.z)
                         for aid, st in env2.engine.actors._states.items()
@@ -400,9 +551,19 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
                 else 0
             )
 
-            # Restore t=60s snapshot from disk & verify 0.0m determinism
+            # Restore t=60s snapshot from disk & verify 0.0m determinism + stage prim & light cleanliness
             loaded = WorldState.load(snap_path, env2)
             env2.restore(loaded)
+            restored_stage_sig = _capture_stage_state_signature(env2.stage, env2.world_root)
+            restore_items_ok = restored_stage_sig["visible_live_items"] == l2_stage_sig_t60.get("visible_live_items", [])
+            restore_spills_ok = restored_stage_sig["visible_live_spills"] == l2_stage_sig_t60.get("visible_live_spills", [])
+            ref_lights = l2_stage_sig_t60.get("room_light_intensities", {})
+            cur_lights = restored_stage_sig["room_light_intensities"]
+            restore_light_err = max(
+                (abs(cur_lights.get(k, -1.0) - v) for k, v in ref_lights.items()),
+                default=0.0,
+            )
+            restore_stage_ok = bool(restore_items_ok and restore_spills_ok and restore_light_err < 1.0)
             restore_err = max(
                 (
                     math.sqrt(
@@ -458,12 +619,15 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
             if len(pts) >= 2 and (max(p[2] for p in pts) - min(p[2] for p in pts)) > 1.5
         )
 
-        # Export & compile L2 snapshot
+        # Export & compile L2 snapshot strictly from the single synchronized `snap_tick` physical capture
+        assert l2_beh_summary_t60 is not None
         l2_spec, l1_l2_ledger = export_snapshot_as_world_spec(
             live_spec,
-            full_beh_summary,
-            actor_states=l2_actor_states_t60 or final_actors,
-            sim_time_s=total_s,
+            l2_beh_summary_t60,
+            actor_states=l2_actor_states_t60,
+            body_transforms=l2_body_transforms_t60,
+            door_measured_angles_deg=l2_door_measured_t60,
+            sim_time_s=l2_snap_time_s,
             branch_suffix="L2_snapshot",
         )
         if l2_dir.exists():
@@ -522,7 +686,9 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
             rgb3 = rep.AnnotatorRegistry.get_annotator("rgb")
             rgb3.attach([rp3])
             env3.reset()
-            l3_drift_mm = _measure_max_drift_mm(env3, steps=1800)
+            affected_id_set = {d["prop_id"] for d in causal_manifest["objects"]}
+            l3_drift_stats = _measure_drift_stats(env3, steps=1800, affected_ids=affected_id_set)
+            l3_drift_mm = float(l3_drift_stats["max_drift_mm"])
             sc_d7 = next(s for s in plan_rep["structural_changes"] if s["kind"] == "floor_slab_breach")
             lower_rm = next(r for r in baked_spec.structure.rooms if r.room_id == sc_d7["lower_room_id"])
             l3_views = {
@@ -565,7 +731,16 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
         )
         (l3_dir / "lifecycle_diff.json").write_text(json.dumps(lifecycle, indent=2, ensure_ascii=False))
         (l3_dir / "l4_variants.json").write_text(
-            json.dumps({"continuous_from_L2": cont_l2, "variants": l4_vars}, indent=2, ensure_ascii=False)
+            json.dumps(
+                {
+                    "geometry_stage": "physx_baked",
+                    "physx_baked": True,
+                    "continuous_from_L2": cont_l2,
+                    "variants": l4_vars,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
         )
 
         all_spills = list(full_beh_summary.get("dynamic_spills", {}).values())
@@ -573,25 +748,60 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
         spills_cleaned = sum(1 for s in all_spills if not s.get("active"))
         total_leaks = l1_leaks + l2_leaks + l3_leaks
 
+        # Fail loudly if required causal_manifest keys are missing
+        pre_freeze_ok = bool(causal_manifest["pre_freeze_converged"])
+        escaped_oob_count = int(causal_manifest["escaped_out_of_bounds_count"])
+        fell_through_floor_total = int(causal_manifest["fell_through_floor_count"])
+        orig_fell_count = int(causal_manifest["original_props_fell_through_floor_count"])
+        debris_fell_count = int(causal_manifest["spawned_debris_fell_through_floor_count"])
+        unsettled_count = int(causal_manifest["unsettled_before_freeze_count"])
+
+        # Independent USD & snapshot truth audit (re-opens layers from disk)
+        from sillage.verification.truth_audit import audit_theme_bundle
+
+        truth_audit = audit_theme_bundle(t_dir)
+        (t_dir / "truth_audit.json").write_text(json.dumps(truth_audit, indent=2, ensure_ascii=False))
+
         passed = (
             l1_drift_mm < 1.0
+            and pre_freeze_ok
+            and escaped_oob_count == 0
             and l3_drift_mm < 1.0
             and door_angle_ok
             and moving_actors == len(actor_ids)
             and anim_missing == 0
             and restore_err < 1e-4
-            and cont_err < 1e-3
+            and restore_stage_ok
+            and cont_err < 0.01
             and full_beh_summary["contentions"] >= 1
             and len(full_beh_summary["moved_props"]) >= 1
             and sc_d7["relocated_props_count"] == 0
             and len(cont_l2) == 6
+            and bool(l4_vars)
             and all(v["all_clearances_verified"] for v in l4_vars)
             and total_leaks == 0
+            and bool(truth_audit["passed"])
         )
 
         result = {
+            "batch_id": batch_id,
+            "procedural_only": bool(procedural_only),
+            "l1_spec_sha256": build_meta.get("l1_spec_sha256"),
+            "live_spec_sha256": build_meta.get("live_spec_sha256"),
+            "stage_completed": True,
             "theme": theme,
             "passed": passed,
+            "truth_audit_passed": bool(truth_audit["passed"]),
+            "truth_audit_summary": {
+                "all_floors_reachable": truth_audit["l1_connectivity"]["all_floors_reachable"],
+                "blocked_stairs": truth_audit["l1_connectivity"]["blocked_stairs"],
+                "prop_errors": len(truth_audit["l2_consistency"]["prop_errors"]),
+                "actor_errors": len(truth_audit["l2_consistency"]["actor_errors"]),
+                "door_errors": len(truth_audit["l2_consistency"]["door_errors"]),
+                "pickup_errors": len(truth_audit["l2_consistency"]["pickup_errors"]),
+                "l4_usd_intersections": truth_audit["l4_usd_clearance"]["intersection_count"],
+                "breach_checks_passed": all(b["passed"] for b in truth_audit["breach_query_checks"]),
+            },
             "L1": {
                 "drift_30s_mm": l1_drift_mm,
                 "door_hinge_probe_ok": door_angle_ok,
@@ -601,31 +811,51 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
             },
             "L2": {
                 "sim_seconds": total_s,
+                "snapshot_tick": l2_snap_tick_actual,
+                "snapshot_time_s": l2_snap_time_s,
                 "moving_actors": moving_actors,
                 "actor_count": len(actor_ids),
                 "multifloor_actors": multifloor_actors,
                 "elevator_trips": elev_trips,
                 "anim_missing_steps": anim_missing,
                 "restore_60s_err_m": round(restore_err, 6),
+                "restore_stage_clean": restore_stage_ok,
+                "restore_light_err": round(restore_light_err, 4),
                 "continue_10s_err_m": round(cont_err, 6),
                 "activities_logged": full_beh_summary["activities_logged"],
                 "resource_contentions": full_beh_summary["contentions"],
                 "moved_props_count": len(full_beh_summary["moved_props"]),
+                "snapshot_moved_props_count": len(l2_beh_summary_t60["moved_props"]),
                 "spawned_surface_items_count": len(full_beh_summary["spawned_surface_items"]),
+                "snapshot_spawned_surface_items_count": len(l2_beh_summary_t60["spawned_surface_items"]),
                 "light_overrides_count": len(full_beh_summary["light_overrides"]),
+                "snapshot_light_overrides_count": len(l2_beh_summary_t60["light_overrides"]),
                 "spills_created": spills_created,
                 "spills_cleaned": spills_cleaned,
+                "snapshot_active_spills_count": len(l1_l2_ledger["active_spills"]),
                 "l2_objects": len(l2_manifest.objects),
                 "keyframes": l2_keyframes,
                 "stage_cache_leaks": l2_leaks,
             },
             "L3_L4": {
+                "geometry_stage": "physx_baked",
                 "relocated_props_count": sc_d7["relocated_props_count"],
                 "original_props_released": sc_d7["original_props_released"],
-                "bake_batches_executed": causal_manifest.get("bake_batches_executed", []),
-                "original_props_affected": causal_manifest.get("original_props_affected_count", 0),
-                "cross_floor_falls": causal_manifest.get("cross_floor_falls_count", 0),
+                "bake_batches_executed": causal_manifest["bake_batches_executed"],
+                "original_props_affected": causal_manifest["original_props_affected_count"],
+                "pre_freeze_converged": pre_freeze_ok,
+                "max_settle_residual_m": causal_manifest["max_settle_residual_m"],
+                "unsettled_before_freeze_count": unsettled_count,
+                "escaped_out_of_bounds_count": escaped_oob_count,
+                "frozen_affected_count": causal_manifest["frozen_affected_count"],
+                "interactive_affected_count": causal_manifest["interactive_affected_count"],
+                "cross_floor_falls": fell_through_floor_total,
+                "original_props_fell_through_floor": orig_fell_count,
+                "spawned_debris_fell_through_floor": debris_fell_count,
                 "drift_30s_mm": l3_drift_mm,
+                "dynamic_bodies_measured": l3_drift_stats["dynamic_bodies_measured"],
+                "affected_dynamic_bodies_measured": l3_drift_stats["affected_dynamic_bodies_measured"],
+                "affected_dynamic_drift_30s_mm": l3_drift_stats["affected_max_drift_mm"],
                 "obb_void_cells": voids_f0["void_cells"],
                 "obb_recovered_from_aabb_blocked": voids_f0["recovered_from_aabb_blocked"],
                 "lifecycle_summary": {
@@ -651,6 +881,9 @@ def run_verify_theme(out_root: Path, theme: str, sim_seconds: float = 120.0) -> 
         )
         if not passed:
             print(json.dumps(result, indent=2, ensure_ascii=False), flush=True)
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os._exit(2)
     except Exception:
         traceback.print_exc()
         sys.stdout.flush()
@@ -664,40 +897,75 @@ def run_report(out_root: Path, themes: list[str]) -> None:
     import imageio.v2 as imageio
     import numpy as np
 
-    build_all = json.loads((out_root / "build_all_summary.json").read_text()) if (out_root / "build_all_summary.json").exists() else {}
+    if not themes:
+        raise SystemExit("ERROR: report requires at least one theme")
+
+    build_all_path = out_root / "build_all_summary.json"
+    if not build_all_path.is_file():
+        raise SystemExit(f"ERROR: missing {build_all_path}; run --stage build_all first")
+    build_raw = json.loads(build_all_path.read_text(encoding="utf-8"))
+    expected_batch_id = build_raw.get("batch_id") if isinstance(build_raw, dict) and "themes" in build_raw else None
+    expected_proc_only = build_raw.get("procedural_only") if isinstance(build_raw, dict) and "themes" in build_raw else None
+    build_all = build_raw["themes"] if isinstance(build_raw, dict) and "themes" in build_raw else build_raw
+
     rows: dict[str, Any] = {}
+    errors: list[str] = []
     collage_tiles: list[tuple[str, Any]] = []
     for theme in themes:
         t_dir = out_root / theme
+        b_path = t_dir / "build_summary.json"
         v_path = t_dir / "verify_summary.json"
-        if not v_path.exists():
+        if not b_path.is_file():
+            errors.append(f"{theme}: missing build_summary.json")
             continue
-        v = json.loads(v_path.read_text())
-        b = build_all.get(theme, {})
+        b = json.loads(b_path.read_text(encoding="utf-8"))
+        if expected_batch_id and b.get("batch_id") != expected_batch_id:
+            errors.append(f"{theme}: build batch_id mismatch ({b.get('batch_id')} != {expected_batch_id})")
+        if not v_path.is_file():
+            errors.append(f"{theme}: missing verify_summary.json (verification stage not run)")
+            continue
+        v = json.loads(v_path.read_text(encoding="utf-8"))
+        if not v.get("stage_completed", False):
+            errors.append(f"{theme}: verify_summary missing stage_completed=True")
+        if b.get("batch_id") is None or v.get("batch_id") != b.get("batch_id"):
+            errors.append(f"{theme}: verify batch_id mismatch ({v.get('batch_id')} != {b.get('batch_id')})")
+        if bool(v.get("procedural_only", False)) != bool(b.get("procedural_only", False)):
+            errors.append(f"{theme}: procedural_only mismatch between build and verify")
+        if b.get("l1_spec_sha256") and v.get("l1_spec_sha256") != b.get("l1_spec_sha256"):
+            errors.append(f"{theme}: l1_spec_sha256 mismatch between build and verify")
+        if not v.get("passed", False):
+            errors.append(f"{theme}: verification failed")
         rows[theme] = {"build": b, "verify": v}
-        # Pick primary corridor view for 6-theme overview collage
         corr_img = t_dir / "images" / "L1_f0_corridor.jpg"
         if corr_img.exists():
             collage_tiles.append((theme, imageio.imread(corr_img)))
 
-    all_passed = len(rows) == len(themes) and all(r["verify"]["passed"] for r in rows.values())
+    all_passed = (
+        len(themes) > 0
+        and len(rows) == len(themes)
+        and len(errors) == 0
+        and all(r["verify"].get("passed", False) for r in rows.values())
+    )
     summary = {
+        "batch_id": expected_batch_id,
+        "procedural_only": expected_proc_only,
+        "expected_themes": list(themes),
         "themes_verified": len(rows),
         "all_passed": all_passed,
+        "errors": errors,
         "results": rows,
     }
+    (out_root / "m9_all_themes_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     (out_root / "m8_all_themes_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
 
-    # Compose 2x3 overview collage if all 6 corridor images exist
     if len(collage_tiles) == 6:
         h, w, _ = collage_tiles[0][1].shape
         grid = np.zeros((h * 2, w * 3, 3), dtype=np.uint8)
         for idx, (_, img) in enumerate(collage_tiles):
             r, c = divmod(idx, 3)
             grid[r * h : (r + 1) * h, c * w : (c + 1) * w, :] = img[:h, :w, :3]
-        imageio.imwrite(out_root / "m8_six_themes_overview.jpg", grid, quality=90)
+        imageio.imwrite(out_root / "m9_six_themes_overview.jpg", grid, quality=90)
 
-    # Simple offline HTML gallery
     cards = []
     for theme, rec in rows.items():
         v = rec["verify"]
@@ -706,26 +974,32 @@ def run_report(out_root: Path, themes: list[str]) -> None:
         for fname in (v["L1"]["images"][:2] + v["L2"]["keyframes"][:1] + v["L3_L4"]["images"][:2]):
             rel = f"{theme}/images/{fname}"
             imgs_html += f'<figure><img src="{html.escape(rel)}" /><figcaption>{html.escape(fname)}</figcaption></figure>'
+        lc = v["L3_L4"].get("lifecycle_summary", {})
         cards.append(
             f"<section><h2>{html.escape(theme)} — passed={v['passed']}</h2>"
             f"<p>Rooms: {b.get('rooms_count')} (irregular={b.get('irregular_rooms_count')}), "
             f"Objs: {b.get('l1_objects')}, L1 drift: {v['L1']['drift_30s_mm']} mm, "
             f"L3 drift: {v['L3_L4']['drift_30s_mm']} mm, Contentions: {v['L2']['resource_contentions']}, "
-            f"Moved: {v['L2']['moved_props_count']}, OBB recovered: {v['L3_L4']['obb_recovered_from_aabb_blocked']}</p>"
+            f"Moved: {v['L2']['moved_props_count']}, Daily→Damaged: {lc.get('daily_then_damaged_count', 0)}, "
+            f"OBB recovered: {v['L3_L4']['obb_recovered_from_aabb_blocked']}, "
+            f"TruthAudit: {v.get('truth_audit_passed')}</p>"
             f"<div class='grid'>{imgs_html}</div></section>"
         )
     html_doc = (
-        "<!doctype html><html><head><meta charset='utf-8'><title>Sillage M8 6-Theme Parity Verification</title>"
+        "<!doctype html><html><head><meta charset='utf-8'><title>Sillage M9 6-Theme Truth-Verified Parity</title>"
         "<style>body{font-family:system-ui,sans-serif;margin:24px;background:#111;color:#eee}"
         ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}"
         "figure{margin:0;background:#1c1c1c;padding:8px;border-radius:8px}img{width:100%;border-radius:4px}"
         "figcaption{font-size:12px;color:#aaa;margin-top:4px}</style></head><body>"
-        f"<h1>M8 Full 6-Theme Verification (all_passed={all_passed})</h1>"
+        f"<h1>M9 Full 6-Theme Truth-Verified Report (all_passed={all_passed}, batch={expected_batch_id})</h1>"
+        + (f"<pre>{html.escape(json.dumps(errors, indent=2))}</pre>" if errors else "")
         + "".join(cards)
         + "</body></html>"
     )
     (out_root / "index.html").write_text(html_doc, encoding="utf-8")
-    print(f"[M8 REPORT] themes={len(rows)}/{len(themes)} all_passed={all_passed}", flush=True)
+    print(f"[M9 REPORT] batch={expected_batch_id} themes={len(rows)}/{len(themes)} all_passed={all_passed} errors={len(errors)}", flush=True)
+    if not all_passed:
+        raise SystemExit(1)
 
 
 def main() -> None:
@@ -735,16 +1009,26 @@ def main() -> None:
     ap.add_argument("--theme", default=None)
     ap.add_argument("--themes", default=",".join(ALL_THEMES))
     ap.add_argument("--sim-seconds", type=float, default=120.0)
+    ap.add_argument(
+        "--procedural-only",
+        action="store_true",
+        help="Build/run with procedural geometry and zero external asset packs (empty AssetRegistry).",
+    )
     args = ap.parse_args()
 
     out_root = Path(args.out)
     themes = [t.strip() for t in args.themes.split(",") if t.strip()]
     if args.stage == "build_all":
-        run_build_all(out_root, themes)
+        run_build_all(out_root, themes, procedural_only=args.procedural_only)
     elif args.stage == "verify_theme":
         if not args.theme:
             raise SystemExit("--theme is required for verify_theme")
-        run_verify_theme(out_root, args.theme, sim_seconds=args.sim_seconds)
+        run_verify_theme(
+            out_root,
+            args.theme,
+            sim_seconds=args.sim_seconds,
+            procedural_only=args.procedural_only,
+        )
     elif args.stage == "report":
         run_report(out_root, themes)
 

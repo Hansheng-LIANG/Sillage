@@ -966,10 +966,27 @@ def secondary_recipe_for_role(role: str) -> FurnitureGroupRecipe | None:
 
 
 def load_receptacle_priors(path: str | Path | None = None) -> dict[str, Any]:
-    p = Path(path) if path is not None else Path(__file__).resolve().parents[4] / "configs" / "assets" / "receptacle_priors.json"
-    if not p.exists():
-        return {"receptacles": {}, "room_role_priors": {}}
-    return json.loads(p.read_text(encoding="utf-8"))
+    if path is not None:
+        p = Path(path)
+        if not p.is_file():
+            raise FileNotFoundError(f"Receptacle priors file not found: {p}")
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    try:
+        from importlib import resources
+
+        res = resources.files("sillage.data").joinpath("receptacle_priors.json")
+        if res.is_file():
+            return json.loads(res.read_text(encoding="utf-8"))
+    except (ModuleNotFoundError, FileNotFoundError, AttributeError):
+        pass
+
+    repo_fallback = Path(__file__).resolve().parents[4] / "configs" / "assets" / "receptacle_priors.json"
+    if repo_fallback.is_file():
+        return json.loads(repo_fallback.read_text(encoding="utf-8"))
+    raise FileNotFoundError(
+        "Bundled receptacle_priors.json not found in package data or configs/assets/receptacle_priors.json"
+    )
 
 
 def _local_to_world(origin: Point2D, yaw_deg: float, local_xy: Point2D) -> Point2D:

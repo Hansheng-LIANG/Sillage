@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from pxr import UsdPhysics, UsdGeom, Gf
+from pxr import Usd, UsdPhysics, UsdGeom, Gf
 
 
 def has_gpu_tensor_backend(env) -> bool:
@@ -54,8 +54,9 @@ def capture_bodies(env):
             )
         else:
             xf = UsdGeom.Xformable(p)
+            world_mat = xf.ComputeLocalToWorldTransform(Usd.TimeCode.Default())
             poses[path] = dict(
-                matrix=[list(v) for v in xf.GetLocalTransformation()],
+                matrix=[[float(world_mat[r][c]) for c in range(4)] for r in range(4)],
                 velocity=list(body.GetVelocityAttr().Get() or (0.0, 0.0, 0.0)),
                 angular=list(body.GetAngularVelocityAttr().Get() or (0.0, 0.0, 0.0)),
             )
@@ -147,9 +148,13 @@ class WorldState:
             log=deepcopy(env.scheduler.log),
             actor_telemetry=deepcopy(env.engine.actors.telemetry),
             queues=deepcopy(env.engine.actors.portals.waiting),
+            portal_cooldown=deepcopy(env.engine.actors.portals.cooldown),
             previous=sorted(env.engine.physics.previous),
             elevators=deepcopy(env.engine.elevators.snapshot()),
             behaviors=deepcopy(env.engine.behaviors.snapshot()),
+            door_measured_angles_deg=deepcopy(
+                env.engine.behaviors.measure_door_angles_usd(env.stage, world_root=world_root_path(env))
+            ),
             spatial_fields=deepcopy(env.engine.spatial_fields.snapshot()),
             lighting_overrides=deepcopy(env.engine.lighting.overrides),
         )
@@ -242,12 +247,14 @@ class WorldState:
         )
         env.engine.lighting.step_usd(env.stage, max(0, self.tick - 1) / self.hz)
         for key, value in self.events.items():
-            if key in ("overrides", "actor_telemetry"):
+            if key in ("overrides", "actor_telemetry", "door_measured_angles_deg"):
                 continue
             if key == "rng":
                 env.scheduler.rng.setstate((value[0], tuple(value[1]), value[2]))
             elif key == "queues":
                 env.engine.actors.portals.waiting = deepcopy(value)
+            elif key == "portal_cooldown":
+                env.engine.actors.portals.cooldown = deepcopy(value)
             elif key == "previous":
                 env.engine.physics.previous = set(value)
             elif key == "elevators":
@@ -263,7 +270,13 @@ class WorldState:
             elif key == "spatial_fields":
                 env.engine.spatial_fields.restore(value, env.stage, world_root=world_root_path(env))
             elif key == "lighting_overrides":
+                prev_light_keys = set(env.engine.lighting.overrides.keys())
                 env.engine.lighting.overrides = deepcopy(value)
+                for rid in prev_light_keys - set(env.engine.lighting.overrides.keys()):
+                    try:
+                        env.engine.lighting.set_room(env.stage, rid, 1.0)
+                    except KeyError:
+                        pass
                 env.engine.lighting.step_usd(env.stage, max(0, self.tick - 1) / self.hz)
             elif key in ("last", "finished", "pending"):
                 setattr(env.scheduler, key, set(value))

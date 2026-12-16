@@ -34,6 +34,22 @@ class DisturbanceEngine:
         """Bind stage-level runtime extensions (e.g. omni.anim.people AnimationGraph)."""
         return self.actors.attach_stage(stage)
 
+    def reset_stage(self, stage: Any, world_root: str = "/World") -> None:
+        """Cleanly revert every runtime USD mutation (items, spills, moved props, doors, lights)."""
+        self.behaviors.reset_stage(
+            stage,
+            lighting_ctrl=self.lighting,
+            spatial_fields=self.spatial_fields,
+            world_root=world_root,
+        )
+        if stage is not None:
+            for path, value in self.lighting._base_intensity.items():
+                prim = stage.GetPrimAtPath(path)
+                if prim and prim.IsValid():
+                    attr = prim.GetAttribute("inputs:intensity")
+                    if attr and attr.IsValid():
+                        attr.Set(value)
+
     def step_sim(
         self, stage: Any, robot: Any, sim_time_s: float, device: Any
     ) -> list[str]:

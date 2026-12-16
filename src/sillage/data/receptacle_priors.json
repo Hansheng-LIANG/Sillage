@@ -1,0 +1,287 @@
+{
+  "schema_version": "1.0",
+  "description": "ProcTHOR-inspired receptacle & room-role small-object co-occurrence priors across all 6 building themes (36 room roles).",
+  "receptacles": {
+    "desk": {
+      "default_surface_z_m": 0.75,
+      "slots_local_xy": [[-0.36, 0.06], [0.0, 0.08], [0.36, 0.04], [-0.18, -0.10], [0.22, -0.10]],
+      "allowed_categories": ["monitor", "laptop", "book", "cup", "bottle", "tray", "box"]
+    },
+    "counter": {
+      "default_surface_z_m": 1.00,
+      "slots_local_xy": [[-0.65, 0.0], [-0.20, 0.04], [0.25, -0.02], [0.68, 0.02]],
+      "allowed_categories": ["monitor", "book", "bottle", "tray", "box", "cup", "medical_monitor"]
+    },
+    "crash_cart": {
+      "default_surface_z_m": 0.96,
+      "slots_local_xy": [[-0.16, 0.0], [0.16, 0.0], [0.0, 0.14]],
+      "allowed_categories": ["tray", "bottle", "box", "book"]
+    },
+    "table": {
+      "default_surface_z_m": 0.74,
+      "slots_local_xy": [[-0.24, 0.05], [0.24, 0.05], [0.0, -0.10]],
+      "allowed_categories": ["book", "cup", "bottle", "tray", "box", "monitor"]
+    },
+    "cabinet": {
+      "default_surface_z_m": 0.62,
+      "slots_local_xy": [[-0.16, -0.04], [0.16, 0.06], [0.0, 0.14]],
+      "allowed_categories": ["cup", "bottle", "book", "tray", "box"]
+    },
+    "shelf": {
+      "default_surface_z_m": 0.95,
+      "slots_local_xy": [[-0.32, 0.0], [0.0, 0.0], [0.32, 0.0]],
+      "allowed_categories": ["box", "bottle", "book", "tray"]
+    }
+  },
+  "room_role_priors": {
+    "clinic_exam": {
+      "desk": [
+        {"category": "monitor", "size_xyz": [0.46, 0.18, 0.38], "weight": 1.0, "material": "steel", "tag": "exam_pc"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "linen", "tag": "patient_chart"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.7, "material": "glass", "tag": "antiseptic"}
+      ],
+      "cabinet": [
+        {"category": "tray", "size_xyz": [0.28, 0.20, 0.04], "weight": 0.85, "material": "steel", "tag": "instrument_tray"}
+      ]
+    },
+    "nurse_station": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "nurse_terminal"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.95, "material": "linen", "tag": "shift_binder"},
+        {"category": "tray", "size_xyz": [0.30, 0.22, 0.04], "weight": 0.85, "material": "steel", "tag": "med_tray"}
+      ],
+      "crash_cart": [
+        {"category": "box", "size_xyz": [0.22, 0.16, 0.12], "weight": 0.95, "material": "frost", "tag": "emergency_med_kit"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.90, "material": "glass", "tag": "saline_bottle"}
+      ]
+    },
+    "inpatient_ward": {
+      "cabinet": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.9, "material": "frost", "tag": "water_cup"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.8, "material": "glass", "tag": "med_bottle"}
+      ]
+    },
+    "pharmacy_lab": {
+      "counter": [
+        {"category": "box", "size_xyz": [0.28, 0.20, 0.16], "weight": 1.0, "material": "frost", "tag": "pharma_box"},
+        {"category": "bottle", "size_xyz": [0.09, 0.09, 0.20], "weight": 0.95, "material": "glass", "tag": "reagent_bottle"},
+        {"category": "tray", "size_xyz": [0.32, 0.24, 0.04], "weight": 0.90, "material": "steel", "tag": "dispense_tray"}
+      ]
+    },
+    "emergency_bay": {
+      "crash_cart": [
+        {"category": "tray", "size_xyz": [0.28, 0.20, 0.04], "weight": 1.0, "material": "steel", "tag": "trauma_tray"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.95, "material": "glass", "tag": "iv_bottle"}
+      ]
+    },
+    "triage_lobby": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "triage_pc"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.85, "material": "linen", "tag": "checkin_log"}
+      ]
+    },
+    "lobby": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "reception_pc"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "linen", "tag": "visitor_log"}
+      ]
+    },
+    "open_office": {
+      "desk": [
+        {"category": "monitor", "size_xyz": [0.52, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "workstation_monitor"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.85, "material": "frost", "tag": "coffee_mug"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.8, "material": "linen", "tag": "design_notebook"}
+      ]
+    },
+    "wet_lab": {
+      "counter": [
+        {"category": "bottle", "size_xyz": [0.09, 0.09, 0.22], "weight": 1.0, "material": "glass", "tag": "solvent_bottle"},
+        {"category": "tray", "size_xyz": [0.32, 0.24, 0.04], "weight": 0.95, "material": "steel", "tag": "sample_tray"},
+        {"category": "box", "size_xyz": [0.24, 0.18, 0.14], "weight": 0.85, "material": "frost", "tag": "pipette_box"}
+      ],
+      "crash_cart": [
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.95, "material": "glass", "tag": "reagent_flask"},
+        {"category": "tray", "size_xyz": [0.28, 0.20, 0.04], "weight": 0.9, "material": "steel", "tag": "assay_tray"}
+      ]
+    },
+    "meeting_room": {
+      "table": [
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.95, "material": "linen", "tag": "meeting_dossier"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.85, "material": "frost", "tag": "conference_cup"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.8, "material": "glass", "tag": "water_carafe"}
+      ]
+    },
+    "exec_office": {
+      "desk": [
+        {"category": "monitor", "size_xyz": [0.52, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "exec_display"},
+        {"category": "book", "size_xyz": [0.26, 0.32, 0.04], "weight": 0.9, "material": "walnut", "tag": "exec_ledger"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.8, "material": "frost", "tag": "tea_cup"}
+      ]
+    },
+    "break_lounge": {
+      "table": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 1.0, "material": "frost", "tag": "break_mug"},
+        {"category": "tray", "size_xyz": [0.30, 0.22, 0.04], "weight": 0.85, "material": "oak", "tag": "snack_tray"}
+      ],
+      "counter": [
+        {"category": "bottle", "size_xyz": [0.09, 0.09, 0.22], "weight": 0.9, "material": "glass", "tag": "water_pitcher"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.85, "material": "frost", "tag": "pantry_cup"}
+      ]
+    },
+    "dorm_lobby": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.46, 0.18, 0.38], "weight": 1.0, "material": "steel", "tag": "warden_pc"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "linen", "tag": "dorm_signin"}
+      ]
+    },
+    "dorm_quad": {
+      "desk": [
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.04], "weight": 1.0, "material": "linen", "tag": "textbook_stack"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.9, "material": "frost", "tag": "dorm_mug"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.8, "material": "glass", "tag": "water_flask"}
+      ]
+    },
+    "dorm_double": {
+      "desk": [
+        {"category": "monitor", "size_xyz": [0.46, 0.18, 0.38], "weight": 0.95, "material": "steel", "tag": "student_screen"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.04], "weight": 0.9, "material": "linen", "tag": "course_notes"}
+      ]
+    },
+    "apt_living": {
+      "table": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.95, "material": "frost", "tag": "living_cup"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.85, "material": "linen", "tag": "magazine"}
+      ]
+    },
+    "study_lounge": {
+      "table": [
+        {"category": "book", "size_xyz": [0.26, 0.32, 0.04], "weight": 1.0, "material": "linen", "tag": "study_binder"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.85, "material": "glass", "tag": "thermos"}
+      ]
+    },
+    "washroom": {
+      "counter": [
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 1.0, "material": "frost", "tag": "soap_dispenser"},
+        {"category": "cup", "size_xyz": [0.08, 0.08, 0.10], "weight": 0.85, "material": "frost", "tag": "rinse_cup"}
+      ]
+    },
+    "loading_bay": {
+      "table": [
+        {"category": "box", "size_xyz": [0.30, 0.24, 0.18], "weight": 1.0, "material": "oak", "tag": "shipping_parcel"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "linen", "tag": "freight_manifest"}
+      ]
+    },
+    "high_rack_storage": {
+      "table": [
+        {"category": "box", "size_xyz": [0.32, 0.24, 0.20], "weight": 1.0, "material": "oak", "tag": "inventory_carton"},
+        {"category": "tray", "size_xyz": [0.30, 0.22, 0.05], "weight": 0.85, "material": "steel", "tag": "parts_bin"}
+      ]
+    },
+    "packing_floor": {
+      "counter": [
+        {"category": "box", "size_xyz": [0.30, 0.24, 0.18], "weight": 1.0, "material": "oak", "tag": "packed_box"},
+        {"category": "tray", "size_xyz": [0.32, 0.22, 0.04], "weight": 0.9, "material": "steel", "tag": "label_tray"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.75, "material": "glass", "tag": "adhesive_bottle"}
+      ]
+    },
+    "assembly_line": {
+      "counter": [
+        {"category": "tray", "size_xyz": [0.34, 0.24, 0.05], "weight": 1.0, "material": "steel", "tag": "fastener_tray"},
+        {"category": "box", "size_xyz": [0.26, 0.20, 0.15], "weight": 0.9, "material": "steel", "tag": "tool_case"}
+      ]
+    },
+    "qc_office": {
+      "desk": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "qc_terminal"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "linen", "tag": "qa_checklist"}
+      ]
+    },
+    "tool_locker": {
+      "cabinet": [
+        {"category": "box", "size_xyz": [0.28, 0.20, 0.16], "weight": 1.0, "material": "steel", "tag": "spare_kit"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.18], "weight": 0.85, "material": "steel", "tag": "lubricant_can"}
+      ]
+    },
+    "atrium_plaza": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "concierge_kiosk"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.85, "material": "linen", "tag": "mall_directory"}
+      ]
+    },
+    "fashion_boutique": {
+      "counter": [
+        {"category": "box", "size_xyz": [0.28, 0.22, 0.14], "weight": 1.0, "material": "linen", "tag": "apparel_box"},
+        {"category": "tray", "size_xyz": [0.28, 0.20, 0.04], "weight": 0.85, "material": "oak", "tag": "accessory_tray"}
+      ]
+    },
+    "convenience_mart": {
+      "counter": [
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 1.0, "material": "glass", "tag": "drink_bottle"},
+        {"category": "box", "size_xyz": [0.24, 0.18, 0.14], "weight": 0.9, "material": "frost", "tag": "snack_pack"}
+      ],
+      "crash_cart": [
+        {"category": "box", "size_xyz": [0.26, 0.20, 0.16], "weight": 0.95, "material": "oak", "tag": "restock_carton"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.9, "material": "glass", "tag": "beverage_pack"}
+      ]
+    },
+    "cafe_bistro": {
+      "table": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 1.0, "material": "frost", "tag": "espresso_cup"},
+        {"category": "tray", "size_xyz": [0.30, 0.22, 0.04], "weight": 0.9, "material": "oak", "tag": "pastry_tray"}
+      ],
+      "counter": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.95, "material": "frost", "tag": "latte_cup"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.22], "weight": 0.85, "material": "glass", "tag": "syrup_bottle"}
+      ]
+    },
+    "food_court": {
+      "table": [
+        {"category": "tray", "size_xyz": [0.34, 0.24, 0.04], "weight": 1.0, "material": "frost", "tag": "meal_tray"},
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.12], "weight": 0.95, "material": "frost", "tag": "soda_cup"}
+      ]
+    },
+    "book_showroom": {
+      "table": [
+        {"category": "book", "size_xyz": [0.26, 0.32, 0.05], "weight": 1.0, "material": "linen", "tag": "featured_book"},
+        {"category": "book", "size_xyz": [0.22, 0.28, 0.04], "weight": 0.9, "material": "oak", "tag": "art_catalog"}
+      ]
+    },
+    "hotel_lobby": {
+      "counter": [
+        {"category": "monitor", "size_xyz": [0.48, 0.18, 0.40], "weight": 1.0, "material": "steel", "tag": "frontdesk_pc"},
+        {"category": "book", "size_xyz": [0.24, 0.30, 0.03], "weight": 0.9, "material": "walnut", "tag": "guest_register"}
+      ]
+    },
+    "all_day_dining": {
+      "table": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 1.0, "material": "frost", "tag": "dining_cup"},
+        {"category": "tray", "size_xyz": [0.32, 0.24, 0.04], "weight": 0.9, "material": "steel", "tag": "breakfast_tray"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.22], "weight": 0.8, "material": "glass", "tag": "table_water"}
+      ]
+    },
+    "fitness_lounge": {
+      "cabinet": [
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 1.0, "material": "glass", "tag": "gym_water"},
+        {"category": "box", "size_xyz": [0.26, 0.18, 0.12], "weight": 0.85, "material": "linen", "tag": "towel_stack"}
+      ]
+    },
+    "guest_king": {
+      "cabinet": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.95, "material": "frost", "tag": "bedside_cup"},
+        {"category": "book", "size_xyz": [0.22, 0.28, 0.03], "weight": 0.85, "material": "linen", "tag": "hotel_guide"}
+      ]
+    },
+    "exec_suite": {
+      "table": [
+        {"category": "cup", "size_xyz": [0.09, 0.09, 0.11], "weight": 0.95, "material": "frost", "tag": "suite_teacup"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.22], "weight": 0.9, "material": "glass", "tag": "welcome_bottle"}
+      ]
+    },
+    "linen_service": {
+      "counter": [
+        {"category": "box", "size_xyz": [0.30, 0.22, 0.16], "weight": 1.0, "material": "linen", "tag": "amenity_pack"},
+        {"category": "bottle", "size_xyz": [0.08, 0.08, 0.20], "weight": 0.9, "material": "frost", "tag": "detergent_bottle"}
+      ]
+    }
+  }
+}

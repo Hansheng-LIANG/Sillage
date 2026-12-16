@@ -1,4 +1,4 @@
-"""Typed WorldSpec v0 schema for Sillage Data Infra."""
+"""Typed WorldSpec v0 schema for Code-as-World Data Infra."""
 
 from __future__ import annotations
 
@@ -140,6 +140,11 @@ class ActorSpec(BaseModel):
     animation: Literal["walk", "idle", "wave", "look_around", "sit"] = "walk"
     floor_index: int = 0
     elevation_z: float = 0.0
+    initial_yaw_rad: float | None = None
+    transit_zone: str | None = None
+    transit_facility_id: str | None = None
+    transit_from_floor: int | None = None
+    transit_to_floor: int | None = None
     home_room_id: str | None = None
     avoid_robot: bool = True
     speed_mps: float = Field(default=1.0, ge=0.0, le=3.0)

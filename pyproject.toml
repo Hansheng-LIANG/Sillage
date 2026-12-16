@@ -57,6 +57,9 @@ sillage = "sillage.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"sillage.data" = ["*.json"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"

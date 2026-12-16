@@ -30,13 +30,13 @@ def main(out_dir: Path = Path("outputs/example_03_causal_branch")) -> None:
 
     # 1. L1 intact world (Hotel/Residence)
     l1_spec, _ = build_v2_building(theme="hotel_residence", seed=8301, reverse_infer_from_shell=True)
-    _compile_or_write_spec(l1_spec, l1_dir, procedural_only=True, spec_only=True)
+    _compile_or_write_spec(l1_spec, l1_dir, procedural_only=True, spec_only=True, overwrite=True)
 
     # 2. L2 evolved live snapshot
     live_spec, _ = attach_simlife_behaviors(l1_spec, theme="hotel_residence", num_actors=6, seed=8301)
     sim_res = run_offline_simlife(live_spec, duration_s=120.0, dt=0.5, snapshot_at_s=60.0)
     l2_spec = sim_res["l2_spec"]
-    _compile_or_write_spec(l2_spec, l2_dir, procedural_only=True, spec_only=True)
+    _compile_or_write_spec(l2_spec, l2_dir, procedural_only=True, spec_only=True, overwrite=True)
 
     # 3. L3 snapshot-branched natural-in-place D7 floor breach (0 relocation cheat) + corridor slanted slab
     upper_f1 = next(r for r in l2_spec.structure.rooms if r.floor_index == 1 and r.room_id.startswith("f1_s"))
@@ -59,7 +59,7 @@ def main(out_dir: Path = Path("outputs/example_03_causal_branch")) -> None:
         ),
     ]
     l3_spec, plan_rep = plan_causal_disaster(l2_spec, events, branch_suffix="L3_natural_d7")
-    _compile_or_write_spec(l3_spec, l3_dir, procedural_only=True, spec_only=True)
+    _compile_or_write_spec(l3_spec, l3_dir, procedural_only=True, spec_only=True, overwrite=True)
     sc = next(s for s in plan_rep["structural_changes"] if s["kind"] == "floor_slab_breach")
     print(
         f"[03] Branched L3 natural D7 on {sc['upper_room_id']} -> {sc['lower_room_id']}: "

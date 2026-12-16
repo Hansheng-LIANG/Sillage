@@ -1,4 +1,4 @@
-"""OpenUSD 5-layer Indoor World Compiler (Sillage M1).
+"""OpenUSD 5-layer Indoor World Compiler (Code-as-World M1).
 
 Compiles a typed `WorldSpec` into an OpenUSD World Bundle:
   worlds/<world_id>/
@@ -166,11 +166,14 @@ def compile_indoor_world(
     spec.to_yaml(spec_yaml_path)
     spec_sha = hashlib.sha256(spec_yaml_path.read_bytes()).hexdigest()
 
+    from sillage.specs.manifest import infer_geometry_stage
+
     manifest = WorldManifest(
         world_id=spec.meta.world_id,
         schema_version=spec.meta.schema_version,
         spec_sha256=spec_sha,
         compiled_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        geometry_stage=infer_geometry_stage(spec, gt_objects),
         usd_root="world.usda",
         bounds_min=tuple(round(v, 3) for v in bmin),
         bounds_max=tuple(round(v, 3) for v in bmax),

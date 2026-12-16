@@ -360,6 +360,7 @@ def populate_routine_actors(
     count: int = 6,
     seed: int = 0,
     allow_multifloor: bool = True,
+    forced_stops_by_idx: dict[int, list[str]] | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Populate a WorldSpec with heterogeneous, long-term daily-routine pedestrians.
 
@@ -429,33 +430,42 @@ def populate_routine_actors(
     for idx in range(count):
         role_name, base_spd, preferred_roles = personas[idx % len(personas)]
         # Pick 4-5 distinct stops across floors (forcing cross-floor legs when num_floors >= 2)
-        stop_rooms: list[str] = []
-        for pref in preferred_roles:
-            cands = list(rooms_by_role.get(pref, []))
-            if not cands:
-                cands = list(all_room_ids)
-            if not allow_multifloor:
-                cands = [r for r in cands if rooms_by_id[r].floor_index == 0] or cands
-            rng.shuffle(cands)
-            # Prefer a room not yet in stop_rooms and encourage floor diversity on multi-floor buildings
-            chosen = None
-            for cand in cands:
-                if cand not in stop_rooms:
-                    chosen = cand
+        forced_for_idx = (
+            [r for r in forced_stops_by_idx.get(idx, []) if r in room_anchors]
+            if forced_stops_by_idx
+            else []
+        )
+        if len(forced_for_idx) >= 2:
+            stop_rooms = list(forced_for_idx)
+        else:
+            stop_rooms = list(forced_for_idx)
+            for pref in preferred_roles:
+                if len(stop_rooms) >= 4:
                     break
-            if chosen is None:
-                chosen = cands[0]
-            stop_rooms.append(chosen)
+                cands = list(rooms_by_role.get(pref, []))
+                if not cands:
+                    cands = list(all_room_ids)
+                if not allow_multifloor:
+                    cands = [r for r in cands if rooms_by_id[r].floor_index == 0] or cands
+                rng.shuffle(cands)
+                chosen = None
+                for cand in cands:
+                    if cand not in stop_rooms:
+                        chosen = cand
+                        break
+                if chosen is None:
+                    chosen = cands[0]
+                stop_rooms.append(chosen)
 
-        # Ensure at least half the actors traverse multiple floors when building has >= 2 floors
-        if allow_multifloor and out.meta.num_floors >= 2 and idx % 2 == 0:
-            floors_visited = {rooms_by_id[r].floor_index for r in stop_rooms}
-            if len(floors_visited) < 2:
-                other_floor_rooms = [
-                    r for r in all_room_ids if rooms_by_id[r].floor_index not in floors_visited
-                ]
-                if other_floor_rooms:
-                    stop_rooms[1] = rng.choice(other_floor_rooms)
+            # Ensure at least half the actors traverse multiple floors when building has >= 2 floors
+            if allow_multifloor and out.meta.num_floors >= 2 and idx % 2 == 0:
+                floors_visited = {rooms_by_id[r].floor_index for r in stop_rooms}
+                if len(floors_visited) < 2:
+                    other_floor_rooms = [
+                        r for r in all_room_ids if rooms_by_id[r].floor_index not in floors_visited
+                    ]
+                    if other_floor_rooms and len(stop_rooms) > 1:
+                        stop_rooms[-1] = rng.choice(other_floor_rooms)
 
         # Pick a start stop that doesn't collide with previously placed actor starts
         stops = []
@@ -463,12 +473,19 @@ def populate_routine_actors(
             anc = rng.choice(room_anchors[rid])
             xyz = tuple(float(v) for v in anc.xyz)
             if s_i == 0 and any(math.dist(xyz, u) < 0.85 for u in used_starts):
-                # Offset slightly to an alternate room
-                alt_rooms = [r for r in all_room_ids if r not in stop_rooms]
-                if alt_rooms:
-                    rid = rng.choice(alt_rooms)
-                    anc = rng.choice(room_anchors[rid])
-                    xyz = tuple(float(v) for v in anc.xyz)
+                if forced_for_idx:
+                    # Stay in the forced room with a small safe offset rather than jumping rooms
+                    rm_f = rooms_by_id[rid]
+                    (rx0, ry0), (rx1, ry1) = rm_f.bounds_xy
+                    ox = min(rx1 - 0.5, max(rx0 + 0.5, xyz[0] + 0.45 * ((idx % 3) - 1)))
+                    oy = min(ry1 - 0.5, max(ry0 + 0.5, xyz[1] + 0.45 * (1 if idx % 2 else -1)))
+                    xyz = (ox, oy, xyz[2])
+                else:
+                    alt_rooms = [r for r in all_room_ids if r not in stop_rooms]
+                    if alt_rooms:
+                        rid = rng.choice(alt_rooms)
+                        anc = rng.choice(room_anchors[rid])
+                        xyz = tuple(float(v) for v in anc.xyz)
             rm = rooms_by_id[rid]
             role_key = str(rm.attributes.get("role") or rm.room_type)
             stops.append(

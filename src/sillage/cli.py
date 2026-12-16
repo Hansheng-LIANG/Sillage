@@ -5,9 +5,12 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
+import shutil
 import sys
+import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from sillage.config import default_assets_dir
 from sillage.queries.offline import OfflineWorldQuery, diff_lifecycle
@@ -15,7 +18,12 @@ from sillage.runtime.actors.behavior_system import (
     attach_simlife_behaviors,
     run_offline_simlife,
 )
-from sillage.specs.manifest import ObjectGroundTruth, WorldManifest
+from sillage.specs.manifest import (
+    ObjectGroundTruth,
+    WorldManifest,
+    infer_geometry_stage,
+    rotation_from_row_matrix4d,
+)
 from sillage.specs.world_spec import (
     ActorSpec,
     DisturbanceSpec,
@@ -55,14 +63,135 @@ def _load_spec(path: str | Path) -> WorldSpec:
     return WorldSpec.from_yaml(p)
 
 
+def _guard_output_dir(
+    out_dir: Path,
+    *,
+    protected_inputs: Sequence[Path] = (),
+    overwrite: bool = False,
+) -> None:
+    """Validate that `out_dir` is safe to write without destroying user or input files."""
+    out_res = out_dir.resolve()
+    if out_res == out_res.parent or out_res == Path.home().resolve():
+        raise ValueError(f"Refusing to write build output to unsafe root directory: {out_dir}")
+
+    for inp in protected_inputs:
+        inp_res = inp.resolve()
+        inp_dir = inp_res.parent if inp_res.is_file() else inp_res
+        if out_res == inp_dir or out_res in inp_dir.parents or inp_dir in out_res.parents:
+            raise ValueError(
+                f"Refusing to write output directory {out_dir}: path overlaps input {inp}"
+            )
+
+    if out_dir.exists():
+        if not out_dir.is_dir():
+            raise FileExistsError(f"Output path exists and is not a directory: {out_dir}")
+        if any(out_dir.iterdir()) and not overwrite:
+            raise FileExistsError(
+                f"Output directory is not empty: {out_dir}. Pass --overwrite to replace managed artifacts."
+            )
+
+
+_MANAGED_BUNDLE_FILES: frozenset[str] = frozenset(
+    {
+        "world.usda",
+        "01_architecture.usd",
+        "02_interactive_props.usd",
+        "03_dynamic_actors.usd",
+        "04_disturbance_env.usda",
+        "05_physics_overrides.usda",
+        "world_spec.yaml",
+        "source_spec.yaml",
+        "world_manifest.json",
+        "causal_damage_manifest.json",
+        "disaster_plan.json",
+        "lifecycle_diff.json",
+        "l4_variants.json",
+        "l1_to_l2_ledger.json",
+        "simlife_summary.json",
+        "modular_meta.json",
+        "simlife_meta.json",
+        "scenario.json",
+        ".sillage_managed.json",
+    }
+)
+
+
+def _merge_staged_dir(stage_dir: Path, out_dir: Path) -> None:
+    """Atomically swap managed bundle artifacts from `stage_dir` into `out_dir`, removing stale managed files while preserving unrelated user files."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Record exact set of managed files produced in this build
+    new_managed = sorted(item.name for item in stage_dir.iterdir())
+    (stage_dir / ".sillage_managed.json").write_text(
+        json.dumps({"managed_files": new_managed}, indent=2), encoding="utf-8"
+    )
+    new_managed_set = set(new_managed) | {".sillage_managed.json"}
+
+    # Determine previously managed files (union of known bundle files + prior manifest)
+    stale_candidates = set(_MANAGED_BUNDLE_FILES)
+    prev_manifest = out_dir / ".sillage_managed.json"
+    if prev_manifest.is_file():
+        try:
+            prev_data = json.loads(prev_manifest.read_text(encoding="utf-8"))
+            stale_candidates.update(prev_data.get("managed_files", []))
+        except Exception:
+            pass
+
+    for stale_name in stale_candidates - new_managed_set:
+        stale_path = out_dir / stale_name
+        if stale_path.exists():
+            if stale_path.is_dir() and not stale_path.is_symlink():
+                shutil.rmtree(stale_path)
+            else:
+                stale_path.unlink()
+
+    for item in stage_dir.iterdir():
+        dst = out_dir / item.name
+        if dst.exists():
+            if dst.is_dir() and not dst.is_symlink():
+                shutil.rmtree(dst)
+            else:
+                dst.unlink()
+        shutil.move(str(item), str(dst))
+
+
 def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
     objs: list[ObjectGroundTruth] = []
     for prop in spec.props:
         if not prop.pose_xyz_yaw:
             continue
-        x, y, z, _ = prop.pose_xyz_yaw
+        x, y, z, yaw_raw = prop.pose_xyz_yaw
+        x, y, z, yaw = float(x), float(y), float(z), float(yaw_raw)
         sz = prop.attributes.get("size_xyz", [0.5, 0.5, 0.8])
-        hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2])
+        sx, sy, sz_h = float(sz[0]), float(sz[1]), float(sz[2])
+        bmat = prop.attributes.get("baked_matrix")
+        if bmat and len(bmat) == 16:
+            quat, front = rotation_from_row_matrix4d(bmat)
+            r0 = (float(bmat[0]), float(bmat[1]), float(bmat[2]))
+            r1 = (float(bmat[4]), float(bmat[5]), float(bmat[6]))
+            r2 = (float(bmat[8]), float(bmat[9]), float(bmat[10]))
+            tx, ty, tz = float(bmat[12]), float(bmat[13]), float(bmat[14])
+            pose_xyz = (round(tx, 4), round(ty, 4), round(tz, 4))
+            is_proc = bool(prop.attributes.get("procedural"))
+            z_lo, z_hi = (-sz_h * 0.5, sz_h * 0.5) if is_proc else (0.0, sz_h)
+            xs_c, ys_c, zs_c = [], [], []
+            for lx in (-sx * 0.5, sx * 0.5):
+                for ly in (-sy * 0.5, sy * 0.5):
+                    for lz in (z_lo, z_hi):
+                        xs_c.append(lx * r0[0] + ly * r1[0] + lz * r2[0] + tx)
+                        ys_c.append(lx * r0[1] + ly * r1[1] + lz * r2[1] + ty)
+                        zs_c.append(lx * r0[2] + ly * r1[2] + lz * r2[2] + tz)
+            aabb_min = (round(min(xs_c), 4), round(min(ys_c), 4), round(min(zs_c), 4))
+            aabb_max = (round(max(xs_c), 4), round(max(ys_c), 4), round(max(zs_c), 4))
+        else:
+            c_abs, s_abs = abs(math.cos(yaw)), abs(math.sin(yaw))
+            hx = 0.5 * (sx * c_abs + sy * s_abs)
+            hy = 0.5 * (sx * s_abs + sy * c_abs)
+            half_yaw = 0.5 * yaw
+            quat = (round(math.cos(half_yaw), 5), 0.0, 0.0, round(math.sin(half_yaw), 5))
+            front = (round(math.cos(yaw), 5), round(math.sin(yaw), 5), 0.0)
+            pose_xyz = (round(x, 4), round(y, 4), round(z, 4))
+            aabb_min = (round(x - hx, 4), round(y - hy, 4), round(z, 4))
+            aabb_max = (round(x + hx, 4), round(y + hy, 4), round(z + sz_h, 4))
         objs.append(
             ObjectGroundTruth(
                 object_id=prop.prop_id,
@@ -70,11 +199,11 @@ def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
                 asset_id=prop.asset_id or f"procedural/{prop.category}",
                 category=prop.category,
                 room_id=prop.room_id,
-                pose_xyz=(float(x), float(y), float(z)),
-                quat_wxyz=(1.0, 0.0, 0.0, 0.0),
-                canonical_front_w=(1.0, 0.0, 0.0),
-                aabb_min=(float(x - hx), float(y - hy), float(z)),
-                aabb_max=(float(x + hx), float(y + hy), float(z + hz)),
+                pose_xyz=pose_xyz,
+                quat_wxyz=quat,
+                canonical_front_w=front,
+                aabb_min=aabb_min,
+                aabb_max=aabb_max,
                 physics_mode=prop.physics_mode,
                 attributes=dict(prop.attributes),
             )
@@ -87,6 +216,7 @@ def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
         seed=spec.meta.seed,
         spec_sha256="offline_tier0",
         compiled_at="offline",
+        geometry_stage=infer_geometry_stage(spec, objs),
         usd_root="world.usda",
         bounds_min=(float(min(xs)), float(min(ys)), 0.0),
         bounds_max=(float(max(xs)), float(max(ys)), float(max(zs))),
@@ -101,15 +231,14 @@ def _compile_or_write_spec(
     procedural_only: bool = False,
     spec_only: bool = False,
     asset_index: str | None = None,
+    overwrite: bool = False,
+    protected_inputs: Sequence[Path] = (),
 ) -> dict[str, Any]:
+    _guard_output_dir(out_dir, protected_inputs=protected_inputs, overwrite=overwrite)
     if not spec_only and _has_pxr():
-        import shutil
-
         from sillage.assets.registry import AssetRegistry
         from sillage.worldgen.indoor_compiler import compile_indoor_world
 
-        if out_dir.exists() and any(out_dir.iterdir()):
-            shutil.rmtree(out_dir)
         if procedural_only:
             registry = AssetRegistry([])
         elif asset_index and Path(asset_index).is_file():
@@ -117,14 +246,32 @@ def _compile_or_write_spec(
         else:
             cand = default_assets_dir() / "assets" / "registry" / "asset_index.json"
             registry = AssetRegistry.load(cand) if cand.is_file() else AssetRegistry([])
-        manifest = compile_indoor_world(spec, registry, out_dir)
-        return {"tier": "tier1_usd", "world_usda": str(out_dir / "world.usda"), "objects": len(manifest.objects)}
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".sillage_stage_", dir=str(out_dir.parent)) as tmp_dir:
+            stage_dir = Path(tmp_dir) / "bundle"
+            manifest = compile_indoor_world(spec, registry, stage_dir)
+            _merge_staged_dir(stage_dir, out_dir)
+        return {
+            "tier": "tier1_usd",
+            "world_usda": str(out_dir / "world.usda"),
+            "objects": len(manifest.objects),
+            "geometry_stage": manifest.geometry_stage,
+        }
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    spec.to_yaml(out_dir / "source_spec.yaml")
-    manifest = _offline_manifest_from_spec(spec)
-    manifest.save(out_dir / "world_manifest.json")
-    return {"tier": "tier0_spec_only", "world_usda": None, "objects": len(manifest.objects)}
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".sillage_stage_", dir=str(out_dir.parent)) as tmp_dir:
+        stage_dir = Path(tmp_dir) / "bundle"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        spec.to_yaml(stage_dir / "source_spec.yaml")
+        manifest = _offline_manifest_from_spec(spec)
+        manifest.save(stage_dir / "world_manifest.json")
+        _merge_staged_dir(stage_dir, out_dir)
+    return {
+        "tier": "tier0_spec_only",
+        "world_usda": None,
+        "objects": len(manifest.objects),
+        "geometry_stage": manifest.geometry_stage,
+    }
 
 
 def _cmd_themes(_args: argparse.Namespace) -> int:
@@ -190,6 +337,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 
 
 def _cmd_build(args: argparse.Namespace) -> int:
+    out_dir = Path(args.out)
+    _guard_output_dir(out_dir, overwrite=args.overwrite)
     spec, meta = build_v2_building(
         theme=args.theme,
         world_id=args.world_id,
@@ -198,14 +347,13 @@ def _cmd_build(args: argparse.Namespace) -> int:
         state=args.state,
         reverse_infer_from_shell=not args.no_reverse_infer,
     )
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
     comp = _compile_or_write_spec(
         spec,
         out_dir,
         procedural_only=args.procedural_only,
         spec_only=args.spec_only,
         asset_index=args.asset_index,
+        overwrite=args.overwrite,
     )
     (out_dir / "modular_meta.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -230,7 +378,13 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    spec = _load_spec(args.spec)
+    spec_path = Path(args.spec)
+    out_dir = Path(args.out)
+    l2_dir = out_dir / "L2_snapshot"
+    _guard_output_dir(out_dir, protected_inputs=(spec_path,), overwrite=args.overwrite)
+    _guard_output_dir(l2_dir, protected_inputs=(spec_path,), overwrite=args.overwrite)
+
+    spec = _load_spec(spec_path)
     if "m7_simlife_behaviors" not in spec.meta.tags:
         spec, _ = attach_simlife_behaviors(
             spec,
@@ -238,20 +392,20 @@ def _cmd_run(args: argparse.Namespace) -> int:
             num_actors=args.actors,
             seed=args.seed,
         )
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
     res = run_offline_simlife(
         spec,
         duration_s=args.duration,
         dt=args.dt,
         snapshot_at_s=args.snapshot_at,
     )
-    l2_dir = out_dir / "L2_snapshot"
+    out_dir.mkdir(parents=True, exist_ok=True)
     comp = _compile_or_write_spec(
         res["l2_spec"],
         l2_dir,
         procedural_only=args.procedural_only,
         spec_only=args.spec_only,
+        overwrite=args.overwrite,
+        protected_inputs=(spec_path,),
     )
     (l2_dir / "l1_to_l2_ledger.json").write_text(
         json.dumps(res["ledger"], indent=2, ensure_ascii=False), encoding="utf-8"
@@ -260,14 +414,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
         json.dumps(res["summary"], indent=2, ensure_ascii=False), encoding="utf-8"
     )
     s = res["summary"]
+    snap_s = res.get("snapshot_summary", s)
     print(
         json.dumps(
             {
                 "l2_dir": str(l2_dir),
                 "duration_s": args.duration,
+                "snapshot_time_s": res["ledger"]["snapshot_time_s"],
                 "activities_logged": s["activities_logged"],
                 "resource_contentions": s["contentions"],
                 "moved_props": len(s["moved_props"]),
+                "snapshot_moved_props": len(snap_s["moved_props"]),
                 "spawned_surface_items": len(s["spawned_surface_items"]),
                 "light_overrides": len(s["light_overrides"]),
                 "spills_created": len(s["dynamic_spills"]),
@@ -282,6 +439,80 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_branch(args: argparse.Namespace) -> int:
+    out_dir = Path(args.out)
+    protected: list[Path] = []
+    if args.l2:
+        protected.append(Path(args.l2))
+    if args.l1:
+        protected.append(Path(args.l1))
+    if args.from_baked:
+        protected.append(Path(args.from_baked))
+    _guard_output_dir(out_dir, protected_inputs=tuple(protected), overwrite=args.overwrite)
+
+    if args.from_baked:
+        baked_dir = Path(args.from_baked)
+        l3_spec = _load_spec(baked_dir)
+        manifest = WorldManifest.load(baked_dir / "world_manifest.json")
+        geo_stage = manifest.geometry_stage or infer_geometry_stage(l3_spec, manifest.objects)
+        actor_snaps: list[dict[str, Any]] = []
+        if args.l2:
+            l2_path = Path(args.l2)
+            l2_dir = l2_path if l2_path.is_dir() else l2_path.parent
+            ledger_path = l2_dir / "l1_to_l2_ledger.json"
+            if ledger_path.is_file():
+                actor_snaps = json.loads(ledger_path.read_text(encoding="utf-8")).get("actor_snapshots", [])
+        elif (baked_dir / "l1_to_l2_ledger.json").is_file():
+            actor_snaps = json.loads(
+                (baked_dir / "l1_to_l2_ledger.json").read_text(encoding="utf-8")
+            ).get("actor_snapshots", [])
+
+        out_dir.mkdir(parents=True, exist_ok=True)
+        cont_l2 = evaluate_continuous_l2_actors(l3_spec, manifest, actor_snaps) if actor_snaps else []
+        l4_vars = generate_frozen_l4_variants(
+            l3_spec, manifest, num_variants=args.variants, survivors_per_variant=5, base_seed=args.seed + 100
+        )
+        (out_dir / "l4_variants.json").write_text(
+            json.dumps(
+                {
+                    "geometry_stage": geo_stage,
+                    "physx_baked": geo_stage == "physx_baked",
+                    "source_l3_dir": str(baked_dir),
+                    "continuous_from_L2": cont_l2,
+                    "variants": l4_vars,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        out_summary: dict[str, Any] = {
+            "l3_dir": str(baked_dir),
+            "out_dir": str(out_dir),
+            "geometry_stage": geo_stage,
+            "physx_baked": geo_stage == "physx_baked",
+            "continuous_l2_occupants": len(cont_l2),
+            "l4_variants": len(l4_vars),
+            "all_l4_verified": bool(l4_vars) and all(v["all_clearances_verified"] for v in l4_vars),
+        }
+        if args.l1 and args.l2:
+            l2_path = Path(args.l2)
+            l2_dir = l2_path if l2_path.is_dir() else l2_path.parent
+            lc = diff_lifecycle(args.l1, l2_dir, baked_dir)
+            (out_dir / "lifecycle_diff.json").write_text(
+                json.dumps(lc, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            out_summary["lifecycle_summary"] = {
+                "L1_to_L2_changed_count": lc["L1_to_L2_changed_count"],
+                "L2_to_L3_changed_count": lc["L2_to_L3_changed_count"],
+                "daily_then_damaged_count": lc["daily_then_damaged_count"],
+                "cross_floor_falls_count": lc["cross_floor_falls_count"],
+            }
+        print(json.dumps(out_summary, indent=2, ensure_ascii=False))
+        return 0
+
+    if not args.l2:
+        raise SystemExit("Provide --l2 <dir> (or --from-baked <baked_l3_dir>)")
+
     l2_path = Path(args.l2)
     l2_spec = _load_spec(l2_path)
     l2_dir = l2_path if l2_path.is_dir() else l2_path.parent
@@ -321,33 +552,48 @@ def _cmd_branch(args: argparse.Namespace) -> int:
         )
 
     l3_spec, plan_rep = plan_causal_disaster(l2_spec, events, branch_suffix=args.branch_name)
-    out_dir = Path(args.out)
+    plan_rep["geometry_stage"] = "pre_bake_planned"
+    plan_rep["physx_baked"] = False
     comp = _compile_or_write_spec(
         l3_spec,
         out_dir,
         procedural_only=args.procedural_only,
         spec_only=args.spec_only,
+        overwrite=args.overwrite,
+        protected_inputs=tuple(protected),
     )
     (out_dir / "disaster_plan.json").write_text(
         json.dumps(plan_rep, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     manifest = WorldManifest.load(out_dir / "world_manifest.json")
+    geo_stage = manifest.geometry_stage or infer_geometry_stage(l3_spec, manifest.objects)
     cont_l2 = evaluate_continuous_l2_actors(l3_spec, manifest, actor_snaps) if actor_snaps else []
     l4_vars = generate_frozen_l4_variants(
         l3_spec, manifest, num_variants=args.variants, survivors_per_variant=5, base_seed=args.seed + 100
     )
     (out_dir / "l4_variants.json").write_text(
-        json.dumps({"continuous_from_L2": cont_l2, "variants": l4_vars}, indent=2, ensure_ascii=False),
+        json.dumps(
+            {
+                "geometry_stage": geo_stage,
+                "physx_baked": geo_stage == "physx_baked",
+                "continuous_from_L2": cont_l2,
+                "variants": l4_vars,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
 
-    out_summary: dict[str, Any] = {
+    out_summary = {
         "l3_dir": str(out_dir),
+        "geometry_stage": geo_stage,
+        "physx_baked": geo_stage == "physx_baked",
         "events": [e.kind for e in events],
         "structural_changes": plan_rep["structural_changes"],
         "continuous_l2_occupants": len(cont_l2),
         "l4_variants": len(l4_vars),
-        "all_l4_verified": all(v["all_clearances_verified"] for v in l4_vars),
+        "all_l4_verified": bool(l4_vars) and all(v["all_clearances_verified"] for v in l4_vars),
         **comp,
     }
     if args.l1:
@@ -464,6 +710,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp_build.add_argument("--procedural-only", action="store_true", help="Compile without external asset packs.")
     sp_build.add_argument("--spec-only", action="store_true", help="Write Tier 0 YAML + manifest only (no pxr).")
     sp_build.add_argument("--asset-index", default=None)
+    sp_build.add_argument("--overwrite", action="store_true", help="Replace managed artifacts in a non-empty output directory.")
     sp_build.add_argument("--out", required=True)
     sp_build.set_defaults(func=_cmd_build)
 
@@ -476,18 +723,21 @@ def build_parser() -> argparse.ArgumentParser:
     sp_run.add_argument("--seed", type=int, default=8101)
     sp_run.add_argument("--procedural-only", action="store_true")
     sp_run.add_argument("--spec-only", action="store_true")
+    sp_run.add_argument("--overwrite", action="store_true", help="Replace managed artifacts in a non-empty output directory.")
     sp_run.add_argument("--out", required=True)
     sp_run.set_defaults(func=_cmd_run)
 
     sp_branch = sub.add_parser("branch", help="Branch a natural-in-place causal disaster (L3) & L4 survivor variants from L2.")
-    sp_branch.add_argument("--l2", required=True, help="Path to L2 snapshot directory or source_spec.yaml.")
+    sp_branch.add_argument("--l2", default=None, help="Path to L2 snapshot directory or source_spec.yaml.")
     sp_branch.add_argument("--l1", default=None, help="Optional L1 directory to compute L1->L2->L3 lifecycle diff.")
+    sp_branch.add_argument("--from-baked", default=None, help="Evaluate L4 variants directly on an already PhysX-baked L3 directory.")
     sp_branch.add_argument("--kind", default="both", choices=["floor_slab_breach", "slanted_slab", "both"])
     sp_branch.add_argument("--branch-name", default="L3_natural_d7")
     sp_branch.add_argument("--variants", type=int, default=3)
     sp_branch.add_argument("--seed", type=int, default=8401)
     sp_branch.add_argument("--procedural-only", action="store_true")
     sp_branch.add_argument("--spec-only", action="store_true")
+    sp_branch.add_argument("--overwrite", action="store_true", help="Replace managed artifacts in a non-empty output directory.")
     sp_branch.add_argument("--out", required=True)
     sp_branch.set_defaults(func=_cmd_branch)
 

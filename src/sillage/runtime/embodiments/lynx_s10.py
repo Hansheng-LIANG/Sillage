@@ -193,7 +193,7 @@ class LynxS10(EmbodimentAdapter):
             raise ValueError(self.robot.body_names)
         return self.env.sim.stage
 
-    def wheel_observations(self, spec):
+    def wheel_observations(self, spec, spatial_fields=None):
         d = self.robot.data
         v = d.body_link_lin_vel_w[0, self.wheel_ids]
         omega = d.body_link_ang_vel_w[0, self.wheel_ids]
@@ -203,20 +203,21 @@ class LynxS10(EmbodimentAdapter):
         tangent = (v + torch.linalg.cross(omega, surface))[:, :2]
         forces = self.contacts.data.net_forces_w[0, self.contact_ids]
         pos = d.body_link_pos_w[0, self.wheel_ids]
-        patch = torch.zeros(4, dtype=torch.bool, device=self.device)
-        for ev in spec.disturbances.physics_forces:
-            if ev.kind == "friction_patch" and ev.bounds_xy:
-                (a, b), (c, g) = ev.bounds_xy
-                patch |= (
-                    (pos[:, 0] >= a)
-                    & (pos[:, 0] <= c)
-                    & (pos[:, 1] >= b)
-                    & (pos[:, 1] <= g)
-                )
+        from sillage.runtime.disturbances.spatial_fields import (
+            evaluate_wheel_friction_patches,
+        )
+
+        patch, query_patch = evaluate_wheel_friction_patches(
+            pos.detach().cpu().numpy(),
+            spec,
+            spatial_fields=spatial_fields,
+            wheel_radius_m=0.081,
+        )
         return dict(
             wheel_bottom_vxy=tangent.cpu().numpy(),
             wheel_contact_n=forces.norm(dim=-1).cpu().numpy(),
-            on_patch=patch.cpu().numpy(),
+            on_patch=patch,
+            on_query_friction_patch=query_patch,
         )
 
     def telemetry(self):

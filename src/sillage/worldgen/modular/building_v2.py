@@ -12,9 +12,8 @@ Unites:
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from sillage.authoring.world_builder import WorldBuilder
 from sillage.specs.structure import edges
@@ -171,15 +170,11 @@ def build_v2_building(
             },
         )
 
-        # Aligned U-landing stairwell
+        # Aligned U-landing stairwell (cutouts emitted by elevation_transitions below)
         stair_attrs: dict[str, Any] = {
             "role": "stairwell",
             "lighting": dict(style.lighting),
         }
-        if fl > 0:
-            stair_attrs["floor_cutout_xy"] = [list(stair_cutout[0]), list(stair_cutout[1])]
-        if fl < eff_shell.num_floors - 1:
-            stair_attrs["ceiling_cutout_xy"] = [list(stair_cutout[0]), list(stair_cutout[1])]
         floor_builder.add_room(
             stair_id,
             "stairwell",
@@ -206,9 +201,21 @@ def build_v2_building(
                 "lighting": dict(style.lighting),
             }
             if fl > 0:
-                atrium_attrs["floor_cutout_xy"] = [list(atrium_cutout[0]), list(atrium_cutout[1])]
+                atrium_attrs["floor_cutouts"] = [
+                    {
+                        "bounds_xy": [list(atrium_cutout[0]), list(atrium_cutout[1])],
+                        "kind": "atrium_void",
+                        "guardrail": True,
+                    }
+                ]
             if fl < eff_shell.num_floors - 1:
-                atrium_attrs["ceiling_cutout_xy"] = [list(atrium_cutout[0]), list(atrium_cutout[1])]
+                atrium_attrs["ceiling_cutouts"] = [
+                    {
+                        "bounds_xy": [list(atrium_cutout[0]), list(atrium_cutout[1])],
+                        "kind": "atrium_void",
+                        "guardrail": False,
+                    }
+                ]
             floor_builder.add_room(
                 atrium_id,
                 "lobby",
@@ -434,7 +441,7 @@ def build_v2_building(
 
     # Vertical U-landing Stairwell transitions across all floors
     rise_m = floor_step_z
-    n_steps = max(16, math.ceil(rise_m / 0.21))
+    n_steps = max(16, int(math.ceil(rise_m / 0.21)))
     step_h = round(rise_m / n_steps, 4)
     for fl in range(eff_shell.num_floors - 1):
         w.transition(

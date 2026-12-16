@@ -16,6 +16,7 @@ from sillage.worldgen.navigation.traversability3d import (
     build_floor_traversability_grid,
     classify_point_3d,
     measure_void_pockets,
+    point_in_floor_cutout,
     query_path_3d,
 )
 
@@ -63,7 +64,12 @@ class OfflineWorldQuery:
         self.causal_manifest = (
             json.loads(causal_path.read_text(encoding="utf-8")) if causal_path.exists() else None
         )
-        self._floor_grids: dict[int, dict[str, Any]] = {}
+        self._floor_grids: dict[tuple[int, float, float, int], dict[str, Any]] = {}
+        self._state_version: int = 0
+
+    def invalidate_cache(self) -> None:
+        self._state_version += 1
+        self._floor_grids.clear()
 
     def room_at(self, x: float, y: float, z: float = 0.0) -> str | None:
         best = None
@@ -76,22 +82,64 @@ class OfflineWorldQuery:
                     best = cand
         return best[1] if best else None
 
-    def floor_grid_3d(self, floor_index: int = 0, resolution_m: float = 0.20) -> dict[str, Any]:
-        if floor_index not in self._floor_grids:
-            self._floor_grids[floor_index] = build_floor_traversability_grid(
-                self.spec, self.manifest, floor_index=floor_index, resolution_m=resolution_m
+    def floor_grid_3d(
+        self,
+        floor_index: int = 0,
+        resolution_m: float = 0.20,
+        *,
+        radius_m: float = 0.22,
+    ) -> dict[str, Any]:
+        key = (int(floor_index), round(float(resolution_m), 6), round(float(radius_m), 6), self._state_version)
+        if key not in self._floor_grids:
+            self._floor_grids[key] = build_floor_traversability_grid(
+                self.spec,
+                self.manifest,
+                floor_index=floor_index,
+                resolution_m=resolution_m,
+                radius_m=radius_m,
             )
-        return self._floor_grids[floor_index]
+        return self._floor_grids[key]
 
-    def clearance_at(self, x: float, y: float, floor_index: int = 0) -> dict[str, Any]:
+    def clearance_at(
+        self,
+        x: float,
+        y: float,
+        floor_index: int = 0,
+        *,
+        radius_m: float = 0.22,
+    ) -> dict[str, Any]:
         fl_rooms = [r for r in self.spec.structure.rooms if r.floor_index == floor_index]
         if not fl_rooms:
             raise ValueError(f"Unknown floor_index={floor_index}")
         fz = fl_rooms[0].elevation_z
-        tier, hits, headroom = classify_point_3d(x, y, fz, self.manifest.objects)
+        rm = next((r for r in fl_rooms if contains(outline(r), float(x), float(y))), None)
+        if rm is None:
+            return {
+                "xyz": [x, y, fz],
+                "room_id": None,
+                "supported": False,
+                "tier": "blocked",
+                "free_headroom_m": 0.0,
+                "overlapping_objects": ["outside_rooms"],
+            }
+        if point_in_floor_cutout(self.spec, rm, float(x), float(y), margin_m=0.0):
+            return {
+                "xyz": [x, y, fz],
+                "room_id": rm.room_id,
+                "supported": False,
+                "tier": "blocked",
+                "free_headroom_m": 0.0,
+                "overlapping_objects": [f"floor_cutout:{rm.room_id}"],
+            }
+        ceil_max = max(r.elevation_z + r.ceiling_height for r in fl_rooms)
+        fl_objs = [
+            o for o in self.manifest.objects if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_max
+        ]
+        tier, hits, headroom = classify_point_3d(x, y, fz, fl_objs, radius_m=radius_m)
         return {
             "xyz": [x, y, fz],
-            "room_id": self.room_at(x, y, fz),
+            "room_id": rm.room_id,
+            "supported": True,
             "tier": tier,
             "free_headroom_m": headroom,
             "overlapping_objects": hits,
@@ -222,12 +270,32 @@ def diff_loaded_worlds(
                 }
             )
 
-    # Spawned post-disaster debris & metastable drop bodies
+    # Newly spawned objects: distinguish L2 daily-life items, disaster debris, metastable drops, and generic spawns
+    _DEBRIS_CATEGORIES = frozenset({"slab_debris", "brick_fragment", "rubble", "ceiling_tile", "glass_shard"})
+    after_tags = set(q_after.spec.meta.tags)
+    is_l2_stage = (
+        any(t.startswith("l2_from:") for t in after_tags)
+        and "causal_disaster_m5" not in after_tags
+        and q_after.causal_manifest is None
+    )
     for oid, a_obj in after_objs.items():
         if oid in before_objs:
             continue
         c_row = causal_by_id.get(oid, {})
-        status = c_row.get("status", "metastable_drop" if a_obj.attributes.get("secondary_drop") else "spawned_debris")
+        prov = a_obj.attributes.get("provenance") or c_row.get("provenance")
+        if c_row.get("status"):
+            status = str(c_row["status"])
+        elif a_obj.attributes.get("secondary_drop"):
+            status = "metastable_drop"
+        elif a_obj.attributes.get("l2_placed_by") or a_obj.attributes.get("l2_tag"):
+            status = "spawned_daily_item"
+        elif is_l2_stage:
+            if (isinstance(prov, dict) and prov.get("event_id")) or a_obj.category in _DEBRIS_CATEGORIES:
+                status = "spawned_debris"
+            else:
+                status = "spawned_object"
+        else:
+            status = "spawned_debris"
         status_counts[status] = status_counts.get(status, 0) + 1
         ac = _aabb_center(a_obj)
         object_changes.append(
@@ -237,7 +305,7 @@ def diff_loaded_worlds(
                 "category": a_obj.category,
                 "status": status,
                 "after_center_xyz": [round(v, 4) for v in ac],
-                "provenance": a_obj.attributes.get("provenance") or c_row.get("provenance"),
+                "provenance": prov,
             }
         )
 
@@ -269,7 +337,15 @@ def diff_loaded_worlds(
     cross_floor_falls = [
         o
         for o in (q_after.causal_manifest or {}).get("objects", [])
-        if o.get("resting_floor", 0) < o.get("origin_floor", 0)
+        if o.get("in_bounds", True)
+        and o.get("resting_floor") is not None
+        and o.get("origin_floor") is not None
+        and int(o["resting_floor"]) < int(o["origin_floor"])
+    ]
+    escaped_oob = [
+        o
+        for o in (q_after.causal_manifest or {}).get("objects", [])
+        if not o.get("in_bounds", True)
     ]
 
     return {
@@ -279,6 +355,7 @@ def diff_loaded_worlds(
         "changed_object_count": len(object_changes),
         "cross_floor_falls_count": len(cross_floor_falls),
         "cross_floor_falls": cross_floor_falls,
+        "escaped_out_of_bounds_count": len(escaped_oob),
         "multifloor_connectivity_before": conn_before,
         "multifloor_connectivity_after": conn_after,
         "structural_changes": (q_after.causal_manifest or {}).get("structural_changes", []),

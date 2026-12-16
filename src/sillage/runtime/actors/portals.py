@@ -9,6 +9,7 @@ class PortalQueue:
         rooms = {r.room_id: r for r in spec.structure.rooms}
         self.gates = {}
         self.waiting = {}
+        self.cooldown: dict[str, float] = {}
         for op in spec.structure.openings:
             if "exterior" in op.connects or op.width_m >= 2.0:
                 continue
@@ -29,6 +30,22 @@ class PortalQueue:
             if z not in grids:
                 continue
             grid = grids[z]
+            # Prune entries whose actor changed floors, timed out, crossed through, or left the portal vicinity
+            kept = []
+            for entry in queue:
+                q_name, q_side, q_t0 = entry
+                q_st = states.get(q_name)
+                if q_st is None or abs(q_st.z - z) > 0.15 or (now - q_t0) > 8.0:
+                    self.cooldown[f"{key}:{q_name}"] = now + 4.0
+                    continue
+                q_here = (q_st.x, q_st.y)
+                q_dist = q_here[normal] - center[normal]
+                if q_dist * q_side < -1.15 or math.dist(q_here, center) > 3.5:
+                    self.cooldown[f"{key}:{q_name}"] = now + 3.5
+                    continue
+                kept.append(entry)
+            queue[:] = kept
+
             for actor in actors:
                 name = actor.actor_id
                 state = states.get(name)
@@ -42,19 +59,36 @@ class PortalQueue:
                     continue
                 here = state.x, state.y
                 dist = here[normal] - center[normal]
-                record = next((entry for entry in queue if entry[0] == name), None)
-                if record:
-                    if dist * record[1] < -1.15 or now - record[2] > 14:
-                        queue.remove(record)
+                if any(entry[0] == name for entry in queue):
+                    continue
+                if now < self.cooldown.get(f"{key}:{name}", 0.0):
                     continue
                 if name in goals or math.dist(here, center) > 2.45:
                     continue
                 side = 1 if dist >= 0 else -1
-                end = actor.waypoints_xy[-1 if state.direction > 0 else 0]
-                if (end[normal] - center[normal]) * side >= 0:
-                    continue
-                # Reserve only doors actually crossed by the remaining route.
-                line = [here] + actor.waypoints_xy[state.wp_idx :: state.direction]
+                if actor.waypoints_xyz and actor.routine:
+                    # Inspect only the current-floor leg up to the next dwell stop or floor transition
+                    rem = []
+                    n_wps = len(actor.waypoints_xyz)
+                    idx_w = state.wp_idx
+                    steps_checked = 0
+                    while 0 <= idx_w < n_wps and steps_checked < n_wps:
+                        wp = actor.waypoints_xyz[idx_w]
+                        if abs(wp[2] - z) > 0.15:
+                            break
+                        rem.append((wp[0], wp[1]))
+                        if actor.dwell_by_wp.get(idx_w, 0.0) > 0.0:
+                            break
+                        idx_w = (idx_w + 1) % n_wps
+                        steps_checked += 1
+                    if not rem:
+                        continue
+                    line = [here] + rem
+                else:
+                    end = actor.waypoints_xy[-1 if state.direction > 0 else 0]
+                    if (end[normal] - center[normal]) * side >= 0:
+                        continue
+                    line = [here] + actor.waypoints_xy[state.wp_idx :: state.direction]
 
                 def crosses(a, b):
                     delta = b[normal] - a[normal]

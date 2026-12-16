@@ -7,7 +7,7 @@
 # ]
 # ///
 """
-Resumable, multi-threaded asset & model downloader for Sillage Data Infra.
+Resumable, multi-threaded asset & model downloader for Code-as-World Data Infra.
 
 Key guarantees:
 - exFAT-safe: no symlinks (HF local_dir), pure sequential append to `.part` files.
@@ -666,8 +666,7 @@ def write_manifest(target_root: Path, completed: Iterable[str]) -> None:
         "target_root": str(target_root),
         "completed_components": merged,
         "recommended_server_sync": (
-            f'rsync -avhP "{target_root}/" '
-            '<your-gpu-host>:<SILLAGE_ASSETS_DIR>/assets_raw/'
+            f'rsync -avhP "{target_root}/" "$REMOTE_HOST:$DATA_INFRA_ROOT/assets_raw/"'
         ),
         "manual_optional_items": [
             "Adobe Mixamo (free account): download ~20 FBX characters + 15-20 animations into env_assets/mixamo_fbx/",
@@ -679,7 +678,7 @@ def write_manifest(target_root: Path, completed: Iterable[str]) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Download Sillage Data Infra assets to external drive.")
+    p = argparse.ArgumentParser(description="Download Code-as-World Data Infra assets to external drive.")
     p.add_argument(
         "--target",
         type=Path,

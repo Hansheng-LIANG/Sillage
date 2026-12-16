@@ -16,8 +16,12 @@ class LightingDisturbanceController:
     def __init__(self, spec: WorldSpec) -> None:
         self.cfg = spec.disturbances.lighting
         self.flicker_rooms = list(self.cfg.flicker_rooms)
-        self._base_intensity = {}
-        self.overrides = {}
+        self._base_intensity: dict[str, float] = {}
+        self.overrides: dict[str, float] = {
+            r.room_id: float(r.attributes["l2_light_factor"])
+            for r in spec.structure.rooms
+            if "l2_light_factor" in r.attributes
+        }
         self._sun_az_rad = math.radians(self.cfg.sun_azimuth_deg)
         self._sun_el_deg = float(self.cfg.sun_elevation_deg)
         self._exterior_openings = [
@@ -59,7 +63,9 @@ class LightingDisturbanceController:
         result = []
         for light in lights:
             attr = light.GetAttribute("inputs:intensity")
-            original = self._base_intensity.setdefault(str(light.GetPath()), attr.Get())
+            base_cd = light.GetCustomDataByKey("base_intensity")
+            default_base = float(base_cd) if base_cd is not None else float(attr.Get())
+            original = self._base_intensity.setdefault(str(light.GetPath()), default_base)
             attr.Set(float(original * factor))
             if not math.isclose(attr.Get(), original * factor, rel_tol=1e-5):
                 raise RuntimeError(f"Light write failed {room_id}")

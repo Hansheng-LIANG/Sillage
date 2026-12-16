@@ -386,7 +386,12 @@ def _build_props_layer(
                 )
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
-                    pz = compiled_support_z[str(sup_key)]
+                    par_info = compiled_parents.get(str(sup_key))
+                    if par_info is None or (
+                        par_info[4][0] - sx * 0.5 - 0.25 <= px <= par_info[5][0] + sx * 0.5 + 0.25
+                        and par_info[4][1] - sy * 0.5 - 0.25 <= py <= par_info[5][1] + sy * 0.5 + 0.25
+                    ):
+                        pz = compiled_support_z[str(sup_key)]
             mass = prop.mass_kg if prop.physics_mode == "dynamic_pushable" else None
             if prop.physics_mode == "dynamic_pushable" and mass is None:
                 mass = 3.0
@@ -398,6 +403,7 @@ def _build_props_layer(
                 group = UsdGeom.Xform.Define(stage, prim_path)
                 group.AddTranslateOp().Set(Gf.Vec3d(px, py, pz))
                 group.AddRotateZOp().Set(math.degrees(yaw))
+                group.GetPrim().SetCustomDataByKey("origin_z_offset", 0.0)
                 for part, (center, size) in enumerate(
                     parts(prop.category, (sx, sy, sz))
                 ):
@@ -442,6 +448,8 @@ def _build_props_layer(
                     collider=not prop.attributes.get("visual_only", False),
                     dynamic_mass_kg=mass,
                 )
+                mesh.GetPrim().SetCustomDataByKey("origin_z_offset", float(sz / 2.0 + 0.002))
+                mesh.GetPrim().SetCustomDataByKey("procedural_box", True)
                 if tilt:
                     xf_m = UsdGeom.Xformable(mesh)
                     if abs(float(tilt[0])) > 1e-3:
@@ -498,7 +506,12 @@ def _build_props_layer(
                 px, py, pz, yaw = prop.pose_xyz_yaw
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
-                    pz = compiled_support_z[str(sup_key)]
+                    par_info = compiled_parents.get(str(sup_key))
+                    if par_info is None or (
+                        par_info[4][0] - sx * 0.5 - 0.25 <= px <= par_info[5][0] + sx * 0.5 + 0.25
+                        and par_info[4][1] - sy * 0.5 - 0.25 <= py <= par_info[5][1] + sy * 0.5 + 0.25
+                    ):
+                        pz = compiled_support_z[str(sup_key)]
             elif is_surface:
                 p_x, p_y, _, p_yaw, p_bmin, p_bmax = compiled_parents[
                     prop.parent_prop_id
@@ -598,6 +611,8 @@ def _build_props_layer(
 
             tilt = prop.attributes.get("tilt_deg")
             xf = UsdGeom.Xform.Define(stage, prim_path)
+            xf.GetPrim().SetCustomDataByKey("origin_z_offset", 0.0)
+            xf.GetPrim().SetCustomDataByKey("procedural_box", False)
             if prop.attributes.get("baked_matrix"):
                 xf.MakeMatrixXform().Set(Gf.Matrix4d(*prop.attributes["baked_matrix"]))
             else:
@@ -656,9 +671,11 @@ def _build_props_layer(
                 entry.usd_path, fit_scale, bmin, pz, aabb_max[2]
             )
         else:
-            compiled_support_z[prop.prop_id] = float(
-                prop.attributes.get("support_top_z", aabb_max[2])
-            )
+            cfg_top = prop.attributes.get("support_top_z")
+            if cfg_top is not None and (pz - 0.05 <= float(cfg_top) <= aabb_max[2] + 0.15):
+                compiled_support_z[prop.prop_id] = float(cfg_top)
+            else:
+                compiled_support_z[prop.prop_id] = float(aabb_max[2])
         half_yaw = yaw / 2.0
         gt_objects.append(
             ObjectGroundTruth(

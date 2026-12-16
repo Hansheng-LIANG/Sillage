@@ -1,227 +1,95 @@
-"""SimLife-inspired autonomous behavior engine with resource contention and persistent environment side effects.
+"""SimLife-inspired autonomous behavior engine with spatial handoff and persistent side effects (M9).
 
-Runs completely task- and robot-agnostically inside `WorldEnv` / `DisturbanceEngine`:
-- Decouples `HumanProfile`, `ActivitySpec`, and `EvolutionRule` from hardcoded room IDs.
-- Enforces shared resource contention (`ResourceLedger`: wait or reorder when a crash cart / wheelchair is busy).
-- Produces 5 real, persistent, snapshot-recoverable environmental side effects:
-  1. Door opening angles retained on hinged doors (feeding P3 door-gated smoke diffusion).
-  2. Movable prop relocation (crash carts / wheelchairs moved & parked across rooms/corridors).
-  3. Surface small-object placement & return (charts / medicine bottles / trays with explicit `parent_prop_id`).
-  4. Room lighting circuit switches (auto-on on occupancy, dim/off when vacated).
-  5. Dynamic floor-bound wet-spill creation and cleaner dispatch/removal.
-- Exports any runtime snapshot at time `t` as a self-contained L2 `WorldSpec` + `L1 -> L2` change ledger.
+Modularized into:
+  - `resources.py`: `HumanProfile`, `ActivitySpec`, `EvolutionRule`, `ResourceSlot`, `ResourceLedger`
+  - `snapshot_export.py`: physics-grounded `export_snapshot_as_world_spec`
+  - `offline_sim.py`: `OfflineActorState`, `run_offline_simlife`
+  - `behavior_system.py`: `BehaviorEngine`, `attach_simlife_behaviors`, and compatibility re-exports.
 """
 
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 import math
 from typing import Any, Sequence
 
-from sillage.specs.structure import contains
-from sillage.specs.world_spec import (
-    ActorSpec,
-    PhysicsForceSpec,
-    PropSpec,
-    RoomSpec,
-    WorldSpec,
+from sillage.runtime.actors.offline_sim import OfflineActorState, run_offline_simlife
+from sillage.runtime.actors.resources import (
+    ActivitySpec,
+    EvolutionRule,
+    HumanProfile,
+    ResourceLedger,
+    ResourceSlot,
 )
+from sillage.runtime.actors.snapshot_export import export_snapshot_as_world_spec
+from sillage.specs.structure import contains
+from sillage.specs.world_spec import PropSpec, RoomSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.modular.geometry_utils import (
     door_sweep_clearance_ok,
     footprint_inside_polygon,
 )
-from sillage.worldgen.rng import entity_rng
+
+__all__ = [
+    "ActivitySpec",
+    "BehaviorEngine",
+    "EvolutionRule",
+    "HumanProfile",
+    "OfflineActorState",
+    "ResourceLedger",
+    "ResourceSlot",
+    "attach_hospital_simlife_behaviors",
+    "attach_simlife_behaviors",
+    "export_snapshot_as_world_spec",
+    "run_offline_simlife",
+]
 
 
-@dataclass
-class HumanProfile:
-    actor_id: str
-    role: str
-    home_room_id: str
-    shift_start_s: float = 0.0
-    shift_end_s: float = 3600.0
-    preferred_speed_mps: float = 1.04
-    leaves_door_open_deg: float = 68.0
-    turns_off_light_on_exit: bool = True
+def _prop_origin_z_offset(prop: PropSpec | None, prim: Any = None) -> float:
+    """Return local origin Z offset above floor bottom Z (matches `compiler/props.py`)."""
+    if prim is not None and prim.IsValid():
+        val = prim.GetCustomDataByKey("origin_z_offset")
+        if val is not None:
+            return float(val)
+        # Detect legacy procedural Mesh boxes whose local vertices are centered at Z=0
+        try:
+            from pxr import UsdGeom
 
-
-@dataclass
-class ActivitySpec:
-    activity_id: str
-    label: str
-    target_room_role: str
-    duration_s: float = 4.0
-    required_resource_type: str | None = None
-    fallback_activity_id: str | None = None
-    park_resource_at_target: bool = False
-    leave_door_angle_deg: float | None = None
-    place_surface_item: dict[str, Any] | None = None
-    remove_surface_item_tag: str | None = None
-    create_spill: dict[str, Any] | None = None
-    clean_spill: bool = False
-    light_override_factor: float | None = None
-
-
-@dataclass
-class EvolutionRule:
-    rule_id: str
-    trigger_kind: str  # "spill_active" | "after_activity" | "resource_busy"
-    actor_id: str
-    inject_activity_id: str
-    condition_key: str = ""
-    triggered_count: int = 0
-    max_triggers: int = 3
-
-
-@dataclass
-class ResourceSlot:
-    prop_id: str
-    resource_type: str
-    home_room_id: str
-    current_room_id: str
-    current_xyz: list[float]
-    movable_by_actor: bool = False
-    holder_actor_id: str | None = None
-    floor_index: int = 0
-
-
-class ResourceLedger:
-    """Tracks shared hospital/building resources, occupancy locks, and contention resolution."""
-
-    def __init__(self, spec: WorldSpec) -> None:
-        rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
-        self.slots: dict[str, ResourceSlot] = {}
-        self.contention_log: list[dict[str, Any]] = []
-        self.transfer_log: list[dict[str, Any]] = []
-        for p in spec.props:
-            rtype = p.attributes.get("resource_type")
-            if not rtype:
-                continue
-            rm = rooms_by_id.get(p.room_id)
-            xyz = list(p.pose_xyz_yaw[:3]) if p.pose_xyz_yaw else [0.0, 0.0, rm.elevation_z if rm else 0.0]
-            self.slots[p.prop_id] = ResourceSlot(
-                prop_id=p.prop_id,
-                resource_type=str(rtype),
-                home_room_id=str(p.attributes.get("home_room_id") or p.room_id),
-                current_room_id=p.room_id,
-                current_xyz=[round(float(v), 4) for v in xyz],
-                movable_by_actor=bool(p.attributes.get("movable_by_actor", False)),
-                holder_actor_id=None,
-                floor_index=rm.floor_index if rm else 0,
-            )
-
-    def try_acquire(
-        self,
-        resource_type: str,
-        actor_id: str,
-        sim_time_s: float,
-        *,
-        preferred_floor: int | None = None,
-        specific_prop_id: str | None = None,
-    ) -> tuple[str | None, dict[str, Any] | None]:
-        """Attempt to acquire an idle resource of `resource_type`.
-
-        Returns `(prop_id, None)` on success, or `(None, contention_record)` when busy.
-        """
-        cands = [
-            s for s in self.slots.values()
-            if s.resource_type == resource_type
-            and (specific_prop_id is None or s.prop_id == specific_prop_id)
-        ]
-        if preferred_floor is not None:
-            same_fl = [s for s in cands if s.floor_index == preferred_floor]
-            if same_fl:
-                cands = same_fl
-        if not cands:
-            return None, None
-        # Already held by this actor?
-        for s in cands:
-            if s.holder_actor_id == actor_id:
-                return s.prop_id, None
-        # Free slot?
-        for s in cands:
-            if s.holder_actor_id is None:
-                s.holder_actor_id = actor_id
-                self.transfer_log.append(
-                    {
-                        "t": round(sim_time_s, 3),
-                        "event": "acquire",
-                        "prop_id": s.prop_id,
-                        "resource_type": resource_type,
-                        "actor_id": actor_id,
-                        "room_id": s.current_room_id,
-                    }
-                )
-                return s.prop_id, None
-        # All matching slots occupied -> log genuine contention!
-        busy = cands[0]
-        rec = {
-            "t": round(sim_time_s, 3),
-            "resource_type": resource_type,
-            "prop_id": busy.prop_id,
-            "requested_by": actor_id,
-            "held_by": busy.holder_actor_id,
-            "room_id": busy.current_room_id,
-        }
-        self.contention_log.append(rec)
-        return None, rec
-
-    def release(
-        self,
-        prop_id: str,
-        actor_id: str,
-        sim_time_s: float,
-        *,
-        new_room_id: str | None = None,
-        new_xyz: list[float] | None = None,
-        new_floor_index: int | None = None,
-    ) -> None:
-        slot = self.slots.get(prop_id)
-        if slot is None or slot.holder_actor_id != actor_id:
-            return
-        slot.holder_actor_id = None
-        if new_room_id is not None:
-            slot.current_room_id = new_room_id
-        if new_xyz is not None:
-            slot.current_xyz = [round(float(v), 4) for v in new_xyz]
-        if new_floor_index is not None:
-            slot.floor_index = int(new_floor_index)
-        self.transfer_log.append(
-            {
-                "t": round(sim_time_s, 3),
-                "event": "release",
-                "prop_id": prop_id,
-                "resource_type": slot.resource_type,
-                "actor_id": actor_id,
-                "room_id": slot.current_room_id,
-                "xyz": list(slot.current_xyz),
-            }
+            if prim.IsA(UsdGeom.Mesh) and not prim.GetChild("Normalize"):
+                pts = UsdGeom.Mesh(prim).GetPointsAttr().Get()
+                if pts:
+                    z_min = min(float(p[2]) for p in pts)
+                    if z_min < -0.01:
+                        return -z_min + 0.002
+        except Exception:
+            pass
+    if prop is not None:
+        is_proc = bool(prop.attributes.get("procedural")) or (
+            prop.asset_id is None and prop.attributes.get("size_xyz") is not None
         )
-
-    def snapshot(self) -> dict[str, Any]:
-        return {
-            "slots": {k: asdict(v) for k, v in self.slots.items()},
-            "contention_log": deepcopy(self.contention_log),
-            "transfer_log": deepcopy(self.transfer_log),
-        }
-
-    def restore(self, data: dict[str, Any]) -> None:
-        self.slots = {k: ResourceSlot(**v) for k, v in data.get("slots", {}).items()}
-        self.contention_log = deepcopy(data.get("contention_log", []))
-        self.transfer_log = deepcopy(data.get("transfer_log", []))
+        if is_proc and not prop.attributes.get("component_furniture"):
+            sz = prop.attributes.get("size_xyz", [0.5, 0.5, 0.8])
+            return float(sz[2]) * 0.5 + 0.002
+    return 0.0
 
 
 class BehaviorEngine:
-    """Executes SimLife-style activities, resource contention, and persistent environment side effects."""
+    """Executes SimLife activities, spatial resource handoffs, and snapshot-reversible side effects."""
 
     def __init__(self, spec: WorldSpec) -> None:
         self.spec = spec
         self.rooms_by_id: dict[str, RoomSpec] = {r.room_id: r for r in spec.structure.rooms}
+
+        # ONLY actuable hinged doors (`door_mode == "closed_pushable"`) may be driven or logged
+        self.actuable_door_ids: set[str] = {
+            op.opening_id
+            for op in spec.structure.openings
+            if op.door_mode == "closed_pushable" and "exterior" not in op.connects
+        }
         self.openings_by_room: dict[str, list[str]] = {}
         for op in spec.structure.openings:
-            if "exterior" in op.connects or op.door_mode == "none":
+            if op.opening_id not in self.actuable_door_ids:
                 continue
             for rid in op.connects:
                 self.openings_by_room.setdefault(rid, []).append(op.opening_id)
@@ -230,21 +98,64 @@ class BehaviorEngine:
         self.profiles: dict[str, HumanProfile] = {}
         self.activity_queues: dict[str, list[dict[str, Any]]] = {}
         self.activity_index: dict[str, int] = {}
-        self.active_holds: dict[str, str] = {}  # actor_id -> prop_id currently held
+        self.active_holds: dict[str, str] = {}
         self.last_stop_counts: dict[str, int] = {}
         self.actor_last_room: dict[str, str | None] = {}
 
         # Persistent environmental state deltas (L1 -> L2)
-        self.door_angles_deg: dict[str, float] = {
+        self._initial_door_angles_deg: dict[str, float] = {
             op.opening_id: float(op.initial_angle_deg)
             for op in spec.structure.openings
-            if op.door_mode != "none" and "exterior" not in op.connects
+            if op.opening_id in self.actuable_door_ids
         }
-        self.moved_props: dict[str, dict[str, Any]] = {}  # prop_id -> {xyz, yaw, room_id, moved_by, t}
-        self.spawned_surface_items: dict[str, dict[str, Any]] = {}  # item_id -> spec dict
+        self.door_angles_deg: dict[str, float] = dict(self._initial_door_angles_deg)
+        self._initial_light_factors: dict[str, float] = {
+            r.room_id: float(r.attributes["l2_light_factor"])
+            for r in spec.structure.rooms
+            if "l2_light_factor" in r.attributes
+        }
+        self._initial_prop_poses: dict[str, dict[str, Any]] = {}
+        self._props_by_id: dict[str, PropSpec] = {}
+        for p in spec.props:
+            self._props_by_id[p.prop_id] = p
+            if p.pose_xyz_yaw is not None:
+                rm_p = self.rooms_by_id.get(p.room_id)
+                self._initial_prop_poses[p.prop_id] = {
+                    "xyz": [float(p.pose_xyz_yaw[0]), float(p.pose_xyz_yaw[1]), float(p.pose_xyz_yaw[2])],
+                    "yaw_rad": float(p.pose_xyz_yaw[3]),
+                    "room_id": p.room_id,
+                    "floor_index": rm_p.floor_index if rm_p is not None else 0,
+                }
+
+        # Precompute parent-local offsets for supported children so moving a cart moves its cargo
+        self._child_local_offsets: dict[str, list[dict[str, Any]]] = {}
+        for c in spec.props:
+            parent_id = c.parent_prop_id or c.attributes.get("supported_by")
+            if not parent_id or c.pose_xyz_yaw is None:
+                continue
+            parent_p = self._props_by_id.get(str(parent_id))
+            if parent_p is None or parent_p.pose_xyz_yaw is None:
+                continue
+            px0, py0, pz0, pyaw0 = [float(v) for v in parent_p.pose_xyz_yaw]
+            cx0, cy0, cz0, cyaw0 = [float(v) for v in c.pose_xyz_yaw]
+            dx, dy, dz = cx0 - px0, cy0 - py0, cz0 - pz0
+            c0, s0 = math.cos(-pyaw0), math.sin(-pyaw0)
+            lx = dx * c0 - dy * s0
+            ly = dx * s0 + dy * c0
+            self._child_local_offsets.setdefault(str(parent_id), []).append(
+                {
+                    "prop_id": c.prop_id,
+                    "local_xyz": [round(lx, 5), round(ly, 5), round(dz, 5)],
+                    "local_yaw": round(cyaw0 - pyaw0, 5),
+                }
+            )
+
+        self.moved_props: dict[str, dict[str, Any]] = {}
+        self.moved_child_props: dict[str, dict[str, Any]] = {}
+        self.spawned_surface_items: dict[str, dict[str, Any]] = {}
         self.removed_surface_items: list[dict[str, Any]] = []
-        self.light_overrides: dict[str, float] = {}  # room_id -> intensity factor
-        self.dynamic_spills: dict[str, dict[str, Any]] = {}  # spill_id -> {floor_index, room_id, bounds_xy, active, ...}
+        self.light_overrides: dict[str, float] = dict(self._initial_light_factors)
+        self.dynamic_spills: dict[str, dict[str, Any]] = {}
         self.activity_log: list[dict[str, Any]] = []
         self.evolution_rules: list[EvolutionRule] = []
         self.enabled: bool = False
@@ -270,7 +181,7 @@ class BehaviorEngine:
             self.evolution_rules.append(EvolutionRule(**raw_r))
 
     def _prop_footprint_xy(self, prop_id: str) -> tuple[float, float]:
-        p = next((pr for pr in self.spec.props if pr.prop_id == prop_id), None)
+        p = self._props_by_id.get(prop_id)
         if p is not None and p.attributes.get("size_xyz"):
             sz = p.attributes["size_xyz"]
             return (max(0.42, float(sz[0]) + 0.08), max(0.42, float(sz[1]) + 0.08))
@@ -284,7 +195,7 @@ class BehaviorEngine:
         yaw_rad: float,
         prop_id: str,
     ) -> bool:
-        """Verify a movable prop's true footprint clears room walls, door sweeps, and all other props in `rm`."""
+        """Verify a movable prop's footprint clears room walls, door sweeps, and other props in `rm`."""
         fx, fy = self._prop_footprint_xy(prop_id)
         if not footprint_inside_polygon(outline(rm), px, py, fx, fy, yaw_rad, wall_margin_m=0.18):
             return False
@@ -300,7 +211,11 @@ class BehaviorEngine:
             p_rm_obj = self.rooms_by_id.get(p_room)
             if p_rm_obj is not None and p_rm_obj.floor_index != rm.floor_index:
                 continue
-            p_xyz = self.moved_props[p.prop_id]["xyz"] if p.prop_id in self.moved_props else (list(p.pose_xyz_yaw[:3]) if p.pose_xyz_yaw else None)
+            p_xyz = (
+                self.moved_props[p.prop_id]["xyz"]
+                if p.prop_id in self.moved_props
+                else (list(p.pose_xyz_yaw[:3]) if p.pose_xyz_yaw else None)
+            )
             if not p_xyz:
                 continue
             sz = p.attributes.get("size_xyz", [0.8, 0.8, 0.8])
@@ -340,23 +255,54 @@ class BehaviorEngine:
                     best = cand
         return best[1] if best else None
 
-    def _apply_door_usd(self, stage: Any, world_root: str, opening_id: str, angle_deg: float) -> None:
-        self.door_angles_deg[opening_id] = round(float(angle_deg), 2)
+    def measure_door_angles_usd(self, stage: Any, world_root: str = "/World") -> dict[str, float]:
+        """Measure actual world-frame opening angles (deg) of all hinged doors directly from USD."""
         if stage is None:
-            return
+            return dict(self.door_angles_deg)
+        measured: dict[str, float] = {}
+        try:
+            from pxr import Usd, UsdGeom, UsdPhysics
+
+            for oid in sorted(self.actuable_door_ids):
+                leaf = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{oid}")
+                hinge = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{oid}_hinge")
+                if not (leaf and leaf.IsValid() and hinge and hinge.IsValid() and hinge.IsA(UsdPhysics.RevoluteJoint)):
+                    continue
+                mat = UsdGeom.Xformable(leaf).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                yaw_deg = math.degrees(math.atan2(float(mat[0][1]), float(mat[0][0])))
+                closed_deg = float(leaf.GetCustomDataByKey("closed_yaw_deg") or 0.0)
+                ang = ((yaw_deg - closed_deg + 180.0) % 360.0) - 180.0
+                measured[oid] = round(ang, 2)
+        except Exception:
+            return dict(self.door_angles_deg)
+        return measured
+
+    def _apply_door_usd(self, stage: Any, world_root: str, opening_id: str, angle_deg: float) -> bool:
+        """Drive an actuable hinged door. Refuses to fabricate ledger angles if leaf/hinge is missing."""
+        if opening_id not in self.actuable_door_ids:
+            return False
+        clamped = round(max(-105.0, min(105.0, float(angle_deg))), 2)
+        if stage is None:
+            self.door_angles_deg[opening_id] = clamped
+            return True
         try:
             from pxr import UsdPhysics
 
+            leaf = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{opening_id}")
             joint = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{opening_id}_hinge")
-            if joint and joint.IsValid():
-                drive = UsdPhysics.DriveAPI.Get(joint, "angular")
-                if drive:
-                    if not drive.GetTargetPositionAttr().HasAuthoredValue():
-                        drive.CreateTargetPositionAttr(float(angle_deg))
-                    drive.GetStiffnessAttr().Set(80.0)
-                    drive.GetTargetPositionAttr().Set(float(angle_deg))
+            if not (leaf and leaf.IsValid() and joint and joint.IsValid() and joint.IsA(UsdPhysics.RevoluteJoint)):
+                return False
+            drive = UsdPhysics.DriveAPI.Get(joint, "angular")
+            if not drive:
+                return False
+            if not drive.GetTargetPositionAttr().HasAuthoredValue():
+                drive.CreateTargetPositionAttr(clamped)
+            drive.GetStiffnessAttr().Set(80.0)
+            drive.GetTargetPositionAttr().Set(clamped)
+            self.door_angles_deg[opening_id] = clamped
+            return True
         except Exception:
-            pass
+            return False
 
     def _apply_prop_pose_usd(
         self,
@@ -366,28 +312,53 @@ class BehaviorEngine:
         xyz: list[float],
         yaw_rad: float,
     ) -> None:
+        """Move prop prim in USD, keeping dynamic rigid bodies upright with zeroed velocities."""
         if stage is None:
             return
         try:
-            from pxr import Gf, UsdGeom
+            from pxr import Gf, UsdGeom, UsdPhysics
 
             prim = stage.GetPrimAtPath(f"{world_root}/Props/{prop_id}")
             if not prim or not prim.IsValid():
                 return
+            z_off = _prop_origin_z_offset(self._props_by_id.get(prop_id), prim)
+            tx, ty, tz = float(xyz[0]), float(xyz[1]), float(xyz[2]) + z_off
             xf = UsdGeom.Xformable(prim)
             ops = xf.GetOrderedXformOps()
             wrote_t = False
+            wrote_r = False
+            half = 0.5 * float(yaw_rad)
+            qw, qz = math.cos(half), math.sin(half)
             for op in ops:
-                if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
-                    op.Set(Gf.Vec3d(float(xyz[0]), float(xyz[1]), float(xyz[2])))
+                ot = op.GetOpType()
+                if ot == UsdGeom.XformOp.TypeTranslate:
+                    op.Set(Gf.Vec3d(tx, ty, tz))
                     wrote_t = True
-                elif op.GetOpType() == UsdGeom.XformOp.TypeRotateZ:
+                elif ot == UsdGeom.XformOp.TypeOrient:
+                    tname = str(op.GetAttr().GetTypeName())
+                    if "quatd" in tname:
+                        op.Set(Gf.Quatd(qw, 0.0, 0.0, qz))
+                    else:
+                        op.Set(Gf.Quatf(qw, 0.0, 0.0, qz))
+                    wrote_r = True
+                elif ot == UsdGeom.XformOp.TypeRotateZ:
                     op.Set(float(math.degrees(yaw_rad)))
+                    wrote_r = True
             if not wrote_t:
                 xf.MakeMatrixXform().Set(
                     Gf.Matrix4d().SetRotate(Gf.Rotation(Gf.Vec3d(0, 0, 1), math.degrees(yaw_rad)))
-                    * Gf.Matrix4d().SetTranslate(Gf.Vec3d(float(xyz[0]), float(xyz[1]), float(xyz[2])))
+                    * Gf.Matrix4d().SetTranslate(Gf.Vec3d(tx, ty, tz))
                 )
+            elif not wrote_r and abs(yaw_rad) > 1e-5:
+                xf.AddRotateZOp().Set(float(math.degrees(yaw_rad)))
+            if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                rb = UsdPhysics.RigidBodyAPI(prim)
+                vel_attr = rb.GetVelocityAttr()
+                if vel_attr:
+                    vel_attr.Set(Gf.Vec3f(0.0, 0.0, 0.0))
+                ang_attr = rb.GetAngularVelocityAttr()
+                if ang_attr:
+                    ang_attr.Set(Gf.Vec3f(0.0, 0.0, 0.0))
         except Exception:
             pass
 
@@ -400,20 +371,85 @@ class BehaviorEngine:
             path = f"{world_root}/Props/{item['prop_id']}"
             prim = stage.GetPrimAtPath(path)
             if visible:
+                sz = item["size_xyz"]
+                px, py, pz = item["pose_xyz"]
+                yaw_deg = math.degrees(float(item.get("yaw_rad", 0.0)))
+                target_t = Gf.Vec3d(float(px), float(py), float(pz) + float(sz[2]) * 0.5)
                 if not prim or not prim.IsValid():
                     cube = UsdGeom.Cube.Define(stage, path)
                     cube.CreateSizeAttr(1.0)
                     xf = UsdGeom.Xformable(cube.GetPrim())
-                    sz = item["size_xyz"]
-                    px, py, pz = item["pose_xyz"]
-                    xf.AddTranslateOp().Set(Gf.Vec3d(px, py, pz + sz[2] * 0.5))
-                    xf.AddScaleOp().Set(Gf.Vec3f(sz[0], sz[1], sz[2]))
+                    xf.AddTranslateOp().Set(target_t)
+                    xf.AddRotateZOp().Set(yaw_deg)
+                    xf.AddScaleOp().Set(Gf.Vec3f(float(sz[0]), float(sz[1]), float(sz[2])))
                 else:
                     UsdGeom.Imageable(prim).MakeVisible()
+                    xf = UsdGeom.Xformable(prim)
+                    for op in xf.GetOrderedXformOps():
+                        if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                            op.Set(target_t)
+                        elif op.GetOpType() == UsdGeom.XformOp.TypeRotateZ:
+                            op.Set(yaw_deg)
             elif prim and prim.IsValid():
                 UsdGeom.Imageable(prim).MakeInvisible()
         except Exception:
             pass
+
+    def _sync_children_of_parent(
+        self,
+        stage: Any,
+        world_root: str,
+        parent_id: str,
+        parent_xyz: list[float],
+        parent_yaw_rad: float,
+        parent_room_id: str,
+        parent_floor_index: int,
+        moved_by: str,
+        sim_time_s: float,
+    ) -> None:
+        queue: list[tuple[str, list[float], float]] = [(parent_id, list(parent_xyz), float(parent_yaw_rad))]
+        visited: set[str] = {parent_id}
+        while queue:
+            cur_pid, cur_xyz, cur_yaw = queue.pop(0)
+            c_y, s_y = math.cos(cur_yaw), math.sin(cur_yaw)
+
+            for child in self._child_local_offsets.get(cur_pid, ()):
+                cid = child["prop_id"]
+                if cid in visited:
+                    continue
+                visited.add(cid)
+                lx, ly, lz = child["local_xyz"]
+                wx = round(cur_xyz[0] + lx * c_y - ly * s_y, 4)
+                wy = round(cur_xyz[1] + lx * s_y + ly * c_y, 4)
+                wz = round(cur_xyz[2] + lz, 4)
+                wyaw = round(cur_yaw + float(child["local_yaw"]), 4)
+                self.moved_child_props[cid] = {
+                    "xyz": [wx, wy, wz],
+                    "yaw_rad": wyaw,
+                    "room_id": parent_room_id,
+                    "floor_index": parent_floor_index,
+                    "parent_prop_id": cur_pid,
+                    "moved_by": moved_by,
+                    "t": round(sim_time_s, 3),
+                }
+                self._apply_prop_pose_usd(stage, world_root, cid, [wx, wy, wz], wyaw)
+                queue.append((cid, [wx, wy, wz], wyaw))
+
+            for irec in self.spawned_surface_items.values():
+                if irec.get("parent_prop_id") != cur_pid:
+                    continue
+                loc_xyz = irec.get("parent_local_xyz")
+                if not loc_xyz or len(loc_xyz) != 3:
+                    continue
+                lx, ly, lz = float(loc_xyz[0]), float(loc_xyz[1]), float(loc_xyz[2])
+                wx = round(cur_xyz[0] + lx * c_y - ly * s_y, 4)
+                wy = round(cur_xyz[1] + lx * s_y + ly * c_y, 4)
+                wz = round(cur_xyz[2] + lz, 4)
+                wyaw = round(cur_yaw + float(irec.get("parent_local_yaw", 0.0)), 4)
+                irec["pose_xyz"] = [wx, wy, wz]
+                irec["yaw_rad"] = wyaw
+                irec["room_id"] = parent_room_id
+                self._apply_surface_item_usd(stage, world_root, irec, visible=True)
 
     def _apply_light(self, stage: Any, lighting_ctrl: Any, room_id: str, factor: float) -> None:
         self.light_overrides[room_id] = round(float(factor), 3)
@@ -430,10 +466,8 @@ class BehaviorEngine:
         parent: PropSpec,
         item_size_xyz: Sequence[float],
     ) -> tuple[float, float, float] | None:
-        """Find a collision-free (x, y, z) slot on top of `parent` clearing all existing tabletop props."""
         px, py, pz = self._parent_current_xyz(parent)
         p_sz = parent.attributes.get("size_xyz", [0.6, 0.5, 0.8])
-        # Compute axis-aligned half-extents of parent top surface accounting for parent yaw
         pyaw = float(
             self.moved_props[parent.prop_id]["yaw_rad"]
             if parent.prop_id in self.moved_props
@@ -442,27 +476,35 @@ class BehaviorEngine:
         ca, sa = abs(math.cos(pyaw)), abs(math.sin(pyaw))
         eff_hx = 0.5 * (float(p_sz[0]) * ca + float(p_sz[1]) * sa)
         eff_hy = 0.5 * (float(p_sz[0]) * sa + float(p_sz[1]) * ca)
-        top_z = float(parent.attributes.get("support_top_z", pz + float(p_sz[2])))
+        p_h = float(p_sz[2])
+        if "support_top_z" in parent.attributes and parent.pose_xyz_yaw is not None:
+            rel_h = float(parent.attributes["support_top_z"]) - float(parent.pose_xyz_yaw[2])
+            if 0.05 <= rel_h <= p_h + 0.5:
+                p_h = rel_h
+        top_z = pz + p_h
 
         ihx = float(item_size_xyz[0]) * 0.5
         ihy = float(item_size_xyz[1]) * 0.5
         max_dx = max(0.0, eff_hx - ihx - 0.02)
         max_dy = max(0.0, eff_hy - ihy - 0.02)
 
-        # Gather all existing items currently resting on this parent
         occupied: list[tuple[float, float, float, float]] = []
         for p in self.spec.props:
             if p.parent_prop_id == parent.prop_id or p.attributes.get("supported_by") == parent.prop_id:
-                if p.pose_xyz_yaw:
+                cur_child_xyz = (
+                    self.moved_child_props[p.prop_id]["xyz"]
+                    if p.prop_id in self.moved_child_props
+                    else (list(p.pose_xyz_yaw[:3]) if p.pose_xyz_yaw else None)
+                )
+                if cur_child_xyz:
                     osz = p.attributes.get("size_xyz", [0.2, 0.2, 0.2])
-                    occupied.append((float(p.pose_xyz_yaw[0]), float(p.pose_xyz_yaw[1]), float(osz[0]) * 0.5, float(osz[1]) * 0.5))
+                    occupied.append((float(cur_child_xyz[0]), float(cur_child_xyz[1]), float(osz[0]) * 0.5, float(osz[1]) * 0.5))
         for irec in self.spawned_surface_items.values():
             if irec.get("parent_prop_id") == parent.prop_id:
                 ip = irec["pose_xyz"]
                 isz = irec["size_xyz"]
                 occupied.append((float(ip[0]), float(ip[1]), float(isz[0]) * 0.5, float(isz[1]) * 0.5))
 
-        # Candidate offsets across the top surface
         dx_vals = [0.0]
         if max_dx >= 0.06:
             dx_vals.extend([-max_dx * 0.75, max_dx * 0.75, -max_dx * 0.4, max_dx * 0.4, -max_dx, max_dx])
@@ -482,10 +524,9 @@ class BehaviorEngine:
         return None
 
     def _find_surface_parent(self, room_id: str, preferred_categories: tuple[str, ...]) -> PropSpec | None:
-        # Check moved movable receptacles in this room first (e.g. crash cart parked in corridor/ward)
         for pid, mv in self.moved_props.items():
             if mv["room_id"] == room_id:
-                p = next((pr for pr in self.spec.props if pr.prop_id == pid), None)
+                p = self._props_by_id.get(pid)
                 if p is not None and p.category in preferred_categories:
                     return p
         for p in self.spec.props:
@@ -517,7 +558,6 @@ class BehaviorEngine:
             return []
         events: list[str] = []
 
-        # 1. Track room occupancy for automatic lighting circuits & movable prop escorting
         occupied_rooms: set[str] = set()
         for aid, st in actor_states.items():
             rm = self._room_at(st.x, st.y, st.z)
@@ -526,24 +566,21 @@ class BehaviorEngine:
                 occupied_rooms.add(cur_rid)
             prev_rid = self.actor_last_room.get(aid)
             if cur_rid != prev_rid:
-                # Entered a new room: switch room light ON if previously dimmed
                 if cur_rid and self.light_overrides.get(cur_rid, 1.0) < 0.9:
                     self._apply_light(stage, lighting_ctrl, cur_rid, 1.0)
                     events.append(f"behavior:light_on:{cur_rid}:{aid}")
-                # Open connecting hinged door slightly on transit if closed
                 if cur_rid and prev_rid:
                     for op in self.spec.structure.openings:
-                        if set(op.connects) == {cur_rid, prev_rid} and op.door_mode != "none":
+                        if op.opening_id in self.actuable_door_ids and set(op.connects) == {cur_rid, prev_rid}:
                             prof = self.profiles.get(aid)
                             ang = prof.leaves_door_open_deg if prof else 60.0
-                            self._apply_door_usd(stage, world_root, op.opening_id, ang)
-                            events.append(f"behavior:door_state:{op.opening_id}:{ang:.0f}")
+                            if self._apply_door_usd(stage, world_root, op.opening_id, ang):
+                                events.append(f"behavior:door_state:{op.opening_id}:{ang:.0f}")
                 self.actor_last_room[aid] = cur_rid
 
-            # If this actor is holding a movable resource (e.g. crash cart / wheelchair), escort it smoothly!
+            # Escort movable prop smoothly while actor holds it
             held_pid = self.active_holds.get(aid)
             if held_pid and held_pid in self.ledger.slots and self.ledger.slots[held_pid].movable_by_actor:
-                # Only update XY smoothly when on same floor level (not mid-stair) and pose is collision-free
                 if rm is not None and rm.room_type != "stairwell":
                     offset = 0.72
                     px = round(st.x - math.cos(st.yaw_rad) * offset, 4)
@@ -563,8 +600,11 @@ class BehaviorEngine:
                             "t": round(sim_time_s, 3),
                         }
                         self._apply_prop_pose_usd(stage, world_root, held_pid, [px, py, pz], st.yaw_rad)
+                        self._sync_children_of_parent(
+                            stage, world_root, held_pid, [px, py, pz],
+                            float(st.yaw_rad), rm.room_id, rm.floor_index, aid, sim_time_s,
+                        )
 
-            # 2. Check activity stop completion transitions
             prev_stops = self.last_stop_counts.get(aid, 0)
             cur_stops = int(getattr(st, "stops_completed", 0))
             if cur_stops > prev_stops:
@@ -574,7 +614,6 @@ class BehaviorEngine:
                 )
                 events.extend(ev_list)
 
-        # 3. Auto-dim vacated service/work rooms across all 6 themes when empty
         _DIMMABLE_ROLES = {
             "clinic_exam", "pharmacy_lab",
             "wet_lab", "meeting_room", "exec_office",
@@ -613,13 +652,15 @@ class BehaviorEngine:
             return events
         idx = self.activity_index.get(actor_id, 0) % len(queue)
         act = queue[idx]
-        self.activity_index[actor_id] = (idx + 1) % len(queue)
         room_id = rm.room_id if rm is not None else "corridor_f0"
         floor_idx = rm.floor_index if rm is not None else 0
 
+        # If this activity expects a specific room for resource pickup and actor is not yet there,
+        # advance only if no deferred pickup is pending; always enforce strict spatial handoff!
         status = "completed"
         acquired_pid: str | None = None
         req_rtype = act.get("required_resource_type")
+        advance_queue = True
         if req_rtype and actor_id not in self.active_holds:
             pid, contention = self.ledger.try_acquire(
                 req_rtype,
@@ -627,6 +668,10 @@ class BehaviorEngine:
                 sim_time_s,
                 preferred_floor=act.get("preferred_floor"),
                 specific_prop_id=act.get("specific_prop_id"),
+                actor_room_id=room_id,
+                actor_floor_index=floor_idx,
+                actor_xyz=(float(st.x), float(st.y), float(st.z)),
+                require_spatial_handoff=True,
             )
             if pid is not None:
                 acquired_pid = pid
@@ -635,8 +680,15 @@ class BehaviorEngine:
             elif contention is not None:
                 status = "contended_reordered" if act.get("fallback_activity_id") else "contended_waiting"
                 events.append(f"behavior:contention:{actor_id}:{contention['prop_id']}:{status}")
+            else:
+                # Resource is free in another room; keep waiting/deferring until actor visits that room
+                status = "deferred_not_in_room"
+                if act.get("wait_for_resource_room", False):
+                    advance_queue = False
 
-        # Release & park resource if requested by this activity step (only at a collision-free spot!)
+        if advance_queue:
+            self.activity_index[actor_id] = (idx + 1) % len(queue)
+
         if act.get("release_held_resource") and actor_id in self.active_holds:
             held_pid = self.active_holds.pop(actor_id)
             slot = self.ledger.slots.get(held_pid)
@@ -650,7 +702,11 @@ class BehaviorEngine:
                 park_room = slot.current_room_id
                 park_floor = slot.floor_index
             else:
-                park_xyz = park_xyz or [round(st.x, 4), round(st.y, 4), round((rm.elevation_z if rm else st.z) + 0.002, 4)]
+                park_xyz = park_xyz or [
+                    round(st.x, 4),
+                    round(st.y, 4),
+                    round((rm.elevation_z if rm else st.z) + 0.002, 4),
+                ]
                 park_room = room_id
                 park_floor = floor_idx
             self.ledger.release(
@@ -670,32 +726,55 @@ class BehaviorEngine:
                 "t": round(sim_time_s, 3),
             }
             self._apply_prop_pose_usd(stage, world_root, held_pid, park_xyz, st.yaw_rad)
+            self._sync_children_of_parent(
+                stage, world_root, held_pid, park_xyz,
+                float(st.yaw_rad), park_room, park_floor, actor_id, sim_time_s,
+            )
             events.append(f"behavior:park:{actor_id}:{held_pid}:{park_room}")
 
-        # Side effect 1: explicit door state override
+        # Side effect 1: explicit door state override (hinged doors only)
         if act.get("leave_door_angle_deg") is not None:
             for oid in self.openings_by_room.get(room_id, []):
-                self._apply_door_usd(stage, world_root, oid, float(act["leave_door_angle_deg"]))
-                events.append(f"behavior:door_set:{oid}:{act['leave_door_angle_deg']}")
+                if self._apply_door_usd(stage, world_root, oid, float(act["leave_door_angle_deg"])):
+                    events.append(f"behavior:door_set:{oid}:{act['leave_door_angle_deg']}")
 
-        # Side effect 2: place surface item on counter / desk / crash_cart (with tabletop overlap check)
-        if act.get("place_surface_item") and status in ("completed", "contended_reordered"):
+        # Side effect 2: place surface item
+        if act.get("place_surface_item") and status in ("completed", "contended_reordered", "deferred_not_in_room"):
             item_cfg = act["place_surface_item"]
             pref_cats = tuple(item_cfg.get("parent_categories", ("crash_cart", "counter", "desk", "cabinet")))
             item_sz = list(item_cfg.get("size_xyz", [0.10, 0.10, 0.18]))
             parent = self._find_surface_parent(room_id, pref_cats)
             if parent is None and acquired_pid:
-                parent = next((p for p in self.spec.props if p.prop_id == acquired_pid), None)
+                parent = self._props_by_id.get(acquired_pid)
             slot_xyz = self._find_free_surface_slot(parent, item_sz) if parent is not None else None
             if parent is not None and slot_xyz is not None:
                 self._item_seq += 1
                 item_id = f"live_item_{self._item_seq:03d}_{item_cfg['tag']}"
+                p_cur_xyz = self._parent_current_xyz(parent)
+                p_cur_yaw = float(
+                    self.moved_props[parent.prop_id]["yaw_rad"]
+                    if parent.prop_id in self.moved_props
+                    else (parent.pose_xyz_yaw[3] if parent.pose_xyz_yaw else 0.0)
+                )
+                dx_i = float(slot_xyz[0]) - p_cur_xyz[0]
+                dy_i = float(slot_xyz[1]) - p_cur_xyz[1]
+                dz_i = float(slot_xyz[2]) - p_cur_xyz[2]
+                c_inv, s_inv = math.cos(-p_cur_yaw), math.sin(-p_cur_yaw)
+                loc_x = round(dx_i * c_inv - dy_i * s_inv, 5)
+                loc_y = round(dx_i * s_inv + dy_i * c_inv, 5)
                 item_rec = {
                     "prop_id": item_id,
                     "category": str(item_cfg["category"]),
-                    "room_id": parent.room_id if parent.prop_id not in self.moved_props else self.moved_props[parent.prop_id]["room_id"],
+                    "room_id": (
+                        parent.room_id
+                        if parent.prop_id not in self.moved_props
+                        else self.moved_props[parent.prop_id]["room_id"]
+                    ),
                     "parent_prop_id": parent.prop_id,
                     "pose_xyz": [slot_xyz[0], slot_xyz[1], slot_xyz[2]],
+                    "yaw_rad": round(p_cur_yaw, 4),
+                    "parent_local_xyz": [loc_x, loc_y, round(dz_i, 5)],
+                    "parent_local_yaw": 0.0,
                     "size_xyz": item_sz,
                     "material_hint": str(item_cfg.get("material_hint", "glass")),
                     "tag": str(item_cfg["tag"]),
@@ -723,7 +802,7 @@ class BehaviorEngine:
             events.append(f"behavior:light_set:{room_id}:{act['light_override_factor']}")
 
         # Side effect 5: dynamic floor-bound wet spill create / clean
-        if act.get("create_spill") and status in ("completed", "contended_reordered"):
+        if act.get("create_spill") and status in ("completed", "contended_reordered", "deferred_not_in_room"):
             sp_cfg = act["create_spill"]
             self._spill_seq += 1
             sid = f"live_spill_{self._spill_seq:02d}_{room_id}"
@@ -781,6 +860,7 @@ class BehaviorEngine:
             "contentions": len(self.ledger.contention_log),
             "contention_log": deepcopy(self.ledger.contention_log),
             "moved_props": deepcopy(self.moved_props),
+            "moved_child_props": deepcopy(self.moved_child_props),
             "door_angles_deg": deepcopy(self.door_angles_deg),
             "spawned_surface_items": deepcopy(self.spawned_surface_items),
             "removed_surface_items": deepcopy(self.removed_surface_items),
@@ -798,6 +878,7 @@ class BehaviorEngine:
             "actor_last_room": deepcopy(self.actor_last_room),
             "door_angles_deg": deepcopy(self.door_angles_deg),
             "moved_props": deepcopy(self.moved_props),
+            "moved_child_props": deepcopy(self.moved_child_props),
             "spawned_surface_items": deepcopy(self.spawned_surface_items),
             "removed_surface_items": deepcopy(self.removed_surface_items),
             "light_overrides": deepcopy(self.light_overrides),
@@ -806,6 +887,55 @@ class BehaviorEngine:
             "item_seq": self._item_seq,
             "spill_seq": self._spill_seq,
         }
+
+    def reset_stage(
+        self,
+        stage: Any = None,
+        *,
+        lighting_ctrl: Any = None,
+        spatial_fields: Any = None,
+        world_root: str = "/World",
+    ) -> None:
+        """Undo every runtime USD mutation (spawned items, spills, moved props, doors, lights)."""
+        # Revert all doors to initial angles
+        for oid, init_ang in self._initial_door_angles_deg.items():
+            self._apply_door_usd(stage, world_root, oid, init_ang)
+        # Revert all moved props & children to initial compiled poses
+        for pid in set(self.moved_props) | set(self.moved_child_props):
+            init_pose = self._initial_prop_poses.get(pid)
+            if init_pose is not None:
+                self._apply_prop_pose_usd(stage, world_root, pid, init_pose["xyz"], init_pose["yaw_rad"])
+        # Hide & clean every runtime-spawned live_item_* prim on stage
+        for irec in self.spawned_surface_items.values():
+            self._apply_surface_item_usd(stage, world_root, irec, visible=False)
+        if stage is not None:
+            try:
+                from pxr import UsdGeom
+
+                props_root = stage.GetPrimAtPath(f"{world_root}/Props")
+                if props_root and props_root.IsValid():
+                    for prim in list(props_root.GetChildren()):
+                        if prim.GetName().startswith("live_item_"):
+                            UsdGeom.Imageable(prim).MakeInvisible()
+                phys_root = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides")
+                if phys_root and phys_root.IsValid():
+                    for prim in list(phys_root.GetChildren()):
+                        if prim.GetName().startswith("live_spill_"):
+                            UsdGeom.Imageable(prim).MakeInvisible()
+            except Exception:
+                pass
+        # Revert all dynamic spills & friction patches
+        if spatial_fields is not None:
+            for sid in list(self.dynamic_spills):
+                spatial_fields.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root, remove=True)
+        # Revert room light overrides
+        if lighting_ctrl is not None and stage is not None:
+            for rid in set(self.light_overrides) | set(lighting_ctrl.overrides):
+                init_fac = self._initial_light_factors.get(rid, 1.0)
+                try:
+                    lighting_ctrl.set_room(stage, rid, init_fac)
+                except KeyError:
+                    pass
 
     def restore(
         self,
@@ -818,6 +948,13 @@ class BehaviorEngine:
     ) -> None:
         if not data:
             return
+        prev_spawned = dict(self.spawned_surface_items)
+        prev_spills = dict(self.dynamic_spills)
+        prev_lights = dict(self.light_overrides)
+        prev_doors = dict(self.door_angles_deg)
+        prev_moved = dict(self.moved_props)
+        prev_moved_children = dict(self.moved_child_props)
+
         self.enabled = bool(data.get("enabled", self.enabled))
         if "ledger" in data:
             self.ledger.restore(data["ledger"])
@@ -827,6 +964,7 @@ class BehaviorEngine:
         self.actor_last_room = deepcopy(data.get("actor_last_room", {}))
         self.door_angles_deg = deepcopy(data.get("door_angles_deg", {}))
         self.moved_props = deepcopy(data.get("moved_props", {}))
+        self.moved_child_props = deepcopy(data.get("moved_child_props", {}))
         self.spawned_surface_items = deepcopy(data.get("spawned_surface_items", {}))
         self.removed_surface_items = deepcopy(data.get("removed_surface_items", []))
         self.light_overrides = deepcopy(data.get("light_overrides", {}))
@@ -835,16 +973,66 @@ class BehaviorEngine:
         self._item_seq = int(data.get("item_seq", 0))
         self._spill_seq = int(data.get("spill_seq", 0))
 
-        # Re-apply persistent stage states deterministically
-        for oid, ang in self.door_angles_deg.items():
+        # 1. Revert doors
+        for oid in set(prev_doors) - set(self.door_angles_deg):
+            init_ang = self._initial_door_angles_deg.get(oid, 0.0)
+            self._apply_door_usd(stage, world_root, oid, init_ang)
+            self.door_angles_deg.pop(oid, None)
+        for oid, ang in list(self.door_angles_deg.items()):
             self._apply_door_usd(stage, world_root, oid, ang)
+
+        # 2. Revert moved props & children
+        reverted_props = (set(prev_moved) | set(prev_moved_children)) - (
+            set(self.moved_props) | set(self.moved_child_props)
+        )
+        for pid in reverted_props:
+            init_pose = self._initial_prop_poses.get(pid)
+            if init_pose is not None:
+                self._apply_prop_pose_usd(stage, world_root, pid, init_pose["xyz"], init_pose["yaw_rad"])
         for pid, mv in self.moved_props.items():
             self._apply_prop_pose_usd(stage, world_root, pid, mv["xyz"], mv["yaw_rad"])
+        for cid, mv in self.moved_child_props.items():
+            self._apply_prop_pose_usd(stage, world_root, cid, mv["xyz"], mv["yaw_rad"])
+
+        # 3. Hide future-spawned surface items
+        for iid, irec in prev_spawned.items():
+            if iid not in self.spawned_surface_items:
+                self._apply_surface_item_usd(stage, world_root, irec, visible=False)
+        if stage is not None:
+            try:
+                from pxr import UsdGeom
+
+                props_root = stage.GetPrimAtPath(f"{world_root}/Props")
+                if props_root and props_root.IsValid():
+                    for prim in props_root.GetChildren():
+                        name = prim.GetName()
+                        if name.startswith("live_item_") and name not in self.spawned_surface_items:
+                            UsdGeom.Imageable(prim).MakeInvisible()
+            except Exception:
+                pass
         for irec in self.spawned_surface_items.values():
             self._apply_surface_item_usd(stage, world_root, irec, visible=True)
+
+        # 4. Revert future room light overrides
+        for rid in set(prev_lights) - set(self.light_overrides):
+            init_fac = self._initial_light_factors.get(rid, 1.0)
+            if lighting_ctrl is not None:
+                if rid in self._initial_light_factors:
+                    lighting_ctrl.overrides[rid] = init_fac
+                else:
+                    lighting_ctrl.overrides.pop(rid, None)
+                if stage is not None:
+                    try:
+                        lighting_ctrl.set_room(stage, rid, init_fac)
+                    except KeyError:
+                        pass
         for rid, fac in self.light_overrides.items():
             self._apply_light(stage, lighting_ctrl, rid, fac)
+
+        # 5. Remove/hide future dynamic spills
         if spatial_fields is not None:
+            for sid in set(prev_spills) - set(self.dynamic_spills):
+                spatial_fields.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root, remove=True)
             for sid, srec in self.dynamic_spills.items():
                 if srec.get("active"):
                     spatial_fields.register_dynamic_friction_patch(srec, stage=stage, world_root=world_root)
@@ -941,28 +1129,177 @@ def attach_simlife_behaviors(
     num_actors: int = 6,
     seed: int = 8001,
 ) -> tuple[WorldSpec, dict[str, Any]]:
-    """Attach 6 theme-aligned SimLife profiles, routines, contention chains, and 5 side-effect types."""
+    """Attach 6 theme-aligned SimLife profiles with physically colocated resource handoff routes."""
     from sillage.runtime.actors.routines import populate_routine_actors
 
     eff_theme = theme or spec.meta.theme or "hospital_clinic"
     cfg = _THEME_SIMLIFE_PROFILES.get(eff_theme, _THEME_SIMLIFE_PROFILES["hospital_clinic"])
+
+    roles = cfg["roles"]
+    r0, r1, r2, r3, r4, r5 = cfg["rooms"]
+    it0, it1, it2, it3, it4 = cfg["items"]
+
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    primary_rtype = cfg["primary_resource"]
+    secondary_rtype = cfg["secondary_resource"]
+    prim_props = [p for p in spec.props if p.attributes.get("resource_type") == primary_rtype]
+    sec_props = [p for p in spec.props if p.attributes.get("resource_type") == secondary_rtype]
+
+    # Prefer the F0 primary resource actually situated in the primary home room role `r0` (e.g., nurse_station)
+    f0_prim_prop = next(
+        (
+            p
+            for p in prim_props
+            if p.room_id.startswith("f0_")
+            and rooms_by_id.get(p.room_id) is not None
+            and rooms_by_id[p.room_id].attributes.get("role") == r0
+        ),
+        next((p for p in prim_props if p.room_id.startswith("f0_")), prim_props[0] if prim_props else None),
+    )
+    f1_prim_prop = next((p for p in prim_props if not p.room_id.startswith("f0_")), f0_prim_prop)
+    _f0_p_room = f0_prim_prop.room_id if f0_prim_prop is not None else None
+    sec_prop = next(
+        (p for p in sec_props if p.room_id != _f0_p_room and p.room_id.startswith("f0_")),
+        next((p for p in sec_props if p.room_id != _f0_p_room), sec_props[0] if sec_props else None),
+    )
+
+    f0_prim_id = f0_prim_prop.prop_id if f0_prim_prop else None
+    f1_prim_id = f1_prim_prop.prop_id if f1_prim_prop else None
+
+    non_core_rooms = [r for r in spec.structure.rooms if r.room_type not in ("corridor", "stairwell")]
+    f0_rooms = [r.room_id for r in non_core_rooms if r.floor_index == 0]
+    f1_rooms = [r.room_id for r in non_core_rooms if r.floor_index == 1]
+    f2_rooms = [r.room_id for r in non_core_rooms if r.floor_index == 2]
+    f1_breach_room = next((r.room_id for r in non_core_rooms if r.floor_index == 1 and r.room_id.startswith("f1_s")), f1_rooms[0] if f1_rooms else (f0_rooms[0] if f0_rooms else None))
+
+    def _pick_room(role_name: str, preferred_list: list[str], exclude: set[str] | None = None) -> str | None:
+        excl = exclude or set()
+        pref_set = set(preferred_list)
+        # 1. Prefer room matching `role_name` inside `preferred_list` (same floor)
+        for r in non_core_rooms:
+            if r.room_id in pref_set and r.attributes.get("role") == role_name and r.room_id not in excl:
+                return r.room_id
+        # 2. Otherwise any room in `preferred_list` (same floor)
+        for rid in preferred_list:
+            if rid not in excl:
+                return rid
+        # 3. Fallback across all floors
+        for r in non_core_rooms:
+            if r.attributes.get("role") == role_name and r.room_id not in excl:
+                return r.room_id
+        return preferred_list[0] if preferred_list else None
+
+    def _nearest_room(ref_room_id: str, candidates: list[str], exclude: set[str] | None = None) -> str | None:
+        excl = exclude or set()
+        ref_rm = rooms_by_id.get(ref_room_id)
+        pool = [rid for rid in candidates if rid not in excl and rid in rooms_by_id]
+        if not pool:
+            return None
+        if ref_rm is None:
+            return pool[0]
+        (rx0, ry0), (rx1, ry1) = ref_rm.bounds_xy
+        rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+        return min(
+            pool,
+            key=lambda rid: math.hypot(
+                0.5 * (rooms_by_id[rid].bounds_xy[0][0] + rooms_by_id[rid].bounds_xy[1][0]) - rcx,
+                0.5 * (rooms_by_id[rid].bounds_xy[0][1] + rooms_by_id[rid].bounds_xy[1][1]) - rcy,
+            ),
+        )
+
+    def _farthest_room(ref_room_id: str, candidates: list[str], exclude: set[str] | None = None) -> str | None:
+        excl = exclude or set()
+        ref_rm = rooms_by_id.get(ref_room_id)
+        pool = [rid for rid in candidates if rid not in excl and rid in rooms_by_id]
+        if not pool:
+            return None
+        if ref_rm is None:
+            return pool[-1]
+        (rx0, ry0), (rx1, ry1) = ref_rm.bounds_xy
+        rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+        return max(
+            pool,
+            key=lambda rid: math.hypot(
+                0.5 * (rooms_by_id[rid].bounds_xy[0][0] + rooms_by_id[rid].bounds_xy[1][0]) - rcx,
+                0.5 * (rooms_by_id[rid].bounds_xy[0][1] + rooms_by_id[rid].bounds_xy[1][1]) - rcy,
+            ),
+        )
+
+    # Build spatially grounded stop lists with pairwise-distinct start rooms so no two actors
+    # ever spawn on top of each other or deadlock at a shared starting doorway!
+    forced_stops: dict[int, list[str]] = {}
+    if f0_prim_prop is not None and f1_breach_room is not None:
+        r_p0 = f0_prim_prop.room_id
+        r_p1 = f1_prim_prop.room_id if f1_prim_prop is not None else f1_breach_room
+        all_non_core_ids = [r.room_id for r in non_core_rooms]
+        used_starts: set[str] = set()
+
+        def _claim_start(cand: str | None, fallback_pool: list[str], avoid: set[str] | None = None) -> str:
+            av = (avoid or set()) | used_starts
+            if cand and cand not in av:
+                used_starts.add(cand)
+                return cand
+            for rid in fallback_pool:
+                if rid not in av:
+                    used_starts.add(rid)
+                    return rid
+            for rid in all_non_core_ids:
+                if rid not in av:
+                    used_starts.add(rid)
+                    return rid
+            pick = cand or (fallback_pool[0] if fallback_pool else all_non_core_ids[0])
+            used_starts.add(pick)
+            return pick
+
+        r_f0_near = _claim_start(_nearest_room(r_p0, f0_rooms, exclude={r_p0}), f0_rooms, avoid={r_p0})
+        r_f0_alt2 = _claim_start(
+            _farthest_room(r_p0, f0_rooms, exclude={r_p0, r_f0_near}),
+            f0_rooms,
+            avoid={r_p0},
+        )
+        r_f1_alt = _pick_room(r1, f1_rooms or f0_rooms, exclude={f1_breach_room}) or f1_breach_room
+        r_top = f2_rooms[0] if f2_rooms else r_f1_alt
+
+        # Actor 0: start in nearest F0 room to r_p0 -> enter r_p0 (in-room handoff of f0_prim!) -> wheel to f1_breach_room (park!) -> visit upper room
+        forced_stops[0] = [r_f0_near, r_p0, f1_breach_room, r_top]
+        # Actor 1: start in distinct F0 room -> arrive at r_p0 cleanly while Actor 0 holds f0_prim (guaranteed contention!) -> enter r_p1 -> park in r_f1_alt
+        forced_stops[1] = [r_f0_alt2, r_p0, r_p1, r_f1_alt]
+        # Actor 3: F1 floor-local shuttle — enters r_p1, acquires f1_prim_prop in-room, parks in f1_breach_room before t=60s!
+        r_p1_room = rooms_by_id.get(r_p1)
+        if f1_prim_prop is not None and r_p1_room is not None and r_p1_room.floor_index == 1 and r_p1 != f1_breach_room:
+            r_p1_start = _claim_start(
+                _nearest_room(r_p1, f1_rooms, exclude={r_p1, f1_breach_room}),
+                f1_rooms + f2_rooms,
+                avoid={r_p1, f1_breach_room},
+            )
+            forced_stops[3] = [r_p1_start, r_p1, f1_breach_room, r_top]
+        else:
+            r_w3 = _claim_start(_pick_room(r3, f1_rooms or f0_rooms, exclude={r_p0}), f1_rooms + f0_rooms, avoid={r_p0})
+            forced_stops[3] = [r_w3, r_p0, f1_breach_room, r_top]
+        # Actor 2: distinct F1/F2 start room -> staggered arrival at r_p0 on stop 2
+        r2_start = _claim_start(r_f1_alt, f1_rooms + f2_rooms + f0_rooms, avoid={r_p0})
+        forced_stops[2] = [r2_start, r_f0_alt2, r_p0, f1_breach_room]
+        # Actor 4: physically enters sec_prop's room from a distinct start room
+        if sec_prop is not None:
+            r_s = sec_prop.room_id
+            r_s_dst = _pick_room(r5, f1_rooms or f0_rooms, exclude={r_s}) or f1_breach_room
+            r_s_start = _claim_start(_nearest_room(r_s, f0_rooms + f1_rooms, exclude={r_s}), f0_rooms + f1_rooms + f2_rooms, avoid={r_s})
+            forced_stops[4] = [r_s_start, r_s, r_s_dst, r_top]
+        # Actor 5: cleaner starting in a distinct F2/F1 room -> patrols spill zones across floors (never shares Actor 1's start!)
+        r5_start = _claim_start(
+            (f2_rooms[-1] if f2_rooms else (f1_rooms[-1] if f1_rooms else r_f0_alt2)),
+            f2_rooms + f1_rooms + f0_rooms,
+            avoid={r_p0, f1_breach_room},
+        )
+        forced_stops[5] = [r5_start, f1_breach_room, r_f0_near, r_p0]
 
     out, routine_report = populate_routine_actors(
         spec,
         count=num_actors,
         seed=seed,
         allow_multifloor=(spec.meta.num_floors >= 2),
+        forced_stops_by_idx=forced_stops,
     )
-
-    primary_rtype = cfg["primary_resource"]
-    secondary_rtype = cfg["secondary_resource"]
-    prim_props = [p for p in out.props if p.attributes.get("resource_type") == primary_rtype]
-    f0_prim_id = next((p.prop_id for p in prim_props if p.room_id.startswith("f0_")), prim_props[0].prop_id if prim_props else None)
-    f1_prim_id = next((p.prop_id for p in prim_props if not p.room_id.startswith("f0_")), f0_prim_id)
-
-    roles = cfg["roles"]
-    r0, r1, r2, r3, r4, r5 = cfg["rooms"]
-    it0, it1, it2, it3, it4 = cfg["items"]
 
     def _item_dict(it: tuple[Any, ...]) -> dict[str, Any]:
         return {
@@ -973,6 +1310,7 @@ def attach_simlife_behaviors(
             "parent_categories": list(it[4]),
         }
 
+    # Activity index 0 runs on first reached stop (stop[1]), index 1 on stop[2], etc.
     role_templates = [
         (
             roles[0],
@@ -988,18 +1326,18 @@ def attach_simlife_behaviors(
                     "place_surface_item": _item_dict(it0),
                 },
                 {
-                    "activity_id": f"{roles[0]}_round_hold",
-                    "label": f"round_hold_{primary_rtype}",
+                    "activity_id": f"{roles[0]}_park_primary",
+                    "label": f"park_{primary_rtype}",
                     "target_room_role": r1,
+                    "release_held_resource": True,
                     "leave_door_angle_deg": 65.0,
                     "create_spill": {"half_span_m": 0.65, "friction_static": 0.22, "friction_dynamic": 0.18},
                     "place_surface_item": _item_dict(it1),
                 },
                 {
-                    "activity_id": f"{roles[0]}_park_primary",
-                    "label": f"park_{primary_rtype}",
+                    "activity_id": f"{roles[0]}_return_item",
+                    "label": "return_chart",
                     "target_room_role": r1,
-                    "release_held_resource": True,
                     "remove_surface_item_tag": it0[1],
                 },
             ],
@@ -1074,7 +1412,7 @@ def attach_simlife_behaviors(
                     "light_override_factor": 1.0,
                     "leave_door_angle_deg": 35.0,
                     "required_resource_type": primary_rtype,
-                    "specific_prop_id": f0_prim_id,
+                    "specific_prop_id": f1_prim_id or f0_prim_id,
                     "fallback_activity_id": f"{roles[3]}_desk_notes",
                     "place_surface_item": _item_dict(it4),
                 },
@@ -1082,11 +1420,9 @@ def attach_simlife_behaviors(
                     "activity_id": f"{roles[3]}_followup",
                     "label": "followup_check",
                     "target_room_role": r1,
-                    "required_resource_type": primary_rtype,
-                    "specific_prop_id": f0_prim_id,
-                    "fallback_activity_id": f"{roles[3]}_followup_notes",
+                    "release_held_resource": True,
                     "leave_door_angle_deg": 75.0,
-                    "remove_surface_item_tag": it4[1],
+                    "place_surface_item": _item_dict(it2),
                 },
             ],
         ),
@@ -1177,6 +1513,7 @@ def attach_simlife_behaviors(
         "secondary_resource_type": secondary_rtype,
         "contended_cart_id": f0_prim_id,
         "secondary_cart_id": f1_prim_id,
+        "f1_breach_target_room": f1_breach_room,
     }
 
 
@@ -1188,274 +1525,3 @@ def attach_hospital_simlife_behaviors(
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Backwards-compatible wrapper attaching SimLife behaviors for `hospital_clinic`."""
     return attach_simlife_behaviors(spec, theme="hospital_clinic", num_actors=num_actors, seed=seed)
-
-
-def export_snapshot_as_world_spec(
-    base_spec: WorldSpec,
-    behavior_summary: dict[str, Any],
-    *,
-    actor_states: dict[str, Any] | None = None,
-    sim_time_s: float = 90.0,
-    branch_suffix: str = "L2_snapshot",
-) -> tuple[WorldSpec, dict[str, Any]]:
-    """Extract a self-contained L2 initial-state `WorldSpec` and `L1 -> L2` change ledger from a live snapshot.
-
-    The returned L2 spec can be compiled directly, continued as an intact world, or fed
-    straight into `plan_causal_disaster()` so disaster evolution inherits the exact
-    live state at time `t` (moved carts, open doors, spawned tabletop items, active spills, actor poses).
-    """
-    out = base_spec.model_copy(deep=True)
-    out.meta.world_id = f"{base_spec.meta.world_id}_{branch_suffix}"
-    out.meta.tags = [t for t in out.meta.tags if not t.startswith("l2_from:")] + [
-        f"l2_from:{base_spec.meta.world_id}",
-        f"snapshot_t_s:{round(sim_time_s, 2)}",
-    ]
-
-    # 1. Bake retained door opening angles
-    door_deltas: list[dict[str, Any]] = []
-    door_angles = behavior_summary.get("door_angles_deg", {})
-    for op in out.structure.openings:
-        if op.opening_id in door_angles:
-            new_ang = float(door_angles[op.opening_id])
-            old_ang = float(op.initial_angle_deg)
-            if abs(new_ang - old_ang) > 0.5:
-                op.initial_angle_deg = max(-105.0, min(105.0, new_ang))
-                if abs(new_ang) >= 20.0 and op.door_mode == "closed_pushable":
-                    op.door_mode = "ajar"
-                door_deltas.append(
-                    {"opening_id": op.opening_id, "before_deg": old_ang, "after_deg": op.initial_angle_deg}
-                )
-
-    # 2. Bake moved movable props (crash carts, wheelchairs, dynamic chairs)
-    moved_deltas: list[dict[str, Any]] = []
-    moved_props = behavior_summary.get("moved_props", {})
-    for prop in out.props:
-        if prop.prop_id in moved_props:
-            mv = moved_props[prop.prop_id]
-            old_pose = list(prop.pose_xyz_yaw) if prop.pose_xyz_yaw else None
-            old_room = prop.room_id
-            xyz = mv["xyz"]
-            yaw = float(mv.get("yaw_rad", prop.pose_xyz_yaw[3] if prop.pose_xyz_yaw else 0.0))
-            prop.pose_xyz_yaw = (float(xyz[0]), float(xyz[1]), float(xyz[2]), yaw)
-            prop.room_id = str(mv["room_id"])
-            prop.attributes["l2_moved_by"] = mv.get("moved_by")
-            prop.attributes["l2_moved_from_room"] = old_room
-            prop.attributes["l2_origin_pose_xyz_yaw"] = old_pose
-            moved_deltas.append(
-                {
-                    "prop_id": prop.prop_id,
-                    "category": prop.category,
-                    "from_room": old_room,
-                    "to_room": prop.room_id,
-                    "from_pose": old_pose,
-                    "to_pose": list(prop.pose_xyz_yaw),
-                    "moved_by": mv.get("moved_by"),
-                }
-            )
-
-    # 3. Materialize spawned surface small objects as real PropSpecs with `parent_prop_id`
-    spawned_deltas: list[dict[str, Any]] = []
-    existing_ids = {p.prop_id for p in out.props}
-    for iid, irec in behavior_summary.get("spawned_surface_items", {}).items():
-        if iid in existing_ids:
-            continue
-        px, py, pz = irec["pose_xyz"]
-        out.props.append(
-            PropSpec(
-                prop_id=iid,
-                category=str(irec["category"]),
-                room_id=str(irec["room_id"]),
-                placement="explicit",
-                parent_prop_id=str(irec["parent_prop_id"]),
-                pose_xyz_yaw=(float(px), float(py), float(pz), 0.0),
-                physics_mode="static",
-                attributes={
-                    "size_xyz": list(irec["size_xyz"]),
-                    "material_hint": str(irec.get("material_hint", "glass")),
-                    "procedural": True,
-                    "supported_by": str(irec["parent_prop_id"]),
-                    "snap_to_support": True,
-                    "l2_placed_by": irec.get("placed_by"),
-                    "l2_tag": irec.get("tag"),
-                },
-            )
-        )
-        spawned_deltas.append(dict(irec))
-
-    # 4. Bake active dynamic wet spills as floor-bound friction patches
-    active_spills: list[dict[str, Any]] = []
-    for sid, srec in behavior_summary.get("dynamic_spills", {}).items():
-        if not srec.get("active"):
-            continue
-        (x0, y0), (x1, y1) = srec["bounds_xy"]
-        out.disturbances.physics_forces.append(
-            PhysicsForceSpec(
-                event_id=sid,
-                kind="friction_patch",
-                bounds_xy=((float(x0), float(y0)), (float(x1), float(y1))),
-                floor_index=int(srec.get("floor_index", 0)),
-                room_id=str(srec.get("room_id", "")),
-                friction_static=float(srec["friction_static"]),
-                friction_dynamic=float(srec["friction_dynamic"]),
-            )
-        )
-        active_spills.append(dict(srec))
-
-    # 5. Record lighting overrides & freeze actor poses at snapshot time t
-    light_overrides = dict(behavior_summary.get("light_overrides", {}))
-    for r in out.structure.rooms:
-        if r.room_id in light_overrides:
-            r.attributes["l2_light_factor"] = light_overrides[r.room_id]
-
-    actor_snapshots: list[dict[str, Any]] = []
-    if actor_states:
-        for actor in out.actors:
-            st = actor_states.get(actor.actor_id)
-            if st is None:
-                continue
-            x = float(st["x"] if isinstance(st, dict) else st.x)
-            y = float(st["y"] if isinstance(st, dict) else st.y)
-            z = float(st["z"] if isinstance(st, dict) else st.z)
-            yaw = float(st["yaw_rad"] if isinstance(st, dict) else st.yaw_rad)
-            act_lbl = str(st["activity"] if isinstance(st, dict) else st.activity)
-            actor.elevation_z = z
-            actor.waypoints_xyz = [(round(x, 4), round(y, 4), round(z, 4))]
-            actor.waypoints_xy = [(round(x, 4), round(y, 4))]
-            actor_snapshots.append(
-                {
-                    "actor_id": actor.actor_id,
-                    "role": actor.role,
-                    "xyz": [round(x, 4), round(y, 4), round(z, 4)],
-                    "yaw_rad": round(yaw, 4),
-                    "activity": act_lbl,
-                    "source": "continuous_from_L2",
-                }
-            )
-
-    ledger = {
-        "source_L1_world_id": base_spec.meta.world_id,
-        "L2_world_id": out.meta.world_id,
-        "snapshot_time_s": round(sim_time_s, 3),
-        "door_deltas": door_deltas,
-        "moved_props": moved_deltas,
-        "spawned_surface_items": spawned_deltas,
-        "removed_surface_items": list(behavior_summary.get("removed_surface_items", [])),
-        "light_overrides": light_overrides,
-        "active_spills": active_spills,
-        "all_spills": list(behavior_summary.get("dynamic_spills", {}).values()),
-        "contention_log": list(behavior_summary.get("contention_log", [])),
-        "actor_snapshots": actor_snapshots,
-    }
-    return out, ledger
-
-
-@dataclass
-class OfflineActorState:
-    """Lightweight pure-Python actor kinematic state for Tier 0 (no-pxr) SimLife rollouts."""
-
-    x: float
-    y: float
-    z: float
-    yaw_rad: float = 0.0
-    activity: str = "walk"
-    stops_completed: int = 0
-    wp_idx: int = 1
-    pause_until_s: float = 0.0
-
-
-def run_offline_simlife(
-    spec: WorldSpec,
-    *,
-    duration_s: float = 180.0,
-    dt: float = 0.5,
-    snapshot_at_s: float | None = None,
-) -> dict[str, Any]:
-    """Run a pure-Python Tier 0 SimLife rollout (actors + BehaviorEngine + SpatialFieldEngine).
-
-    Requires zero OpenUSD (`pxr`) and zero GPU. Returns the final `BehaviorEngine` summary,
-    exported L2 `WorldSpec`, `L1 -> L2` change ledger, actor states, and optional midpoint
-    snapshot dictionary for determinism verification.
-    """
-    from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
-
-    beh = BehaviorEngine(spec)
-    sf = SpatialFieldEngine(spec)
-    states: dict[str, OfflineActorState] = {}
-    polylines: dict[str, list[tuple[float, float, float]]] = {}
-    speeds: dict[str, float] = {}
-
-    for actor in spec.actors:
-        pts = list(actor.waypoints_xyz) if actor.waypoints_xyz else [
-            (p[0], p[1], float(actor.elevation_z)) for p in actor.waypoints_xy
-        ]
-        if not pts:
-            pts = [(2.0, 6.0, float(actor.elevation_z))]
-        polylines[actor.actor_id] = pts
-        speeds[actor.actor_id] = max(0.5, float(actor.speed_mps or 1.05))
-        x0, y0, z0 = pts[0]
-        states[actor.actor_id] = OfflineActorState(
-            x=float(x0),
-            y=float(y0),
-            z=float(z0),
-            yaw_rad=0.0,
-            wp_idx=1 if len(pts) > 1 else 0,
-        )
-
-    n_steps = max(1, int(round(duration_s / dt)))
-    mid_snap: dict[str, Any] | None = None
-    all_events: list[str] = []
-
-    for step_idx in range(1, n_steps + 1):
-        t = round(step_idx * dt, 4)
-        for aid, st in states.items():
-            pts = polylines[aid]
-            if len(pts) <= 1:
-                continue
-            if t < st.pause_until_s:
-                st.activity = "pause"
-                continue
-            tx, ty, tz = pts[st.wp_idx]
-            dx, dy, dz = tx - st.x, ty - st.y, tz - st.z
-            dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-            step_dist = speeds[aid] * dt
-            if dist <= step_dist + 1e-4:
-                st.x, st.y, st.z = float(tx), float(ty), float(tz)
-                st.stops_completed += 1
-                st.wp_idx = (st.wp_idx + 1) % len(pts)
-                st.pause_until_s = t + 1.5
-                st.activity = "stop"
-            else:
-                inv = step_dist / dist
-                st.x += dx * inv
-                st.y += dy * inv
-                st.z += dz * inv
-                if math.hypot(dx, dy) > 1e-4:
-                    st.yaw_rad = math.atan2(dy, dx)
-                st.activity = "walk"
-
-        evs = beh.step(None, t, states, spatial_fields=sf)
-        if evs:
-            all_events.extend(evs)
-        sf.step_smoke_diffusion(t, door_angles_deg=beh.door_angles_deg)
-
-        if snapshot_at_s is not None and mid_snap is None and t >= snapshot_at_s:
-            mid_snap = {
-                "sim_time_s": t,
-                "behavior": beh.snapshot(),
-                "spatial_fields": sf.snapshot(),
-                "actors": {aid: asdict(st) for aid, st in states.items()},
-            }
-
-    summary = beh.summary()
-    l2_spec, ledger = export_snapshot_as_world_spec(
-        spec, summary, actor_states=states, sim_time_s=duration_s
-    )
-    return {
-        "summary": summary,
-        "l2_spec": l2_spec,
-        "ledger": ledger,
-        "actor_states": {aid: asdict(st) for aid, st in states.items()},
-        "spatial_fields": sf.snapshot(),
-        "events_count": len(all_events),
-        "midpoint_snapshot": mid_snap,
-    }

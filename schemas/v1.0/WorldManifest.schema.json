@@ -250,6 +250,18 @@
       "title": "Compiled At",
       "type": "string"
     },
+    "geometry_stage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Geometry Stage"
+    },
     "usd_root": {
       "default": "world.usda",
       "title": "Usd Root",
