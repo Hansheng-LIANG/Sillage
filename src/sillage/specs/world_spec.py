@@ -209,7 +209,16 @@ class SpatialFieldSpec(BaseModel):
 
     field_id: str
     channel: Literal[
-        "wind_force", "surface_friction", "smoke_diffusion", "window_glare", "room_flicker"
+        "wind_force",
+        "surface_friction",
+        "smoke_diffusion",
+        "window_glare",
+        "room_flicker",
+        "flood_water",
+        "fire_glow",
+        "power_circuit",
+        "char_decal",
+        "emergency_light",
     ]
     floor_index: int = 0
     host_unit_id: str  # room_id, opening_id, or elevator/stair shaft id

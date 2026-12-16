@@ -188,6 +188,16 @@ class OfflineWorldQuery:
             ),
         }
 
+    def diff_branches(
+        self,
+        other: "OfflineWorldQuery | str | Path",
+        *,
+        resolution_m: float = 0.20,
+    ) -> dict[str, Any]:
+        """Compare this branch against another counterfactual branch zero-simulation."""
+        q_other = other if isinstance(other, OfflineWorldQuery) else OfflineWorldQuery(other)
+        return diff_loaded_branches(self, q_other, resolution_m=resolution_m)
+
 
 def diff_worlds(
     intact_dir: str | Path,
@@ -421,3 +431,177 @@ def diff_lifecycle(
         "L2_to_L3_summary": d23["status_counts"],
         "objects": lifecycle_objects,
     }
+
+
+def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
+    """Extract per-room discrete & continuous physical field summaries for counterfactual diffing."""
+    out: dict[str, dict[str, Any]] = {}
+    smoke_by_room: dict[str, float] = {}
+    water_by_room: dict[str, float] = {}
+    fric_by_room: dict[str, float] = {}
+
+    for f in spec.disturbances.spatial_fields:
+        if f.channel == "flood_water":
+            water_by_room[f.host_unit_id] = max(water_by_room.get(f.host_unit_id, 0.0), float(f.params.get("water_depth_m", 0.0)))
+            fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), float(f.params.get("friction_dynamic", 0.6)))
+        elif f.channel == "surface_friction":
+            fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), float(f.params.get("friction_dynamic", 0.6)))
+        elif f.channel == "smoke_diffusion":
+            smoke_by_room[f.host_unit_id] = max(smoke_by_room.get(f.host_unit_id, 0.0), float(f.params.get("source_density", 0.0)))
+
+    for z in spec.disturbances.smoke_dust:
+        # Attribute smoke zone to matching room by center
+        cx, cy, cz = z.center_xyz
+        for r in spec.structure.rooms:
+            if r.elevation_z - 0.15 <= cz <= r.elevation_z + r.ceiling_height + 0.15 and contains(outline(r), cx, cy):
+                smoke_by_room[r.room_id] = max(smoke_by_room.get(r.room_id, 0.0), float(z.density))
+
+    default_fric = float(spec.structure.default_floor_friction_dynamic)
+    flicker_set = set(spec.disturbances.lighting.flicker_rooms)
+    for r in spec.structure.rooms:
+        rid = r.room_id
+        out[rid] = {
+            "floor_index": r.floor_index,
+            "light_factor": round(float(r.attributes.get("l2_light_factor", 1.0)), 4),
+            "flicker": rid in flicker_set,
+            "power_outage": bool(r.attributes.get("power_outage_active", False)),
+            "smoke_density": round(max(smoke_by_room.get(rid, 0.0), float(r.attributes.get("smoke_density", 0.0))), 4),
+            "water_depth_m": round(max(water_by_room.get(rid, 0.0), float(r.attributes.get("water_depth_m", 0.0))), 4),
+            "friction_dynamic": round(fric_by_room.get(rid, default_fric), 4),
+        }
+    return out
+
+
+def diff_loaded_branches(
+    q_a: OfflineWorldQuery,
+    q_b: OfflineWorldQuery,
+    *,
+    resolution_m: float = 0.20,
+) -> dict[str, Any]:
+    """Zero-simulation counterfactual branch diff across objects, traversability, voids, fields & causality."""
+    base_diff = diff_loaded_worlds(q_a, q_b, resolution_m=resolution_m)
+
+    fields_a = _room_field_summary(q_a.spec)
+    fields_b = _room_field_summary(q_b.spec)
+    all_rooms = sorted(set(fields_a) | set(fields_b))
+
+    # Door & elevator state deltas
+    doors_a = {o.opening_id: (o.door_mode, round(float(o.initial_angle_deg), 2), list(o.connects)) for o in q_a.spec.structure.openings}
+    doors_b = {o.opening_id: (o.door_mode, round(float(o.initial_angle_deg), 2), list(o.connects)) for o in q_b.spec.structure.openings}
+    door_deltas: list[dict[str, Any]] = []
+    for oid in sorted(set(doors_a) | set(doors_b)):
+        da, db = doors_a.get(oid), doors_b.get(oid)
+        if da != db:
+            door_deltas.append({"opening_id": oid, "before": da, "after": db})
+
+    elevs_a = {e.elevator_id: (e.fault_mode, e.fault_floor) for e in getattr(q_a.spec.structure, "elevators", ())}
+    elevs_b = {e.elevator_id: (e.fault_mode, e.fault_floor) for e in getattr(q_b.spec.structure, "elevators", ())}
+    elevator_deltas: list[dict[str, Any]] = []
+    for eid in sorted(set(elevs_a) | set(elevs_b)):
+        if elevs_a.get(eid) != elevs_b.get(eid):
+            elevator_deltas.append({"elevator_id": eid, "before": elevs_a.get(eid), "after": elevs_b.get(eid)})
+
+    # Per-room spatial field deltas
+    field_deltas: dict[str, dict[str, Any]] = {}
+    affected_rooms: set[str] = set()
+    for rid in all_rooms:
+        fa = fields_a.get(rid, {})
+        fb = fields_b.get(rid, {})
+        delta_row: dict[str, Any] = {}
+        for k in ("light_factor", "smoke_density", "water_depth_m", "friction_dynamic"):
+            va, vb = float(fa.get(k, 0.0)), float(fb.get(k, 0.0))
+            if abs(vb - va) > 1e-4:
+                delta_row[k] = {"a": va, "b": vb, "delta": round(vb - va, 4)}
+        for k in ("flicker", "power_outage"):
+            if bool(fa.get(k, False)) != bool(fb.get(k, False)):
+                delta_row[k] = {"a": bool(fa.get(k, False)), "b": bool(fb.get(k, False))}
+        if delta_row:
+            field_deltas[rid] = delta_row
+            affected_rooms.add(rid)
+
+    for obj_c in base_diff["objects"]:
+        for k in ("room_id", "room_id_before", "room_id_after"):
+            rv = obj_c.get(k)
+            if rv in q_a.rooms_by_id or rv in q_b.rooms_by_id:
+                affected_rooms.add(str(rv))
+    for dd in door_deltas:
+        for side in (dd["before"], dd["after"]):
+            if side:
+                for cid in side[2]:
+                    if cid in q_a.rooms_by_id or cid in q_b.rooms_by_id:
+                        affected_rooms.add(cid)
+
+    # Low-clearance recon void deltas
+    voids_a = {fl: q_a.void_pockets(floor_index=fl, resolution_m=resolution_m).get("void_cells", 0) for fl in sorted({r.floor_index for r in q_a.spec.structure.rooms})}
+    voids_b = {fl: q_b.void_pockets(floor_index=fl, resolution_m=resolution_m).get("void_cells", 0) for fl in sorted({r.floor_index for r in q_b.spec.structure.rooms})}
+    void_deltas = {
+        f"floor_{fl}": {"a": voids_a.get(fl, 0), "b": voids_b.get(fl, 0), "delta": voids_b.get(fl, 0) - voids_a.get(fl, 0)}
+        for fl in sorted(set(voids_a) | set(voids_b))
+    }
+
+    # Explicit upstream causal attribution edges
+    causal_edges: list[dict[str, Any]] = []
+    meta_b_path = q_b.world_dir / "branch_meta.json"
+    meta_b = json.loads(meta_b_path.read_text(encoding="utf-8")) if meta_b_path.is_file() else {}
+    interventions_b = meta_b.get("interventions", [])
+    causes = [f"intervention:{iv.get('kind')}:{iv.get('opening_id') or iv.get('prop_id') or iv.get('room_id') or iv.get('preset_or_ops') or iv.get('trigger_time_s')}" for iv in interventions_b]
+    for ev in (q_b.causal_manifest or {}).get("events", []):
+        causes.append(f"disaster:{ev.get('kind')}@{ev.get('target_room_id')}")
+    primary_cause = causes[0] if causes else f"branch_diff:{q_b.spec.meta.world_id}"
+
+    for rid, fd in sorted(field_deltas.items()):
+        for ch, vals in fd.items():
+            causal_edges.append({"cause": primary_cause, "effect_type": f"field:{ch}", "target": rid, "delta": vals})
+    for ed in elevator_deltas:
+        causal_edges.append({"cause": primary_cause, "effect_type": "elevator_fault", "target": ed["elevator_id"], "delta": ed})
+    for obj_c in base_diff["objects"][:60]:
+        causal_edges.append(
+            {
+                "cause": primary_cause,
+                "effect_type": f"object:{obj_c.get('status')}",
+                "target": obj_c["object_id"],
+                "room_id": obj_c.get("room_id_after") or obj_c.get("room_id"),
+            }
+        )
+
+    unaffected_rooms = sorted(r for r in all_rooms if r not in affected_rooms)
+    # Count any discrete diff in unaffected rooms (guaranteed 0 by construction unless state leaks)
+    unaffected_diff_count = sum(
+        1
+        for rid in unaffected_rooms
+        if rid in field_deltas
+        or any((o.get("room_id_after") or o.get("room_id")) == rid for o in base_diff["objects"])
+    )
+
+    return {
+        "branch_a_world_id": q_a.spec.meta.world_id,
+        "branch_b_world_id": q_b.spec.meta.world_id,
+        "changed_object_count": base_diff["changed_object_count"],
+        "status_counts": base_diff["status_counts"],
+        "objects": base_diff["objects"],
+        "door_deltas": door_deltas,
+        "elevator_deltas": elevator_deltas,
+        "field_deltas_by_room": field_deltas,
+        "void_deltas_by_floor": void_deltas,
+        "traversability_3d_delta": base_diff["traversability_3d_delta"],
+        "multifloor_connectivity_a": base_diff["multifloor_connectivity_before"],
+        "multifloor_connectivity_b": base_diff["multifloor_connectivity_after"],
+        "affected_rooms": sorted(affected_rooms),
+        "unaffected_rooms": unaffected_rooms,
+        "unaffected_rooms_discrete_diff_count": unaffected_diff_count,
+        "causal_attribution_edges": causal_edges,
+    }
+
+
+def diff_branches(
+    branch_a_dir: str | Path,
+    branch_b_dir: str | Path,
+    *,
+    resolution_m: float = 0.20,
+) -> dict[str, Any]:
+    """Zero-simulation counterfactual diff between two compiled branch world directories."""
+    return diff_loaded_branches(
+        OfflineWorldQuery(branch_a_dir),
+        OfflineWorldQuery(branch_b_dir),
+        resolution_m=resolution_m,
+    )

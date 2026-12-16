@@ -12,6 +12,7 @@ from sillage.specs.world_spec import (
 
 from .primitives import (
     _create_box_mesh,
+    _define_emissive_material,
     _define_pbr_material,
     _new_stage,
 )
@@ -213,5 +214,120 @@ def _build_disturbance_env_layer(
         p.SetCustomDataByKey("vdb_asset", szone.vdb_asset)
         p.SetCustomDataByKey("density", float(szone.density))
         p.SetCustomDataByKey("depth_beta", float(szone.depth_beta))
+
+    # 6. M11 Multi-disaster visual layers: translucent/specular flood water surfaces,
+    #    receding wet-stain decals, fire char/soot decals, fire glow lights & emergency exit lights.
+    flood_fields = [f for f in spec.disturbances.spatial_fields if f.channel == "flood_water"]
+    if flood_fields:
+        UsdGeom.Xform.Define(stage, "/World/Disturbances/WaterSurfaces")
+        water_mat = _define_pbr_material(
+            stage,
+            "/World/Disturbances/WaterSurfaces/FloodWaterMat",
+            color_rgb=(0.14, 0.25, 0.30),
+            roughness=0.04,
+            metallic=0.12,
+            opacity=0.62,
+        )
+        wet_mat = _define_pbr_material(
+            stage,
+            "/World/Disturbances/WaterSurfaces/WetStainMat",
+            color_rgb=(0.16, 0.18, 0.20),
+            roughness=0.16,
+            metallic=0.04,
+            opacity=0.72,
+        )
+        for wf in flood_fields:
+            depth_m = float(wf.params.get("water_depth_m", 0.0))
+            if depth_m <= 0.004:
+                continue
+            (x0, y0, z0), (x1, y1, _z1) = wf.bounds_xyz
+            sx, sy = max(0.2, x1 - x0 - 0.14), max(0.2, y1 - y0 - 0.14)
+            cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            surf_z = float(wf.params.get("water_surface_z_m", z0 + depth_m))
+            sheet = _create_box_mesh(
+                stage,
+                f"/World/Disturbances/WaterSurfaces/{wf.field_id}",
+                center=(cx, cy, surf_z - 0.004),
+                size=(sx, sy, 0.008),
+                visual_mat=water_mat,
+                collider=False,
+            )
+            sp = sheet.GetPrim()
+            sp.SetCustomDataByKey("water_depth_m", round(depth_m, 4))
+            sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
+            sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
+            sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
+            # Receding wet-stain rim along room perimeter walls
+            stain_h = max(depth_m + 0.08, float(wf.params.get("wet_stain_height_m", depth_m + 0.12)))
+            for side_tag, sc, ss in (
+                ("N", (cx, y1 - 0.075, z0 + stain_h * 0.5), (sx, 0.012, stain_h)),
+                ("S", (cx, y0 + 0.075, z0 + stain_h * 0.5), (sx, 0.012, stain_h)),
+                ("E", (x1 - 0.075, cy, z0 + stain_h * 0.5), (0.012, sy, stain_h)),
+                ("W", (x0 + 0.075, cy, z0 + stain_h * 0.5), (0.012, sy, stain_h)),
+            ):
+                _create_box_mesh(
+                    stage,
+                    f"/World/Disturbances/WaterSurfaces/{wf.field_id}_wet_{side_tag}",
+                    center=sc,
+                    size=ss,
+                    visual_mat=wet_mat,
+                    collider=False,
+                )
+
+    char_fields = [f for f in spec.disturbances.spatial_fields if f.channel == "char_decal"]
+    fire_fields = [f for f in spec.disturbances.spatial_fields if f.channel == "fire_glow"]
+    emerg_fields = [f for f in spec.disturbances.spatial_fields if f.channel == "emergency_light"]
+    if char_fields or fire_fields or emerg_fields:
+        UsdGeom.Xform.Define(stage, "/World/Disturbances/FireAndChar")
+    if char_fields:
+        soot_mat = _define_pbr_material(
+            stage,
+            "/World/Disturbances/FireAndChar/CharSootMat",
+            color_rgb=(0.04, 0.036, 0.032),
+            roughness=0.95,
+            metallic=0.0,
+            opacity=0.88,
+        )
+        for cf in char_fields:
+            (x0, y0, z0), (x1, y1, z1) = cf.bounds_xyz
+            _create_box_mesh(
+                stage,
+                f"/World/Disturbances/FireAndChar/{cf.field_id}",
+                center=(0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)),
+                size=(max(0.05, x1 - x0), max(0.05, y1 - y0), max(0.008, z1 - z0)),
+                visual_mat=soot_mat,
+                collider=False,
+            )
+    if fire_fields:
+        ember_mat = _define_emissive_material(
+            stage, "/World/Disturbances/FireAndChar/FireEmberMat", (5.5, 1.45, 0.20)
+        )
+        for ff in fire_fields:
+            (x0, y0, z0), (x1, y1, z1) = ff.bounds_xyz
+            cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+            sl = UsdLux.SphereLight.Define(stage, f"/World/Disturbances/Lights/FireGlow_{ff.field_id}")
+            sl.CreateRadiusAttr(0.32)
+            sl.CreateIntensityAttr(float(ff.params.get("intensity", 18000.0)))
+            sl.CreateColorAttr(Gf.Vec3f(1.0, 0.34, 0.08))
+            UsdGeom.Xformable(sl).AddTranslateOp().Set(Gf.Vec3d(cx, cy, max(z0 + 0.35, cz)))
+            _create_box_mesh(
+                stage,
+                f"/World/Disturbances/FireAndChar/{ff.field_id}_ember",
+                center=(cx, cy, z0 + 0.04),
+                size=(min(1.1, max(0.35, (x1 - x0) * 0.45)), min(1.1, max(0.35, (y1 - y0) * 0.45)), 0.07),
+                visual_mat=ember_mat,
+                collider=False,
+            )
+    if emerg_fields:
+        for ef in emerg_fields:
+            (x0, y0, z0), (x1, y1, z1) = ef.bounds_xyz
+            cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), max(z1 - 0.18, z0 + 2.2)
+            color_kind = str(ef.params.get("color", "red"))
+            rgb_col = Gf.Vec3f(0.18, 0.95, 0.35) if color_kind == "green" else Gf.Vec3f(1.0, 0.16, 0.12)
+            sl = UsdLux.SphereLight.Define(stage, f"/World/Disturbances/Lights/Emergency_{ef.field_id}")
+            sl.CreateRadiusAttr(0.14)
+            sl.CreateIntensityAttr(float(ef.params.get("intensity", 3800.0)))
+            sl.CreateColorAttr(rgb_col)
+            UsdGeom.Xformable(sl).AddTranslateOp().Set(Gf.Vec3d(cx, cy, cz))
 
     stage.GetRootLayer().Save()

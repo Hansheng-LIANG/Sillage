@@ -50,6 +50,7 @@ DisasterKind = Literal[
     "secondary_drop",
     "floor_slab_breach",
     "vertical_core_blocked",
+    "earthquake_irregular",
     "fire_smoke",
     "flood_water",
     "power_outage",
@@ -1225,3 +1226,7 @@ def plan_causal_disaster(
         "custom_fields": ctx.custom_fields,
     }
     return out, causal_plan
+
+
+# Auto-register M11 multi-disaster operators (earthquake_irregular, fire_smoke, power_outage, flood_water)
+import sillage.worldgen.damage.operators as _m11_operators  # noqa: E402, F401

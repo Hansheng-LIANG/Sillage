@@ -82,6 +82,37 @@ class SpatialFieldEngine:
                         "area_scale": 0.65,  # chimney / stairwell vertical coupling
                     }
                 )
+        # Floor slab breach / wall breach vertical & horizontal high-conductance couplings
+        for r in spec.structure.rooms:
+            for bc in r.attributes.get("breach_couplings", []) or []:
+                nb = str(bc.get("to_room", ""))
+                if nb in self.rooms_by_id and nb != r.room_id:
+                    self.room_edges.append(
+                        {
+                            "a": r.room_id,
+                            "b": nb,
+                            "opening_id": None,
+                            "door_mode": "open",
+                            "default_angle_deg": 90.0,
+                            "area_scale": float(bc.get("area_scale", 1.15)),
+                        }
+                    )
+
+        # Floor-isolated quasi-static flood water zones (field_id -> water dict)
+        self.water_zones: dict[str, dict[str, Any]] = {}
+        for f in self.fields:
+            if f.channel == "flood_water":
+                self.water_zones[f.field_id] = {
+                    "field_id": f.field_id,
+                    "floor_index": f.floor_index,
+                    "room_id": f.host_unit_id,
+                    "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
+                    "water_depth_m": float(f.params.get("water_depth_m", 0.0)),
+                    "water_surface_z_m": float(f.params.get("water_surface_z_m", f.bounds_xyz[0][2])),
+                    "drag_coeff": float(f.params.get("drag_coeff", 0.0)),
+                    "friction_static": float(f.params.get("friction_static", 0.24)),
+                    "friction_dynamic": float(f.params.get("friction_dynamic", 0.18)),
+                }
 
         # Dynamic floor-bound friction patches (static spec + live spills)
         self.friction_patches: dict[str, dict[str, Any]] = {}
@@ -241,6 +272,43 @@ class SpatialFieldEngine:
             "matched_field_id": None,
             "floor_index": floor_index,
             "room_id": None,
+        }
+
+    def sample_water_and_drag(
+        self,
+        xyz: tuple[float, float, float],
+        *,
+        floor_index: int | None = None,
+    ) -> dict[str, Any]:
+        """Query floor-isolated flood water depth, surface Z, drag coefficient, and wet friction."""
+        fric = self.sample_surface_friction(xyz, floor_index=floor_index)
+        for wz in self.water_zones.values():
+            if floor_index is not None and int(wz["floor_index"]) != int(floor_index):
+                continue
+            b0, b1 = wz["bounds_xyz"]
+            bounds = ((float(b0[0]), float(b0[1]), float(b0[2]) - 0.10), (float(b1[0]), float(b1[1]), float(b1[2]) + 0.50))
+            if _point_in_bounds_xyz(xyz, bounds):
+                return {
+                    "flooded": wz["water_depth_m"] > 0.004,
+                    "water_depth_m": float(wz["water_depth_m"]),
+                    "water_surface_z_m": float(wz["water_surface_z_m"]),
+                    "drag_coeff": float(wz["drag_coeff"]),
+                    "friction_static": min(fric["friction_static"], float(wz["friction_static"])),
+                    "friction_dynamic": min(fric["friction_dynamic"], float(wz["friction_dynamic"])),
+                    "floor_index": int(wz["floor_index"]),
+                    "room_id": str(wz["room_id"]),
+                    "matched_field_id": str(wz["field_id"]),
+                }
+        return {
+            "flooded": False,
+            "water_depth_m": 0.0,
+            "water_surface_z_m": float(xyz[2]),
+            "drag_coeff": 0.0,
+            "friction_static": fric["friction_static"],
+            "friction_dynamic": fric["friction_dynamic"],
+            "floor_index": floor_index,
+            "room_id": fric.get("room_id"),
+            "matched_field_id": fric.get("matched_field_id"),
         }
 
     def sample_wind_force(

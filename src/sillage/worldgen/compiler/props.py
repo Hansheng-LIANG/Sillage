@@ -5,7 +5,7 @@ import math
 import random
 from pathlib import Path
 
-from pxr import Gf, UsdGeom, UsdPhysics
+from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
 from sillage.assets.collision_builder import ensure_collision
 from sillage.assets.registry import AssetRegistry
@@ -250,8 +250,24 @@ def _build_props_layer(
         hint_mats["led"] = _define_emissive_material(
             stage, "/World/Props/Materials/LED", (2, 1.94, 1.78)
         )
+    if "fire_ember" in hints:
+        hint_mats["fire_ember"] = _define_emissive_material(
+            stage, "/World/Props/Materials/FireEmber", (4.5, 1.15, 0.18)
+        )
+    if "emergency_green" in hints:
+        hint_mats["emergency_green"] = _define_emissive_material(
+            stage, "/World/Props/Materials/EmergencyGreen", (0.15, 3.2, 0.55)
+        )
+    if "emergency_red" in hints:
+        hint_mats["emergency_red"] = _define_emissive_material(
+            stage, "/World/Props/Materials/EmergencyRed", (3.8, 0.22, 0.14)
+        )
     for key, color, rough, metal, opacity in [
         ("steel", (0.10, 0.15, 0.18), 0.35, 0.58, 1),
+        ("rebar_steel", (0.24, 0.17, 0.13), 0.58, 0.72, 1),
+        ("dangling_cable", (0.06, 0.06, 0.07), 0.72, 0.12, 1),
+        ("charred_soot", (0.04, 0.035, 0.032), 0.96, 0.0, 1),
+        ("wet_stain", (0.18, 0.20, 0.22), 0.18, 0.04, 0.85),
         ("denim", (0.13, 0.29, 0.51), 0.91, 0, 1),
         ("sage", (0.31, 0.48, 0.35), 0.91, 0, 1),
         ("cocoa", (0.56, 0.32, 0.25), 0.91, 0, 1),
@@ -706,6 +722,25 @@ def _build_props_layer(
             else:
                 compiled_support_z[prop.prop_id] = float(aabb_max[2])
         half_yaw = yaw / 2.0
+        gt_attrs = dict(prop.attributes)
+        if gt_attrs.get("tilt_deg") and not gt_attrs.get("baked_matrix"):
+            compiled_prim = stage.GetPrimAtPath(prim_path)
+            if compiled_prim and compiled_prim.IsValid():
+                c_mat = UsdGeom.Xformable(compiled_prim).ComputeLocalToWorldTransform(
+                    Usd.TimeCode.Default()
+                )
+                flat = [float(c_mat[r][c]) for r in range(4) for c in range(4)]
+                gt_attrs["compiled_matrix"] = flat
+                if use_box_primitive:
+                    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+                    wc = [
+                        c_mat.Transform(Gf.Vec3d(lx, ly, lz))
+                        for lx in (-hx, hx)
+                        for ly in (-hy, hy)
+                        for lz in (-hz, hz)
+                    ]
+                    aabb_min = (min(p[0] for p in wc), min(p[1] for p in wc), min(p[2] for p in wc))
+                    aabb_max = (max(p[0] for p in wc), max(p[1] for p in wc), max(p[2] for p in wc))
         gt_objects.append(
             ObjectGroundTruth(
                 object_id=prop.prop_id,
@@ -728,7 +763,7 @@ def _build_props_layer(
                 aabb_min=tuple(round(v, 4) for v in aabb_min),
                 aabb_max=tuple(round(v, 4) for v in aabb_max),
                 physics_mode=prop.physics_mode,
-                attributes=dict(prop.attributes),
+                attributes=gt_attrs,
             )
         )
 

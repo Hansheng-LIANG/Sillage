@@ -85,7 +85,7 @@ def _extract_obb_corners(
     obj: ObjectGroundTruth,
 ) -> tuple[list[tuple[float, float, float]], float, float] | None:
     """Return 8 world-space corners and `(z_min, z_max)` for an OBB object, or None if unavailable."""
-    bmat = obj.attributes.get("baked_matrix")
+    bmat = obj.attributes.get("baked_matrix") or obj.attributes.get("compiled_matrix")
     if not bmat or len(bmat) != 16:
         return None
     r0 = (float(bmat[0]), float(bmat[1]), float(bmat[2]))
