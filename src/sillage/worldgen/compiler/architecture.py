@@ -57,6 +57,77 @@ def _build_architecture_layer(
     door_mat = _define_pbr_material(
         stage, "/World/Materials/DoorWood", (0.46, 0.30, 0.18), roughness=0.55
     )
+    door_clinical_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorClinicalWhite", (0.90, 0.92, 0.94), roughness=0.36
+    )
+    door_office_frame_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorOfficeFrame", (0.18, 0.20, 0.23), roughness=0.30, metallic=0.72
+    )
+    door_office_glass_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorOfficeGlass", (0.76, 0.86, 0.92), roughness=0.08, metallic=0.05, opacity=0.34
+    )
+    door_oak_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorOak", (0.58, 0.41, 0.25), roughness=0.52
+    )
+    door_industrial_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorIndustrialSteel", (0.36, 0.40, 0.44), roughness=0.40, metallic=0.78
+    )
+    door_walnut_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorHotelWalnut", (0.28, 0.17, 0.11), roughness=0.42
+    )
+    door_mall_glass_mat = _define_pbr_material(
+        stage, "/World/Materials/DoorMallGlass", (0.82, 0.91, 0.96), roughness=0.06, metallic=0.08, opacity=0.26
+    )
+    brass_mat = _define_pbr_material(
+        stage, "/World/Materials/BrassAccent", (0.78, 0.62, 0.28), roughness=0.26, metallic=0.88
+    )
+    hazard_yellow_mat = _define_pbr_material(
+        stage, "/World/Materials/HazardYellow", (0.90, 0.72, 0.10), roughness=0.45
+    )
+    fire_red_mat = _define_pbr_material(
+        stage, "/World/Materials/FireCabinetRed", (0.78, 0.12, 0.10), roughness=0.35, metallic=0.25
+    )
+    elec_panel_mat = _define_pbr_material(
+        stage, "/World/Materials/ElecPanelGrey", (0.48, 0.51, 0.54), roughness=0.38, metallic=0.65
+    )
+    pilaster_mat = _define_pbr_material(
+        stage, "/World/Materials/WallPilaster", (0.76, 0.77, 0.78), roughness=0.55
+    )
+    placard_mat = _define_pbr_material(
+        stage, "/World/Materials/RoomPlacard", (0.16, 0.34, 0.48), roughness=0.35, metallic=0.20
+    )
+    exit_sign_mat = _define_emissive_material(
+        stage, "/World/Materials/ExitSignGreen", (0.14, 0.94, 0.36)
+    )
+    theme_key = str(spec.meta.theme or "").lower()
+    if "hospital" in theme_key or "clinic" in theme_key:
+        theme_door_style = "hospital"
+        active_door_mat = door_clinical_mat
+        active_handle_mat = None  # uses handle_mat
+    elif "office" in theme_key or "lab" in theme_key:
+        theme_door_style = "office"
+        active_door_mat = door_office_glass_mat
+        active_handle_mat = None
+    elif "warehouse" in theme_key or "factory" in theme_key:
+        theme_door_style = "industrial"
+        active_door_mat = door_industrial_mat
+        active_handle_mat = None
+    elif "retail" in theme_key or "mall" in theme_key:
+        theme_door_style = "mall"
+        active_door_mat = door_mall_glass_mat
+        active_handle_mat = None
+    elif "hotel" in theme_key:
+        theme_door_style = "hotel"
+        active_door_mat = door_walnut_mat
+        active_handle_mat = brass_mat
+    elif "dorm" in theme_key or "apt" in theme_key or "residen" in theme_key:
+        theme_door_style = "dorm"
+        active_door_mat = door_oak_mat
+        active_handle_mat = None
+    else:
+        theme_door_style = "wood"
+        active_door_mat = door_mat
+        active_handle_mat = None
     trim_mat = _define_pbr_material(
         stage,
         "/World/Materials/WindowTrim",
@@ -363,31 +434,113 @@ def _build_architecture_layer(
                 parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
             )
             cx, cy = (a + u) / 2, (b + v) / 2
-        # Visible sleek ceiling LED light fixture + recessed bezel anchored right below ceiling
-        center_in_ceil_cut = any(
-            (r[0][0] - 0.2 <= cx <= r[1][0] + 0.2 and r[0][1] - 0.2 <= cy <= r[1][1] + 0.2)
-            for r in c_cut_rects
-        )
-        if not center_in_ceil_cut:
-            fx_w = min(1.6, sx * 0.36)
-            fx_d = min(0.55, sy * 0.25)
+        # Multi-bay visible ceiling LED fixtures aligned to 5.5m bay spacing (eliminates dark corridor ceilings)
+        from sillage.specs.structure import contains as _poly_contains
+        from .geometry import outline as _room_outline
+
+        room_poly = _room_outline(room)
+        if max(sx, sy) > 5.8:
+            nx = max(1, int(math.ceil(sx / 5.5)))
+            ny = max(1, int(math.ceil(sy / 5.5)))
+            fx_w = min(1.55, (sx / nx) * 0.44)
+            fx_d = min(0.55, (sy / ny) * 0.32)
+            placed_fix = 0
+            for fi in range(nx):
+                for fj in range(ny):
+                    px = x0 + (fi + 0.5) * sx / nx
+                    py = y0 + (fj + 0.5) * sy / ny
+                    if room.polygon is not None and not _poly_contains(room_poly, px, py):
+                        continue
+                    in_cut = any(
+                        (r[0][0] - 0.2 <= px <= r[1][0] + 0.2 and r[0][1] - 0.2 <= py <= r[1][1] + 0.2)
+                        for r in c_cut_rects
+                    )
+                    if in_cut:
+                        continue
+                    tag = "" if (nx == 1 and ny == 1) else f"_{fi}_{fj}"
+                    _create_box_mesh(
+                        stage,
+                        f"{room_prim_root}/CeilingFixtureBezel{tag}",
+                        center=(px, py, z_ceil - 0.015),
+                        size=(fx_w + 0.08, fx_d + 0.08, 0.03),
+                        visual_mat=trim_mat,
+                        collider=False,
+                    )
+                    _create_box_mesh(
+                        stage,
+                        f"{room_prim_root}/CeilingFixture{tag}",
+                        center=(px, py, z_ceil - 0.032),
+                        size=(fx_w, fx_d, 0.025),
+                        visual_mat=led_mat,
+                        collider=False,
+                    )
+                    placed_fix += 1
+            # Acoustic ceiling grid transverse ribs for corridors (adds architectural scale & depth rhythm)
+            if room.room_type == "corridor" and placed_fix >= 2:
+                rib_span = sy if sx >= sy else sx
+                n_ribs = max(2, int(max(sx, sy) / 2.8))
+                for ri in range(1, n_ribs):
+                    frac = ri / n_ribs
+                    rc = (x0 + frac * sx, cy, z_ceil - 0.014) if sx >= sy else (cx, y0 + frac * sy, z_ceil - 0.014)
+                    rsz = (0.04, max(0.4, rib_span - 0.12), 0.028) if sx >= sy else (max(0.4, rib_span - 0.12), 0.04, 0.028)
+                    _create_box_mesh(
+                        stage,
+                        f"{room_prim_root}/CeilingRib_{ri:02d}",
+                        center=rc,
+                        size=rsz,
+                        visual_mat=trim_mat,
+                        collider=False,
+                    )
+        else:
+            center_in_ceil_cut = any(
+                (r[0][0] - 0.2 <= cx <= r[1][0] + 0.2 and r[0][1] - 0.2 <= cy <= r[1][1] + 0.2)
+                for r in c_cut_rects
+            )
+            if not center_in_ceil_cut:
+                fx_w = min(1.5, sx * 0.36)
+                fx_d = min(0.55, sy * 0.25)
+                _create_box_mesh(
+                    stage,
+                    f"{room_prim_root}/CeilingFixtureBezel",
+                    center=(cx, cy, z_ceil - 0.015),
+                    size=(fx_w + 0.08, fx_d + 0.08, 0.03),
+                    visual_mat=trim_mat,
+                    collider=False,
+                )
+                _create_box_mesh(
+                    stage,
+                    f"{room_prim_root}/CeilingFixture",
+                    center=(cx, cy, z_ceil - 0.032),
+                    size=(fx_w, fx_d, 0.025),
+                    visual_mat=led_mat,
+                    collider=False,
+                )
+
+        # Illuminated green EXIT sign suspended in corridors near stairwell or long-axis ends
+        if room.room_type == "corridor" and max(sx, sy) >= 5.0 and room.ceiling_height >= 2.6:
+            ex_x = x1 - 0.9 if sx >= sy else cx
+            ex_y = cy if sx >= sy else y1 - 0.9
+            ex_sz = (0.04, 0.36, 0.16) if sx >= sy else (0.36, 0.04, 0.16)
+            ex_face_sz = (0.048, 0.31, 0.11) if sx >= sy else (0.31, 0.048, 0.11)
             _create_box_mesh(
                 stage,
-                f"{room_prim_root}/CeilingFixtureBezel",
-                center=(cx, cy, z_ceil - 0.015),
-                size=(fx_w + 0.08, fx_d + 0.08, 0.03),
+                f"{room_prim_root}/ExitSignHousing",
+                center=(ex_x, ex_y, z_ceil - 0.18),
+                size=ex_sz,
                 visual_mat=trim_mat,
                 collider=False,
             )
             _create_box_mesh(
                 stage,
-                f"{room_prim_root}/CeilingFixture",
-                center=(cx, cy, z_ceil - 0.032),
-                size=(fx_w, fx_d, 0.025),
-                visual_mat=led_mat,
+                f"{room_prim_root}/ExitSignFace",
+                center=(ex_x, ex_y, z_ceil - 0.18),
+                size=ex_face_sz,
+                visual_mat=exit_sign_mat,
                 collider=False,
             )
 
+    fire_cabinet_floors: set[int] = set()
+    elec_panel_floors: set[int] = set()
     for i, (rid, k, f, a, b, z, h) in enumerate(wall_segments(spec.structure)):
         mid = (a + b) / 2
         center = (f, mid, (z + h) / 2) if k else (mid, f, (z + h) / 2)
@@ -403,7 +556,8 @@ def _build_architecture_layer(
             uv_tile_m=2.0,
         )
         # Visual-only architectural baseboard along floor-level wall segments (zero collider impact)
-        room_z0 = rooms_by_id[rid].elevation_z if rid in rooms_by_id else 0.0
+        rm_w = rooms_by_id.get(rid)
+        room_z0 = rm_w.elevation_z if rm_w is not None else 0.0
         if abs(z - room_z0) < 0.02 and (b - a) >= 0.35 and (h - z) >= 0.5:
             bb_h = 0.09
             bb_t = WALL_THICKNESS + 0.024
@@ -417,6 +571,48 @@ def _build_architecture_layer(
                 visual_mat=baseboard_mat,
                 collider=False,
             )
+            # Corridor architectural micro-fixtures (pilasters, fire cabinet, electrical panel — collider=False)
+            if rm_w is not None and rm_w.room_type == "corridor" and (h - z) >= 2.2:
+                seg_len = b - a
+                if seg_len >= 2.2:
+                    n_pil = max(1, int(seg_len // 4.5))
+                    for pi in range(1, n_pil + 1):
+                        pos_along = a + (pi / (n_pil + 1)) * seg_len
+                        p_center = (f, pos_along, (z + h) * 0.5) if k else (pos_along, f, (z + h) * 0.5)
+                        p_size = (WALL_THICKNESS + 0.06, 0.16, h - z) if k else (0.16, WALL_THICKNESS + 0.06, h - z)
+                        _create_box_mesh(
+                            stage,
+                            f"/World/Architecture/Room_{rid}/Pilaster_{i}_{pi}",
+                            center=p_center,
+                            size=p_size,
+                            visual_mat=pilaster_mat,
+                            collider=False,
+                        )
+                fl_idx = int(rm_w.floor_index)
+                if seg_len >= 1.4 and fl_idx not in fire_cabinet_floors:
+                    fire_cabinet_floors.add(fl_idx)
+                    fc_c = (f, mid, z + 1.15) if k else (mid, f, z + 1.15)
+                    fc_sz = (WALL_THICKNESS + 0.10, 0.36, 0.58) if k else (0.36, WALL_THICKNESS + 0.10, 0.58)
+                    _create_box_mesh(
+                        stage,
+                        f"/World/Architecture/Room_{rid}/FireCabinet_{i}",
+                        center=fc_c,
+                        size=fc_sz,
+                        visual_mat=fire_red_mat,
+                        collider=False,
+                    )
+                elif seg_len >= 1.4 and fl_idx not in elec_panel_floors:
+                    elec_panel_floors.add(fl_idx)
+                    ep_c = (f, mid, z + 1.38) if k else (mid, f, z + 1.38)
+                    ep_sz = (WALL_THICKNESS + 0.08, 0.42, 0.62) if k else (0.42, WALL_THICKNESS + 0.08, 0.62)
+                    _create_box_mesh(
+                        stage,
+                        f"/World/Architecture/Room_{rid}/ElecPanel_{i}",
+                        center=ep_c,
+                        size=ep_sz,
+                        visual_mat=elec_panel_mat,
+                        collider=False,
+                    )
 
     # Physical ajar / closed-pushable doors inside openings (auto-detects N/S vs E/W wall orientation)
     for op in spec.structure.openings:
@@ -463,11 +659,12 @@ def _build_architecture_layer(
                 center=(leaf_cx, leaf_cy, z_base + door_h / 2.0 + 0.01),
                 size=size,
                 yaw_rad=yaw,
-                visual_mat=door_mat,
+                visual_mat=active_door_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
             )
             door_mesh.GetPrim().SetCustomDataByKey("door_mode", "ajar")
+            door_mesh.GetPrim().SetCustomDataByKey("door_style", theme_door_style)
             door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
             door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(swing_deg))
             door_mesh.GetPrim().SetCustomDataByKey("actuable", False)
@@ -480,27 +677,57 @@ def _build_architecture_layer(
                 f"/World/Architecture/Door_{op.opening_id}",
                 center=(dx, dy, z_base + door_h / 2.0 + 0.02),
                 size=size,
-                visual_mat=door_mat,
+                visual_mat=active_door_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
                 dynamic_mass_kg=4.5,
             )
+            door_prim_path = f"/World/Architecture/Door_{op.opening_id}"
             door_mesh.GetPrim().SetCustomDataByKey("door_mode", "closed_pushable")
+            door_mesh.GetPrim().SetCustomDataByKey("door_style", theme_door_style)
             door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
             door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", 0.0)
             door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(op.initial_angle_deg))
             door_mesh.GetPrim().SetCustomDataByKey("actuable", True)
-            # Visual-only metallic door handle on latch side (child of Door prim so it swings with the leaf)
+            # Visual-only theme-specific door hardware & sub-details (collider=False children swing with leaf)
+            h_mat = active_handle_mat or handle_mat
             h_off = (door_w * 0.38, 0.0, -0.05) if is_horiz_wall else (0.0, door_w * 0.38, -0.05)
             h_sz = (0.12, door_t + 0.09, 0.03) if is_horiz_wall else (door_t + 0.09, 0.12, 0.03)
             _create_box_mesh(
                 stage,
-                f"/World/Architecture/Door_{op.opening_id}/Handle",
+                f"{door_prim_path}/Handle",
                 center=h_off,
                 size=h_sz,
-                visual_mat=handle_mat,
+                visual_mat=h_mat,
                 collider=False,
             )
+            if theme_door_style == "hospital":
+                # Clinical vision-lite glass window + stainless lower kickplate
+                vl_c = (door_w * 0.14, 0.0, 0.36) if is_horiz_wall else (0.0, door_w * 0.14, 0.36)
+                vl_sz = (0.20, door_t + 0.014, 0.62) if is_horiz_wall else (door_t + 0.014, 0.20, 0.62)
+                _create_box_mesh(stage, f"{door_prim_path}/VisionLite", center=vl_c, size=vl_sz, visual_mat=window_glass_mat, collider=False)
+                kp_sz = (door_w * 0.94, door_t + 0.012, 0.28) if is_horiz_wall else (door_t + 0.012, door_w * 0.94, 0.28)
+                _create_box_mesh(stage, f"{door_prim_path}/Kickplate", center=(0.0, 0.0, -door_h * 0.5 + 0.16), size=kp_sz, visual_mat=elevator_steel_mat, collider=False)
+            elif theme_door_style in ("office", "mall"):
+                # Anodized perimeter stiles framing translucent glass leaf
+                st_w = 0.07
+                top_sz = (door_w, door_t + 0.014, st_w) if is_horiz_wall else (door_t + 0.014, door_w, st_w)
+                stile_mat = door_office_frame_mat if theme_door_style == "office" else elevator_steel_mat
+                _create_box_mesh(stage, f"{door_prim_path}/TopRail", center=(0.0, 0.0, door_h * 0.5 - st_w * 0.5), size=top_sz, visual_mat=stile_mat, collider=False)
+                _create_box_mesh(stage, f"{door_prim_path}/BotRail", center=(0.0, 0.0, -door_h * 0.5 + st_w * 0.7), size=top_sz, visual_mat=stile_mat, collider=False)
+                for sgn, nm in ((-1.0, "StileL"), (1.0, "StileR")):
+                    sc = (sgn * (door_w * 0.5 - st_w * 0.5), 0.0, 0.0) if is_horiz_wall else (0.0, sgn * (door_w * 0.5 - st_w * 0.5), 0.0)
+                    ssz = (st_w, door_t + 0.014, door_h) if is_horiz_wall else (door_t + 0.014, st_w, door_h)
+                    _create_box_mesh(stage, f"{door_prim_path}/{nm}", center=sc, size=ssz, visual_mat=stile_mat, collider=False)
+            elif theme_door_style == "industrial":
+                # Industrial yellow caution stripe along lower third
+                hs_sz = (door_w * 0.96, door_t + 0.012, 0.14) if is_horiz_wall else (door_t + 0.012, door_w * 0.96, 0.14)
+                _create_box_mesh(stage, f"{door_prim_path}/HazardStripe", center=(0.0, 0.0, -0.45), size=hs_sz, visual_mat=hazard_yellow_mat, collider=False)
+            elif theme_door_style in ("hotel", "dorm"):
+                # Room number plaque on upper third
+                pl_sz = (0.16, door_t + 0.014, 0.09) if is_horiz_wall else (door_t + 0.014, 0.16, 0.09)
+                pl_mat = brass_mat if theme_door_style == "hotel" else placard_mat
+                _create_box_mesh(stage, f"{door_prim_path}/RoomPlaque", center=(0.0, 0.0, 0.48), size=pl_sz, visual_mat=pl_mat, collider=False)
             anchor_prim = (
                 stage.GetPrimAtPath(f"/World/Architecture/Room_{r0.room_id}/Floor")
                 if r0 is not None

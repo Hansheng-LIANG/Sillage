@@ -13,6 +13,16 @@ from typing import Any
 from sillage.worldgen.rng import entity_rng
 
 
+ALL_SKELETON_TYPES: tuple[str, ...] = (
+    "single_corridor",
+    "l_wing",
+    "u_courtyard",
+    "loop_ring",
+    "atrium_gallery",
+    "dual_core_split",
+)
+
+
 @dataclass(frozen=True)
 class EmptyShellSpec:
     """Geometric description of an empty multi-floor building shell before functional assignment."""
@@ -28,6 +38,7 @@ class EmptyShellSpec:
     daylight_sides: tuple[str, ...] = ("N", "S", "E", "W")
     entry_side: str = "S"
     corridor_width_m: float = 2.6
+    skeleton_type: str = "single_corridor"
 
     @property
     def floor_area_m2(self) -> float:
@@ -140,15 +151,30 @@ ALL_BUILDING_THEMES: tuple[str, ...] = (
 )
 
 
-def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> EmptyShellSpec:
-    """Return a geometrically canonical empty building shell that naturally represents `theme`."""
+def default_shell_for_theme(
+    theme: str,
+    *,
+    shell_id: str | None = None,
+    skeleton_type: str | None = None,
+    num_floors: int | None = None,
+) -> EmptyShellSpec:
+    """Return a geometrically canonical empty building shell that naturally represents `theme`.
+
+    Each of the 6 themes defaults to a distinct non-isomorphic architectural skeleton:
+      - `dorm_apartment`    -> `single_corridor`
+      - `office_lab`        -> `l_wing`
+      - `warehouse_factory` -> `u_courtyard`
+      - `hotel_residence`   -> `loop_ring`
+      - `retail_mall`       -> `atrium_gallery`
+      - `hospital_clinic`   -> `dual_core_split`
+    """
     sid = shell_id or f"{theme}_shell"
     presets = {
         "hospital_clinic": EmptyShellSpec(
             shell_id=sid,
-            footprint_length_m=21.0,
-            footprint_depth_m=13.6,
-            num_floors=3,
+            footprint_length_m=24.0,
+            footprint_depth_m=14.4,
+            num_floors=num_floors or 3,
             ceiling_height_m=3.2,
             has_stairs=True,
             has_elevator=True,
@@ -156,12 +182,13 @@ def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> Empty
             daylight_sides=("N", "S", "E", "W"),
             entry_side="S",
             corridor_width_m=2.8,
+            skeleton_type=skeleton_type or "dual_core_split",
         ),
         "office_lab": EmptyShellSpec(
             shell_id=sid,
-            footprint_length_m=21.0,
-            footprint_depth_m=13.6,
-            num_floors=3,
+            footprint_length_m=22.0,
+            footprint_depth_m=15.6,
+            num_floors=num_floors or 3,
             ceiling_height_m=3.2,
             has_stairs=True,
             has_elevator=True,
@@ -169,12 +196,13 @@ def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> Empty
             daylight_sides=("N", "S"),
             entry_side="S",
             corridor_width_m=2.4,
+            skeleton_type=skeleton_type or "l_wing",
         ),
         "dorm_apartment": EmptyShellSpec(
             shell_id=sid,
             footprint_length_m=18.0,
             footprint_depth_m=11.8,
-            num_floors=3,
+            num_floors=num_floors or 3,
             ceiling_height_m=3.0,
             has_stairs=True,
             has_elevator=False,
@@ -182,12 +210,13 @@ def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> Empty
             daylight_sides=("N", "S", "E", "W"),
             entry_side="S",
             corridor_width_m=2.0,
+            skeleton_type=skeleton_type or "single_corridor",
         ),
         "warehouse_factory": EmptyShellSpec(
             shell_id=sid,
-            footprint_length_m=22.0,
-            footprint_depth_m=14.0,
-            num_floors=2,
+            footprint_length_m=24.0,
+            footprint_depth_m=15.6,
+            num_floors=num_floors or 2,
             ceiling_height_m=4.2,
             has_stairs=True,
             has_elevator=True,
@@ -195,25 +224,27 @@ def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> Empty
             daylight_sides=("N", "S"),
             entry_side="S",
             corridor_width_m=2.6,
+            skeleton_type=skeleton_type or "u_courtyard",
         ),
         "retail_mall": EmptyShellSpec(
             shell_id=sid,
-            footprint_length_m=22.0,
-            footprint_depth_m=14.4,
-            num_floors=3,
+            footprint_length_m=24.0,
+            footprint_depth_m=16.8,
+            num_floors=num_floors or 3,
             ceiling_height_m=3.5,
             has_stairs=True,
             has_elevator=True,
             has_atrium=True,
             daylight_sides=("N", "S", "E", "W"),
             entry_side="S",
-            corridor_width_m=2.8,
+            corridor_width_m=2.6,
+            skeleton_type=skeleton_type or "atrium_gallery",
         ),
         "hotel_residence": EmptyShellSpec(
             shell_id=sid,
-            footprint_length_m=21.0,
-            footprint_depth_m=13.4,
-            num_floors=3,
+            footprint_length_m=22.0,
+            footprint_depth_m=16.8,
+            num_floors=num_floors or 3,
             ceiling_height_m=3.15,
             has_stairs=True,
             has_elevator=True,
@@ -221,6 +252,7 @@ def default_shell_for_theme(theme: str, *, shell_id: str | None = None) -> Empty
             daylight_sides=("N", "S", "E", "W"),
             entry_side="S",
             corridor_width_m=2.2,
+            skeleton_type=skeleton_type or "loop_ring",
         ),
     }
     if theme not in presets:

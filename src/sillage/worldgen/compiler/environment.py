@@ -86,13 +86,13 @@ def _build_disturbance_env_layer(
             Gf.Vec3d(cx, cy, room.elevation_z + room.ceiling_height - 0.12)
         )
 
-        if "auto_resolve" in spec.meta.tags or max(x1 - x0, y1 - y0) > 8.0:
+        if "auto_resolve" in spec.meta.tags or max(x1 - x0, y1 - y0) > 5.8:
             import math
 
-            nx, ny = math.ceil((x1 - x0) / 6), math.ceil((y1 - y0) / 6)
+            nx, ny = max(1, math.ceil((x1 - x0) / 5.5)), max(1, math.ceil((y1 - y0) / 5.5))
             if nx * ny > 1:
                 placed_panels = 0
-                panel_base = float(style.get("ceiling", 10500.0)) * 1.15 if style else 11500.0
+                panel_base = max(9500.0, float(style.get("ceiling", 10500.0)) * 1.25) if style else 11500.0
                 for i in range(nx):
                     for j in range(ny):
                         px = x0 + (i + 0.5) * (x1 - x0) / nx

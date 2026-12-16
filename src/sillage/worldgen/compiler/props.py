@@ -320,12 +320,25 @@ def _build_props_layer(
         prop_rng = _prop_rng(spec.meta.seed, prop.prop_id)
         prim_path = f"/World/Props/{prop.prop_id}"
         allowed_src = prop.allowed_sources or room.allowed_asset_sources or None
-        entry = registry.find_prop(
-            prop.category,
-            asset_id=prop.asset_id,
-            rng=prop_rng,
-            allowed_sources=allowed_src,
-        )
+        entry = None
+        if prop.attributes.get("generated_usd_path"):
+            gen_path = Path(str(prop.attributes["generated_usd_path"]))
+            if gen_path.exists():
+                from sillage.assets.registry import AssetEntry
+
+                entry = AssetEntry(
+                    asset_id=prop.asset_id or f"gen3d_{prop.prop_id}",
+                    source="gen3d",
+                    category=prop.category,
+                    usd_path=str(gen_path.resolve()),
+                )
+        if entry is None:
+            entry = registry.find_prop(
+                prop.category,
+                asset_id=prop.asset_id,
+                rng=prop_rng,
+                allowed_sources=allowed_src,
+            )
 
         if "fit_scale" in prop.attributes and (
             not entry or entry.asset_id != prop.asset_id
@@ -561,13 +574,28 @@ def _build_props_layer(
                     fit_scale = max(0.35, (room_min_span * max_ratio) / max_footprint)
                 if raw_sz * fit_scale > room.ceiling_height * 0.80:
                     fit_scale = min(fit_scale, (room.ceiling_height * 0.80) / raw_sz)
+                target_sz = prop.attributes.get("size_xyz")
+                if target_sz and len(target_sz) == 3:
+                    tx, ty, tz = [max(0.05, float(v)) for v in target_sz]
+                    target_scale = min(tx / raw_sx, ty / raw_sy, tz / raw_sz)
+                    if target_scale > 0.0:
+                        fit_scale = min(fit_scale, target_scale)
 
-                sx = max(0.15, raw_sx * fit_scale)
-                sy = max(0.15, raw_sy * fit_scale)
-                sz = max(0.15, raw_sz * fit_scale)
+                min_dim = 0.05 if target_sz else 0.15
+                sx = max(min_dim, raw_sx * fit_scale)
+                sy = max(min_dim, raw_sy * fit_scale)
+                sz = max(min_dim, raw_sz * fit_scale)
                 px, py, pz, yaw = _compute_prop_pose(
                     prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy
                 )
+                sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
+                if sup_key and str(sup_key) in compiled_support_z:
+                    par_info = compiled_parents.get(str(sup_key))
+                    if par_info is None or (
+                        par_info[4][0] - sx * 0.5 - 0.25 <= px <= par_info[5][0] + sx * 0.5 + 0.25
+                        and par_info[4][1] - sy * 0.5 - 0.25 <= py <= par_info[5][1] + sy * 0.5 + 0.25
+                    ):
+                        pz = compiled_support_z[str(sup_key)]
 
                 if (
                     prop.category == "conference_table"
@@ -577,32 +605,33 @@ def _build_props_layer(
                     yaw += math.pi / 2
                 # Hard stability guard: auto-align elongated wall furniture flush with its nearest wall
                 # and strictly clamp world footprint inside the room interior so zero props poke through walls!
-                c_a, s_a = abs(math.cos(yaw)), abs(math.sin(yaw))
-                world_hx = 0.5 * (sx * c_a + sy * s_a)
-                world_hy = 0.5 * (sx * s_a + sy * c_a)
-                if room.room_type != "corridor" and max(sx, sy) > min(sx, sy) * 1.25:
-                    near_ew = min(abs(px - rx0), abs(px - rx1)) < 1.15
-                    near_ns = min(abs(py - ry0), abs(py - ry1)) < 1.15
-                    if near_ew and not near_ns and world_hx > world_hy:
-                        yaw += math.pi * 0.5
-                        world_hx, world_hy = world_hy, world_hx
-                    elif near_ns and not near_ew and world_hy > world_hx:
-                        yaw += math.pi * 0.5
-                        world_hx, world_hy = world_hy, world_hx
+                if not sup_key:
+                    c_a, s_a = abs(math.cos(yaw)), abs(math.sin(yaw))
+                    world_hx = 0.5 * (sx * c_a + sy * s_a)
+                    world_hy = 0.5 * (sx * s_a + sy * c_a)
+                    if room.room_type != "corridor" and max(sx, sy) > min(sx, sy) * 1.25:
+                        near_ew = min(abs(px - rx0), abs(px - rx1)) < 1.15
+                        near_ns = min(abs(py - ry0), abs(py - ry1)) < 1.15
+                        if near_ew and not near_ns and world_hx > world_hy:
+                            yaw += math.pi * 0.5
+                            world_hx, world_hy = world_hy, world_hx
+                        elif near_ns and not near_ew and world_hy > world_hx:
+                            yaw += math.pi * 0.5
+                            world_hx, world_hy = world_hy, world_hx
 
-                wall_clear = WALL_THICKNESS * 0.5 + 0.08
-                min_px = rx0 + world_hx + wall_clear
-                max_px = rx1 - world_hx - wall_clear
-                min_py = ry0 + world_hy + wall_clear
-                max_py = ry1 - world_hy - wall_clear
-                if min_px <= max_px:
-                    px = max(min_px, min(max_px, px))
-                else:
-                    px = (rx0 + rx1) * 0.5
-                if min_py <= max_py:
-                    py = max(min_py, min(max_py, py))
-                else:
-                    py = (ry0 + ry1) * 0.5
+                    wall_clear = WALL_THICKNESS * 0.5 + 0.08
+                    min_px = rx0 + world_hx + wall_clear
+                    max_px = rx1 - world_hx - wall_clear
+                    min_py = ry0 + world_hy + wall_clear
+                    max_py = ry1 - world_hy - wall_clear
+                    if min_px <= max_px:
+                        px = max(min_px, min(max_px, px))
+                    else:
+                        px = (rx0 + rx1) * 0.5
+                    if min_py <= max_py:
+                        py = max(min_py, min(max_py, py))
+                    else:
+                        py = (ry0 + ry1) * 0.5
 
             # Ground-snap so lowest vertex sits cleanly on room floor or parent surface
             cx_local = ((bmin[0] + bmax[0]) / 2.0) * fit_scale
