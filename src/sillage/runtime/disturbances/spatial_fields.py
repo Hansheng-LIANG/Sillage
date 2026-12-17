@@ -8,9 +8,14 @@ the environment itself — independent of whether any robot is mounted.
 from __future__ import annotations
 
 from copy import deepcopy
-import math
 from typing import Any
 
+from sillage.runtime.stage_paths import (
+    has_streaming_floors,
+    iter_loaded_physics_override_roots,
+    iter_loaded_prop_roots,
+    normalize_world_root,
+)
 from sillage.specs.structure import contains
 from sillage.specs.world_spec import (
     OpeningSpec,
@@ -237,11 +242,14 @@ class SpatialFieldEngine:
             "active": True,
             "has_runtime_collider": False,
         }
+        if "polygon_xy" in spill_rec and spill_rec["polygon_xy"]:
+            self.friction_patches[sid]["polygon_xy"] = deepcopy(spill_rec["polygon_xy"])
         if stage is not None:
             try:
                 from pxr import Gf, UsdGeom
 
-                path = f"{world_root}/PhysicsOverrides/{sid}"
+                root = normalize_world_root(world_root)
+                path = f"{root}/PhysicsOverrides/{sid}"
                 prim = stage.GetPrimAtPath(path)
                 if not prim or not prim.IsValid():
                     cube = UsdGeom.Cube.Define(stage, path)
@@ -277,9 +285,17 @@ class SpatialFieldEngine:
             try:
                 from pxr import UsdGeom
 
-                prim = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides/{spill_id}")
+                root = normalize_world_root(stage, world_root)
+                prim = stage.GetPrimAtPath(f"{root}/PhysicsOverrides/{spill_id}")
                 if prim and prim.IsValid():
-                    UsdGeom.Imageable(prim).MakeInvisible()
+                    if remove:
+                        stage.RemovePrim(prim.GetPath())
+                    else:
+                        UsdGeom.Imageable(prim).MakeInvisible()
+                if remove and has_streaming_floors(stage, root):
+                    phys_dir = stage.GetPrimAtPath(f"{root}/PhysicsOverrides")
+                    if phys_dir and phys_dir.IsValid() and not list(phys_dir.GetChildren()):
+                        stage.RemovePrim(f"{root}/PhysicsOverrides")
             except Exception:
                 pass
 
@@ -399,28 +415,29 @@ class SpatialFieldEngine:
 
             stage_id = omni.usd.get_context().get_stage_id()
             iface = get_physx_simulation_interface()
-            props_root = stage.GetPrimAtPath(f"{world_root}/Props")
-            if not props_root or not props_root.IsValid():
+            prop_roots = iter_loaded_prop_roots(stage, world_root)
+            if not prop_roots:
                 return []
 
             now_active: set[str] = set()
-            for prim in props_root.GetChildren():
-                if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
-                    continue
-                rb = UsdPhysics.RigidBodyAPI(prim)
-                if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
-                    continue
-                mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-                t = mat.ExtractTranslation()
-                xyz = (float(t[0]), float(t[1]), float(t[2]))
-                force_n, matched = self.sample_wind_force(xyz, sim_time_s)
-                if matched and (abs(force_n[0]) + abs(force_n[1]) + abs(force_n[2])) > 1e-4:
-                    pid = prim.GetName()
-                    now_active.add(pid)
-                    imp = Gf.Vec3f(force_n[0] * dt, force_n[1] * dt, force_n[2] * dt)
-                    handle = PhysicsSchemaTools.sdfPathToInt(prim.GetPath())
-                    iface.apply_force_at_pos(stage_id, handle, imp, Gf.Vec3f(*xyz), "Impulse")
-                    events.append(f"wind_field:{matched[0]}:{pid}")
+            for props_root in prop_roots:
+                for prim in props_root.GetChildren():
+                    if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                        continue
+                    rb = UsdPhysics.RigidBodyAPI(prim)
+                    if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
+                        continue
+                    mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                    t = mat.ExtractTranslation()
+                    xyz = (float(t[0]), float(t[1]), float(t[2]))
+                    force_n, matched = self.sample_wind_force(xyz, sim_time_s)
+                    if matched and (abs(force_n[0]) + abs(force_n[1]) + abs(force_n[2])) > 1e-4:
+                        pid = prim.GetName()
+                        now_active.add(pid)
+                        imp = Gf.Vec3f(force_n[0] * dt, force_n[1] * dt, force_n[2] * dt)
+                        handle = PhysicsSchemaTools.sdfPathToInt(prim.GetPath())
+                        iface.apply_force_at_pos(stage_id, handle, imp, Gf.Vec3f(*xyz), "Impulse")
+                        events.append(f"wind_field:{matched[0]}:{pid}")
             # Leaving the wind volume immediately stops force injection (impulse is per-step; zeroing is implicit)
             self._active_wind_bodies = now_active
         except Exception:
@@ -513,15 +530,14 @@ class SpatialFieldEngine:
         self._last_diffusion_t = float(data.get("last_diffusion_t", 0.0))
         self._active_wind_bodies = set(data.get("active_wind_bodies", []))
         if stage is not None:
-            # Hide any dynamic spills created after the snapshot
+            # Hide any dynamic spills created after the snapshot (removed completely on reset_stage)
             for sid in set(prev_patches) - set(self.friction_patches):
-                self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root)
+                self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root, remove=False)
             try:
                 from pxr import UsdGeom
 
-                phys_root = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides")
-                if phys_root and phys_root.IsValid():
-                    for prim in phys_root.GetChildren():
+                for phys_root in iter_loaded_physics_override_roots(stage, world_root):
+                    for prim in list(phys_root.GetChildren()):
                         name = prim.GetName()
                         if name.startswith("live_spill_"):
                             p_rec = self.friction_patches.get(name)
@@ -531,15 +547,15 @@ class SpatialFieldEngine:
                                 UsdGeom.Imageable(prim).MakeVisible()
             except Exception:
                 pass
+            root = normalize_world_root(world_root)
             for sid, patch in self.friction_patches.items():
                 if not patch.get("active", True):
-                    self.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root)
+                    self.clear_dynamic_friction_patch(sid, stage=stage, world_root=root)
                 else:
-                    # Re-ensure visible if prim already exists on stage
                     try:
                         from pxr import UsdGeom
 
-                        prim = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides/{sid}")
+                        prim = stage.GetPrimAtPath(f"{root}/PhysicsOverrides/{sid}")
                         if prim and prim.IsValid():
                             UsdGeom.Imageable(prim).MakeVisible()
                     except Exception:

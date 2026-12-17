@@ -16,7 +16,10 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from sillage.specs.world_spec import WorldSpec
+from sillage.specs.structure import rectangles
+from sillage.specs.world_spec import RoomSpec, WorldSpec
+from sillage.worldgen.compiler.geometry import outline
+from sillage.worldgen.navigation.traversability3d import compute_safe_spawns_for_room
 
 
 _EXIT_ROLES = frozenset(
@@ -67,13 +70,30 @@ class EvacuationEngine:
         self.rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
         self._adj: dict[str, list[tuple[str, float]]] = {r.room_id: [] for r in spec.structure.rooms}
 
-        def _center(rid: str) -> tuple[float, float, float]:
-            r = self.rooms_by_id[rid]
+        self._safe_room_points: dict[str, tuple[float, float, float]] = {}
+
+        def _safe_room_xyz(r: RoomSpec) -> tuple[float, float, float]:
+            spawns = compute_safe_spawns_for_room(spec, r, max_spawns=1)
+            if spawns:
+                sx, sy, sz = spawns[0]
+                return (float(sx), float(sy), float(sz))
+            rects = list(rectangles(outline(r)))
+            if rects:
+                (x0, y0), (x1, y1) = max(
+                    rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
+                )
+                return (0.5 * (x0 + x1), 0.5 * (y0 + y1), float(r.elevation_z))
             return (
                 0.5 * (r.bounds_xy[0][0] + r.bounds_xy[1][0]),
                 0.5 * (r.bounds_xy[0][1] + r.bounds_xy[1][1]),
                 float(r.elevation_z),
             )
+
+        for r in spec.structure.rooms:
+            self._safe_room_points[r.room_id] = _safe_room_xyz(r)
+
+        def _center(rid: str) -> tuple[float, float, float]:
+            return self._safe_room_points[rid]
 
         # Horizontal doorways
         for op in spec.structure.openings:
@@ -96,10 +116,14 @@ class EvacuationEngine:
         self.exit_rooms: set[str] = set()
         for r in spec.structure.rooms:
             role = str(r.attributes.get("role") or r.room_type)
-            if (r.floor_index == 0 and role in _EXIT_ROLES) or role == "refuge_deck":
+            zname = str(r.attributes.get("zone_name") or r.attributes.get("tower_zone") or "").lower()
+            is_refuge = role == "refuge_deck" or ("refuge" in zname and r.room_type != "stairwell")
+            if (r.floor_index == 0 and role in _EXIT_ROLES) or is_refuge:
                 self.exit_rooms.add(r.room_id)
         if not self.exit_rooms:
-            f0 = [r.room_id for r in spec.structure.rooms if r.floor_index == 0]
+            f0 = [r.room_id for r in spec.structure.rooms if r.floor_index == 0 and r.room_type != "stairwell"]
+            if not f0:
+                f0 = [r.room_id for r in spec.structure.rooms if r.floor_index == 0]
             if f0:
                 self.exit_rooms.add(f0[0])
 
@@ -119,14 +143,13 @@ class EvacuationEngine:
 
     def register_occupant(self, actor_id: str, room_id: str, role: str = "occupant") -> None:
         rm = self.rooms_by_id[room_id]
-        cx = 0.5 * (rm.bounds_xy[0][0] + rm.bounds_xy[1][0])
-        cy = 0.5 * (rm.bounds_xy[0][1] + rm.bounds_xy[1][1])
+        px, py, pz = self._safe_room_points[room_id]
         self.evacuees[actor_id] = EvacueeState(
             actor_id=actor_id,
             role=role,
             current_room_id=room_id,
             floor_index=rm.floor_index,
-            pos_xyz=(cx, cy, float(rm.elevation_z)),
+            pos_xyz=(px, py, pz),
         )
 
     def _room_hazard_cost(
@@ -252,11 +275,7 @@ class EvacuationEngine:
                 st.current_room_id = new_route[next_idx]
                 rm = self.rooms_by_id[st.current_room_id]
                 st.floor_index = rm.floor_index
-                st.pos_xyz = (
-                    0.5 * (rm.bounds_xy[0][0] + rm.bounds_xy[1][0]),
-                    0.5 * (rm.bounds_xy[0][1] + rm.bounds_xy[1][1]),
-                    float(rm.elevation_z),
-                )
+                st.pos_xyz = self._safe_room_points[st.current_room_id]
                 if st.current_room_id in self.exit_rooms:
                     st.status = "evacuated"
                     evacuated += 1

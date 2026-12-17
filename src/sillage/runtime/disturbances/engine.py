@@ -16,6 +16,7 @@ from sillage.runtime.disturbances.physics_force import PhysicsForceController
 from sillage.runtime.disturbances.smoke_dust import SmokeDustController
 from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
 from sillage.runtime.elevators.controller import ElevatorController
+from sillage.runtime.stage_paths import iter_loaded_prop_roots
 from sillage.specs.structure import contains
 from sillage.specs.world_spec import SmokeDustZoneSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
@@ -35,6 +36,7 @@ class DisturbanceEngine:
         self.spatial_fields = SpatialFieldEngine(spec)
         self.behaviors = BehaviorEngine(spec)
         self._step_dt: float = 0.0
+        self._sprinkler_patch_ids: set[str] = set()
 
         # Dynamic hazard-DAG fire/thermal and shallow-water flood solvers (single source of truth)
         self._has_dynamic_fire = any(
@@ -88,7 +90,125 @@ class DisturbanceEngine:
                     self._flood_field_by_room[rid] = fid
             self._sync_flood_to_spatial_fields()
 
-    def _sync_fire_to_smoke_and_fields(self) -> list[str]:
+        # Scheduled seismic mainshock & aftershock nodes from CascadingHazardDAG / seismic spatial fields
+        self._seismic_schedule: list[dict[str, Any]] = []
+        seen_seismic_ids: set[str] = set()
+        dag_dict = spec.disturbances.hazard_dag or {}
+        for node in dag_dict.get("schedule", []) or []:
+            kind = str(node.get("kind", ""))
+            if kind not in ("earthquake", "aftershock"):
+                continue
+            nid = str(node.get("node_id") or kind)
+            if nid in seen_seismic_ids:
+                continue
+            seen_seismic_ids.add(nid)
+            params = dict(node.get("params") or {})
+            t0 = float(node.get("effective_time_s", 0.0))
+            dur = float(params.get("duration_s", 3.0 if kind == "earthquake" else 2.0))
+            imp = float(params.get("impulse_scale", 1.0 if kind == "earthquake" else 0.45))
+            intens = float(node.get("intensity", 0.75))
+            self._seismic_schedule.append(
+                {
+                    "node_id": nid,
+                    "kind": kind,
+                    "target_room_id": str(node.get("target_room_id", "")),
+                    "trigger_time_s": t0,
+                    "duration_s": dur,
+                    "intensity": intens,
+                    "impulse_scale": imp,
+                }
+            )
+        for sf in spec.disturbances.spatial_fields:
+            sk = sf.params.get("seismic_kind")
+            if sk not in ("earthquake", "aftershock"):
+                continue
+            nid = str(sf.params.get("node_id") or sf.field_id)
+            if nid in seen_seismic_ids:
+                continue
+            seen_seismic_ids.add(nid)
+            t0 = float(sf.active_window_s[0]) if sf.active_window_s else 0.0
+            t1 = float(sf.active_window_s[1]) if (sf.active_window_s and len(sf.active_window_s) > 1) else (t0 + 2.0)
+            self._seismic_schedule.append(
+                {
+                    "node_id": nid,
+                    "kind": str(sk),
+                    "target_room_id": sf.host_unit_id,
+                    "trigger_time_s": t0,
+                    "duration_s": max(0.25, t1 - t0),
+                    "intensity": float(sf.params.get("intensity", 0.75)),
+                    "impulse_scale": float(sf.params.get("impulse_scale", 1.0 if sk == "earthquake" else 0.45)),
+                }
+            )
+        self._fired_seismic_nodes: set[str] = set()
+        self.seismic_execution_log: list[dict[str, Any]] = []
+        self._seismic_touched_bodies: set[str] = set()
+
+    def _step_seismic_schedule(
+        self,
+        stage: Any,
+        t_start: float,
+        t_end: float,
+        *,
+        world_root: str = "/World",
+    ) -> list[str]:
+        if not self._seismic_schedule:
+            return []
+        events: list[str] = []
+        for srec in self._seismic_schedule:
+            nid = srec["node_id"]
+            kind = srec["kind"]
+            rid = srec["target_room_id"]
+            t0 = float(srec["trigger_time_s"])
+            t1 = t0 + float(srec["duration_s"])
+            imp = float(srec["impulse_scale"])
+            intens = float(srec["intensity"])
+            if t_start + 1e-9 < t0 or t_start - 1e-9 > t1:
+                continue
+            if nid not in self._fired_seismic_nodes:
+                self._fired_seismic_nodes.add(nid)
+                affected = 0
+                if stage is not None:
+                    try:
+                        from pxr import Gf, UsdPhysics
+
+                        vx = round(0.85 * intens * imp, 4)
+                        vy = round(-0.55 * intens * imp, 4)
+                        for proot in iter_loaded_prop_roots(stage, world_root):
+                            for prim in proot.GetChildren():
+                                if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                                    continue
+                                rb = UsdPhysics.RigidBodyAPI(prim)
+                                if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
+                                    continue
+                                vel_attr = rb.GetVelocityAttr()
+                                if vel_attr:
+                                    vel_attr.Set(Gf.Vec3f(vx, vy, 0.0))
+                                    self._seismic_touched_bodies.add(str(prim.GetPath()))
+                                    affected += 1
+                    except Exception:
+                        pass
+                self.seismic_execution_log.append(
+                    {
+                        "node_id": nid,
+                        "kind": kind,
+                        "target_room_id": rid,
+                        "trigger_time_s": t0,
+                        "triggered_at_s": round(max(t_start, t0), 3),
+                        "impulse_scale": imp,
+                        "intensity": intens,
+                        "affected_dynamic_bodies": affected,
+                    }
+                )
+                events.append(f"seismic_trigger:{kind}:{nid}:room={rid}:scale={imp:.2f}:bodies={affected}")
+            events.append(f"seismic:{kind}:{nid}:scale={imp:.2f}")
+        return events
+
+    def _sync_fire_to_smoke_and_fields(
+        self,
+        *,
+        stage: Any = None,
+        world_root: str = "/World",
+    ) -> list[str]:
         """Synchronize live FireThermalEngine state into SmokeDustController zones & SpatialFieldEngine."""
         if self.fire_thermal is None:
             return []
@@ -112,6 +232,27 @@ class DisturbanceEngine:
                 self.spatial_fields.room_smoke_density[rid] = dens
             if st.ignited or dens > 0.001:
                 events.append(f"fire_thermal:{rid}:{dens:.4f}")
+            if st.sprinkler_active:
+                sp_id = f"live_spill_sprinkler_{rid}"
+                if sp_id not in self.spatial_fields.friction_patches:
+                    rm_sp = self.spatial_fields.rooms_by_id[rid]
+                    poly_pts = [[round(float(px), 4), round(float(py), 4)] for px, py in outline(rm_sp)]
+                    self.spatial_fields.register_dynamic_friction_patch(
+                        {
+                            "spill_id": sp_id,
+                            "floor_index": rm_sp.floor_index,
+                            "room_id": rid,
+                            "elevation_z": rm_sp.elevation_z,
+                            "bounds_xy": rm_sp.bounds_xy,
+                            "polygon_xy": poly_pts,
+                            "friction_static": 0.22,
+                            "friction_dynamic": 0.17,
+                        },
+                        stage=stage,
+                        world_root=world_root,
+                    )
+                    self._sprinkler_patch_ids.add(sp_id)
+                    events.append(f"fire_sprinkler_wet_floor:{rid}")
             if rid not in bound_rooms:
                 zid = f"diffused_smoke_{rid}"
                 if dens > 0.001:
@@ -212,16 +353,39 @@ class DisturbanceEngine:
             spatial_fields=self.spatial_fields,
             world_root=world_root,
         )
+        for sp_id in list(self._sprinkler_patch_ids):
+            self.spatial_fields.clear_dynamic_friction_patch(
+                sp_id,
+                stage=stage,
+                world_root=world_root,
+                remove=True,
+            )
+        self._sprinkler_patch_ids.clear()
         if self.fire_thermal is not None:
             self.fire_thermal.reset()
-            self._sync_fire_to_smoke_and_fields()
+            self._sync_fire_to_smoke_and_fields(stage=stage, world_root=world_root)
             if stage is not None:
-                self.fire_thermal.sync_stage(stage, 0.0)
+                self.fire_thermal.sync_stage(stage, 0.0, world_root=world_root, cleanup=True)
         if self.flood_hydro is not None:
             self.flood_hydro.reset()
             self._sync_flood_to_spatial_fields()
             if stage is not None:
-                self.flood_hydro.sync_water_meshes(stage)
+                self.flood_hydro.sync_water_meshes(stage, world_root=world_root, cleanup=True)
+        if stage is not None and self._seismic_touched_bodies:
+            try:
+                from pxr import Gf, UsdPhysics
+
+                for bpath in list(self._seismic_touched_bodies):
+                    bprim = stage.GetPrimAtPath(bpath)
+                    if bprim and bprim.IsValid() and bprim.HasAPI(UsdPhysics.RigidBodyAPI):
+                        vattr = UsdPhysics.RigidBodyAPI(bprim).GetVelocityAttr()
+                        if vattr:
+                            vattr.Set(Gf.Vec3f(0.0, 0.0, 0.0))
+            except Exception:
+                pass
+        self._seismic_touched_bodies.clear()
+        self._fired_seismic_nodes.clear()
+        self.seismic_execution_log.clear()
         if stage is not None:
             for path, value in self.lighting._base_intensity.items():
                 prim = stage.GetPrimAtPath(path)
@@ -234,9 +398,18 @@ class DisturbanceEngine:
         self, stage: Any, robot: Any, sim_time_s: float, device: Any
     ) -> list[str]:
         events: list[str] = []
+        dt_step = float(self._step_dt) if self._step_dt > 0.0 else (1.0 / 60.0)
         t_end = float(sim_time_s) + float(self._step_dt) if self._step_dt > 0.0 else float(sim_time_s)
+        world_root = (
+            "/World/CompiledWorld"
+            if stage is not None and stage.GetPrimAtPath("/World/CompiledWorld")
+            else "/World"
+        )
         events.extend(self.lighting.step_usd(stage, sim_time_s))
-        events.extend(self.elevators.step(stage, sim_time_s))
+        events.extend(self.elevators.step(stage, sim_time_s, world_root=world_root))
+        events.extend(
+            self._step_seismic_schedule(stage, float(sim_time_s), t_end, world_root=world_root)
+        )
 
         robot_xyz: tuple[float, float, float] | None = None
         robot_vxy: tuple[float, float] | None = None
@@ -275,6 +448,7 @@ class DisturbanceEngine:
             self.spatial_fields.step_environment_wind_on_stage(
                 stage,
                 sim_time_s,
+                dt=dt_step,
                 world_root=world_root,
             )
         )
@@ -287,14 +461,15 @@ class DisturbanceEngine:
         )
         if self.fire_thermal is not None:
             self.fire_thermal.step(t_end, door_angles_deg=self.behaviors.door_angles_deg)
-            events.extend(self._sync_fire_to_smoke_and_fields())
+            events.extend(self._sync_fire_to_smoke_and_fields(stage=stage, world_root=world_root))
             if stage is not None:
-                self.fire_thermal.sync_stage(stage, t_end)
+                self.fire_thermal.sync_stage(stage, t_end, world_root=world_root)
         if self.flood_hydro is not None:
             self.flood_hydro.step(t_end, door_angles_deg=self.behaviors.door_angles_deg)
             events.extend(self._sync_flood_to_spatial_fields())
             if stage is not None:
-                self.flood_hydro.sync_water_meshes(stage)
+                self.flood_hydro.sync_water_meshes(stage, world_root=world_root)
+                self.flood_hydro.step_physx_buoyancy(stage, dt_step, world_root=world_root)
         if robot is not None:
             events.extend(
                 self.physics.step_wrench(robot, sim_time_s, device, robot_xyz=robot_xyz)

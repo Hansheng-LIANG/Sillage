@@ -41,12 +41,11 @@ try:
         else None
     )
     if scenario and (scenario.actors is not None or scenario.disturbances is not None):
-        import os
         from sillage.assets.registry import AssetRegistry
+        from sillage.config import default_assets_dir
 
-        registry = AssetRegistry.load(
-            Path(os.environ["DATA_INFRA_ROOT"]) / "assets/registry/asset_index.json"
-        )
+        idx_path = default_assets_dir() / "assets/registry/asset_index.json"
+        registry = AssetRegistry.load(idx_path) if idx_path.is_file() else AssetRegistry([])
         scenario.compile(args.world_dir, registry, args.out_dir / "world")
         args.world_dir = args.out_dir / "world"
         scenario = None

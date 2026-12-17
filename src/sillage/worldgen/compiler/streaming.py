@@ -19,21 +19,26 @@ import time
 from pathlib import Path
 from typing import Any
 
+from sillage.assets.collision_builder import inspect_objects
 from sillage.assets.registry import AssetRegistry
 from sillage.specs.manifest import (
     RoomTopologyNode,
     VerificationReport,
     WorldManifest,
+    infer_geometry_stage,
 )
 from sillage.specs.world_spec import WorldSpec
+from sillage.worldgen.compiler.actors import _build_actors_layer
 from sillage.worldgen.compiler.architecture import (
     _build_architecture_layer,
     _build_vertical_elevators_layer,
 )
 from sillage.worldgen.compiler.environment import _build_disturbance_env_layer
 from sillage.worldgen.compiler.geometry import components
+from sillage.worldgen.compiler.physics import _build_physics_overrides_layer
 from sillage.worldgen.compiler.primitives import _create_box_mesh, _define_pbr_material, _new_stage
 from sillage.worldgen.compiler.props import _build_props_layer
+from sillage.worldgen.navigation.traversability3d import compute_safe_spawns_for_room
 
 
 def _slice_spec_for_floor(spec: WorldSpec, floor_idx: int) -> WorldSpec:
@@ -68,6 +73,35 @@ def _slice_spec_for_floor(spec: WorldSpec, floor_idx: int) -> WorldSpec:
         if floor_idx in ev.floor_indices
     ]
     fl_props = [p.model_copy(deep=True) for p in spec.props if p.room_id in fl_rids]
+    rooms_all = {r.room_id: r for r in spec.structure.rooms}
+    floor_elev_map: dict[int, float] = {}
+    for r in spec.structure.rooms:
+        floor_elev_map.setdefault(r.floor_index, float(r.elevation_z))
+
+    def _canonical_actor_floor(act: Any) -> int:
+        if not floor_elev_map:
+            return 0
+        if getattr(act, "waypoints_xyz", None):
+            z_ref = float(act.waypoints_xyz[0][2])
+            return min(floor_elev_map, key=lambda fl: abs(floor_elev_map[fl] - z_ref))
+        ez_val = float(getattr(act, "elevation_z", 0.0))
+        if abs(ez_val) > 1e-4:
+            best_fl = min(floor_elev_map, key=lambda fl: abs(floor_elev_map[fl] - ez_val))
+            if abs(floor_elev_map[best_fl] - ez_val) <= 0.65:
+                return best_fl
+        fl_attr = int(getattr(act, "floor_index", 0))
+        if fl_attr != 0 and fl_attr in floor_elev_map:
+            return fl_attr
+        hrid = getattr(act, "home_room_id", None)
+        if hrid and hrid in rooms_all:
+            return rooms_all[hrid].floor_index
+        return min(floor_elev_map, key=lambda fl: abs(floor_elev_map[fl] - ez_val))
+
+    fl_actors = [
+        a.model_copy(deep=True)
+        for a in spec.actors
+        if _canonical_actor_floor(a) == floor_idx
+    ]
     sliced = spec.model_copy(deep=True)
     sliced.meta.world_id = f"{spec.meta.world_id}_floor_{floor_idx:02d}"
     sliced.structure.rooms = fl_rooms
@@ -75,7 +109,13 @@ def _slice_spec_for_floor(spec: WorldSpec, floor_idx: int) -> WorldSpec:
     sliced.structure.elevation_transitions = fl_trans
     sliced.structure.elevators = fl_elevs
     sliced.props = fl_props
-    sliced.actors = []
+    sliced.actors = fl_actors
+    sliced.disturbances.physics_forces = [
+        pf.model_copy(deep=True)
+        for pf in spec.disturbances.physics_forces
+        if (pf.floor_index is not None and int(pf.floor_index) == floor_idx)
+        or (pf.room_id in fl_rids)
+    ]
     return sliced
 
 
@@ -86,9 +126,27 @@ def _build_tower_shell_proxy(spec: WorldSpec, registry: AssetRegistry, out_path:
     office curtain walls with vertical aluminum mullions, bronze-framed upper hotel crown,
     rooftop mechanical parapet, and continuous elevator core towers.
     """
-    from pxr import Gf, Sdf, UsdGeom, UsdShade
+    from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade
 
     stage = _new_stage(out_path)
+    UsdGeom.Xform.Define(stage, "/World/Disturbances")
+    UsdGeom.Xform.Define(stage, "/World/Disturbances/Lights")
+    # Single building-wide sky DomeLight + Directional Sun authored once at root proxy level
+    # (prevents 3x-20x lighting blowout across loaded floor payloads and illuminates LoadNone proxy!)
+    lit = spec.disturbances.lighting
+    dome = UsdLux.DomeLight.Define(stage, "/World/Disturbances/Lights/EnvDome")
+    dome.CreateIntensityAttr(450.0)
+    hdri = registry.find_hdri(lit.hdri_asset, rng=random.Random(spec.meta.seed + 17))
+    if hdri is not None:
+        dome.CreateTextureFileAttr(Sdf.AssetPath(hdri.usd_path))
+        dome.CreateTextureFormatAttr("latlong")
+    sun = UsdLux.DistantLight.Define(stage, "/World/Disturbances/Lights/BacklightSun")
+    sun.CreateIntensityAttr(float(lit.sun_intensity))
+    sun.CreateAngleAttr(1.2)
+    sun_xf = UsdGeom.Xformable(sun)
+    sun_xf.AddRotateZOp().Set(float(lit.sun_azimuth_deg))
+    sun_xf.AddRotateYOp().Set(float(90.0 - lit.sun_elevation_deg))
+
     UsdGeom.Xform.Define(stage, "/World/TowerProxy")
     UsdGeom.Xform.Define(stage, "/World/TowerProxy/FacadeSE")
 
@@ -152,13 +210,6 @@ def _build_tower_shell_proxy(spec: WorldSpec, registry: AssetRegistry, out_path:
         roughness=0.65,
         metallic=0.45,
     )
-    core_mat = _define_pbr_material(
-        stage,
-        "/World/TowerProxy/CoreConcrete",
-        (0.38, 0.40, 0.44),
-        roughness=0.75,
-        pbr_entry=registry.find_pbr("polyhaven/concrete_wall_003"),
-    )
 
     # Subtle warm interior glow cores inside unloaded proxy floors so exterior views look alive
     glow_warm = UsdShade.Material.Define(stage, "/World/TowerProxy/InteriorGlowWarm")
@@ -194,10 +245,19 @@ def _build_tower_shell_proxy(spec: WorldSpec, registry: AssetRegistry, out_path:
         sx, sy = x1 - x0, y1 - y0
         top_bounds = (x0, y0, x1, y1, z0 + h)
 
-        zone = str(rooms[0].attributes.get("tower_zone", "office"))
-        is_podium = zone == "podium" or fl < 3
-        is_refuge = zone == "refuge"
-        is_hotel = zone == "hotel" or fl >= int(num_fl * 0.70)
+        raw_zone = str(
+            rooms[0].attributes.get("zone_name")
+            or rooms[0].attributes.get("tower_zone")
+            or "office"
+        ).lower()
+        has_explicit_zone = ("zone_name" in rooms[0].attributes) or ("tower_zone" in rooms[0].attributes)
+        is_refuge = "refuge" in raw_zone
+        is_podium = ("podium" in raw_zone) or (not has_explicit_zone and not is_refuge and fl < 3)
+        is_hotel = (
+            ("hotel" in raw_zone)
+            or ("crown" in raw_zone)
+            or (not has_explicit_zone and not is_refuge and not is_podium and fl >= round(num_fl * 0.68))
+        )
 
         f_slab_mat = podium_mat if is_podium else slab_mat
         f_glass = refuge_mat if is_refuge else (glass_podium if is_podium else (glass_hotel if is_hotel else glass_office))
@@ -213,16 +273,20 @@ def _build_tower_shell_proxy(spec: WorldSpec, registry: AssetRegistry, out_path:
             collider=False,
         )
 
-        # Subtle glowing inner ceiling core (kept inside perimeter so facade glazing reflects depth)
+        # Subtle glowing inner ceiling core for UNLOADED floors only:
+        # Authored invisible by default so default `LoadAll` indoor cameras are never occluded;
+        # `ActiveFloorStreamer.update_focus_floor` toggles it visible strictly on unloaded floors.
         if not is_refuge:
+            core_path = f"/World/TowerProxy/FacadeSE/InnerCore_F{fl:02d}"
             _create_box_mesh(
                 stage,
-                f"/World/TowerProxy/FacadeSE/InnerCore_F{fl:02d}",
+                core_path,
                 center=(cx, cy, z0 + h * 0.52),
                 size=(max(1.0, sx - 1.2), max(1.0, sy - 1.2), max(0.4, h - 0.85)),
                 visual_mat=glow_warm if (is_podium or is_hotel) else glow_cool,
                 collider=False,
             )
+            UsdGeom.Imageable(stage.GetPrimAtPath(core_path)).MakeInvisible()
 
         # All 4 exterior curtain walls (N/W always visible, S/E grouped under FacadeSE for easy cutaway toggle)
         for tag, parent, pos, sz in (
@@ -351,7 +415,9 @@ def compile_streaming_tower(
         fdir.mkdir(parents=True, exist_ok=True)
         arch_p = fdir / "arch.usd"
         props_p = fdir / "props.usd"
+        actors_p = fdir / "actors.usd"
         env_p = fdir / "env.usda"
+        phys_p = fdir / "05_physics_overrides.usda"
         _topo_fl, fmin, fmax = _build_architecture_layer(
             fl_spec,
             registry,
@@ -363,11 +429,15 @@ def compile_streaming_tower(
         bmins.append(fmin)
         bmaxs.append(fmax)
         gt_objs = _build_props_layer(fl_spec, registry, props_p, random.Random(spec.meta.seed + fl * 97))
-        for obj in gt_objs:
-            if obj.prim_path.startswith("/World/"):
-                obj.prim_path = f"/World/Floors/Floor_{fl:02d}{obj.prim_path[len('/World'):]}"
-        all_gt_objs.extend(gt_objs)
-        _build_disturbance_env_layer(fl_spec, registry, env_p, random.Random(spec.meta.seed + fl * 131))
+        _build_actors_layer(fl_spec, registry, actors_p, random.Random(spec.meta.seed + fl * 30003))
+        _build_disturbance_env_layer(
+            fl_spec,
+            registry,
+            env_p,
+            random.Random(spec.meta.seed + fl * 131),
+            emit_sky_lights=False,
+        )
+        _build_physics_overrides_layer(fl_spec, phys_p, seed=spec.meta.seed + fl * 53)
         total_transitions_compiled += len(fl_spec.structure.elevation_transitions)
 
         # Per-floor payload entry point
@@ -375,10 +445,16 @@ def compile_streaming_tower(
         fl_stage = Usd.Stage.CreateNew(str(fl_root))
         UsdGeom.SetStageUpAxis(fl_stage, UsdGeom.Tokens.z)
         UsdGeom.SetStageMetersPerUnit(fl_stage, 1.0)
-        for sub_rel in ("./arch.usd", "./props.usd", "./env.usda"):
+        for sub_rel in ("./05_physics_overrides.usda", "./env.usda", "./actors.usd", "./props.usd", "./arch.usd"):
             fl_stage.GetRootLayer().subLayerPaths.append(sub_rel)
         fl_stage.SetDefaultPrim(fl_stage.DefinePrim("/World", "Xform"))
         fl_stage.GetRootLayer().Save()
+
+        inspect_objects(fl_stage, gt_objs, fl_spec)
+        for obj in gt_objs:
+            if obj.prim_path.startswith("/World/"):
+                obj.prim_path = f"/World/Floors/Floor_{fl:02d}{obj.prim_path[len('/World'):]}"
+        all_gt_objs.extend(gt_objs)
         floor_records.append(
             {
                 "floor_index": fl,
@@ -428,18 +504,23 @@ def compile_streaming_tower(
                     adjacency[rlist[i]].add(rlist[j])
                     adjacency[rlist[j]].add(rlist[i])
 
+    objs_by_floor: dict[int, list[Any]] = {}
+    rooms_floor_map = {r.room_id: r.floor_index for r in spec.structure.rooms}
+    for o in all_gt_objs:
+        fl_o = rooms_floor_map.get(o.room_id)
+        if fl_o is not None:
+            objs_by_floor.setdefault(fl_o, []).append(o)
+
     topo_nodes = [
         RoomTopologyNode(
             room_id=r.room_id,
             room_type=r.room_type,
             neighbors=sorted(adjacency[r.room_id]),
-            safe_spawn_xyz=[
-                (
-                    round(0.5 * (r.bounds_xy[0][0] + r.bounds_xy[1][0]), 3),
-                    round(0.5 * (r.bounds_xy[0][1] + r.bounds_xy[1][1]), 3),
-                    round(r.elevation_z, 3),
-                )
-            ],
+            safe_spawn_xyz=compute_safe_spawns_for_room(
+                spec,
+                r,
+                objs_by_floor.get(r.floor_index, []),
+            ),
         )
         for r in spec.structure.rooms
     ]
@@ -454,21 +535,27 @@ def compile_streaming_tower(
         max(b[2] for b in bmaxs) if bmaxs else 10.0,
     )
     spec_sha = hashlib.sha256((out / "source_spec.yaml").read_bytes()).hexdigest()
+    comps = components(topo_nodes) if topo_nodes else []
+    conn_ratio = round(max((len(c) for c in comps), default=0) / max(1, len(topo_nodes)), 4) if topo_nodes else 1.0
+    streaming_layers = [
+        "00_tower_shell_proxy.usd",
+        "00_tower_vertical_cores.usd",
+        *(rec["payload_rel"].lstrip("./") for rec in floor_records),
+    ]
     manifest = WorldManifest(
         world_id=spec.meta.world_id,
         spec_sha256=spec_sha,
         compiled_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        geometry_stage=infer_geometry_stage(spec, all_gt_objs),
+        layers=streaming_layers,
         bounds_min=bmin,
         bounds_max=bmax,
         rooms=topo_nodes,
+        components=comps,
         objects=all_gt_objs,
         verification=VerificationReport(
-            all_rooms_connected=len(components(topo_nodes)) <= 1,
-            disconnected_rooms=[],
-            penetrations_count=0,
-            floating_props_count=0,
-            unassigned_props=[],
-            warnings=[],
+            physx_settle_passed=None,
+            connectivity_ratio=conn_ratio,
         ),
     )
     manifest.save(out / "world_manifest.json")
@@ -504,8 +591,19 @@ class ActiveFloorStreamer:
     def loaded_floors(self) -> list[int]:
         return sorted(self._loaded)
 
+    def _sync_inner_core_visibility(self) -> None:
+        from pxr import UsdGeom
+
+        for fl in range(self.num_floors):
+            ic = self.stage.GetPrimAtPath(f"/World/TowerProxy/FacadeSE/InnerCore_F{fl:02d}")
+            if ic and ic.IsValid():
+                if fl in self._loaded:
+                    UsdGeom.Imageable(ic).MakeInvisible()
+                else:
+                    UsdGeom.Imageable(ic).MakeVisible()
+
     def update_focus_floor(self, floor_index: int) -> dict[str, list[int]]:
-        """Load floors entering the active window and unload floors leaving it."""
+        """Load floors entering the active window, unload floors leaving it, and toggle proxy inner cores."""
         clamped = max(0, min(self.num_floors - 1, int(floor_index)))
         self.active_floor = clamped
         want = {
@@ -537,4 +635,5 @@ class ActiveFloorStreamer:
             except Exception:
                 pass
             self._loaded.add(fl)
+        self._sync_inner_core_visibility()
         return {"loaded": to_load, "unloaded": to_unload, "resident": sorted(self._loaded)}

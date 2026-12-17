@@ -15,6 +15,9 @@ class LightingDisturbanceController:
 
     def __init__(self, spec: WorldSpec) -> None:
         self.cfg = spec.disturbances.lighting
+        self._room_floor_by_id: dict[str, int] = {
+            r.room_id: int(r.floor_index) for r in spec.structure.rooms
+        }
         self.flicker_rooms = list(self.cfg.flicker_rooms)
         self._flicker_start_s: dict[str, float] = {}
         dag = getattr(spec.disturbances, "hazard_dag", None)
@@ -23,9 +26,20 @@ class LightingDisturbanceController:
                 if isinstance(node, dict) and node.get("kind") == "power_outage":
                     rid = str(node.get("target_room_id") or "")
                     t0 = float(node.get("effective_time_s", 0.0))
+                    target_rids: list[str] = []
                     if rid:
-                        prev = self._flicker_start_s.get(rid)
-                        self._flicker_start_s[rid] = t0 if prev is None else min(prev, t0)
+                        target_rids.append(rid)
+                    fl_list = (node.get("params") or {}).get("flicker_floors")
+                    if isinstance(fl_list, list):
+                        fl_set = {int(f) for f in fl_list}
+                        for r in spec.structure.rooms:
+                            if r.floor_index in fl_set and r.room_id not in target_rids:
+                                target_rids.append(r.room_id)
+                    for trid in target_rids:
+                        if trid not in self.flicker_rooms:
+                            self.flicker_rooms.append(trid)
+                        prev = self._flicker_start_s.get(trid)
+                        self._flicker_start_s[trid] = t0 if prev is None else min(prev, t0)
         self._base_intensity: dict[str, float] = {}
         self.overrides: dict[str, float] = {
             r.room_id: float(r.attributes["l2_light_factor"])
@@ -42,6 +56,8 @@ class LightingDisturbanceController:
 
     def step_usd(self, stage: Any, sim_time_s: float) -> list[str]:
         active: list[str] = []
+        if stage is None:
+            return active
         rooms = set(self.flicker_rooms) | set(self.overrides)
         if not rooms:
             return active
@@ -60,12 +76,27 @@ class LightingDisturbanceController:
         return active
 
     def set_room(self, stage, room_id, factor):
-        prefix = (
-            "/World/CompiledWorld"
-            if stage.GetPrimAtPath("/World/CompiledWorld")
-            else "/World"
+        if stage is None:
+            return []
+        from sillage.runtime.stage_paths import (
+            floor_stage_prefix,
+            has_streaming_floors,
+            is_floor_loaded,
+            normalize_world_root,
         )
-        root = stage.GetPrimAtPath(prefix + "/Disturbances/Lights")
+
+        prefix = normalize_world_root(stage)
+        if has_streaming_floors(stage, prefix):
+            fl = self._room_floor_by_id.get(room_id)
+            if fl is None:
+                raise KeyError(room_id)
+            if not is_floor_loaded(stage, fl, prefix):
+                return []
+            root = stage.GetPrimAtPath(f"{floor_stage_prefix(stage, fl, prefix)}/Disturbances/Lights")
+        else:
+            root = stage.GetPrimAtPath(prefix + "/Disturbances/Lights")
+        if not root or not root.IsValid():
+            raise KeyError(room_id)
         key = "RoomLight_" + room_id
         lights = [
             p

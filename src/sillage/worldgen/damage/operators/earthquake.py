@@ -28,7 +28,6 @@ from sillage.worldgen.damage.operator_base import (
 from sillage.worldgen.navigation.traversability3d import (
     build_floor_traversability_grid,
     classify_point_3d,
-    measure_void_pockets,
     point_in_floor_cutout,
 )
 from sillage.worldgen.rng import entity_rng
@@ -400,11 +399,6 @@ def extract_locomotion_recon_voids(
                 mean_y = sum(p[1] for p in world_pts) / len(world_pts)
                 best_interior = min(headroom_samples, key=lambda s: math.hypot(s["xy"][0] - mean_x, s["xy"][1] - mean_y))
                 cx, cy = float(best_interior["xy"][0]), float(best_interior["xy"][1])
-
-                all_xs = [p[0] for p in world_pts]
-                all_ys = [p[1] for p in world_pts]
-                span_x = max(all_xs) - min(all_xs) + resolution_m
-                span_y = max(all_ys) - min(all_ys) + resolution_m
 
                 # Measure real accessible entry width from contiguous perimeter cells adjacent to clear/step_over cells
                 entry_boundary: set[tuple[int, int]] = set()

@@ -8,7 +8,7 @@ import numpy as np
 from pxr import Usd
 
 from sillage.assets.registry import AssetRegistry
-from sillage.queries.offline import OfflineWorldQuery, diff_branches
+from sillage.queries.offline import OfflineWorldQuery
 from sillage.runtime.branching import (
     BranchManager,
     InterventionSpec,
@@ -16,9 +16,7 @@ from sillage.runtime.branching import (
 )
 from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
 from sillage.worldgen.damage.causal_planner import (
-    DisasterEventSpec,
     list_disaster_operators,
-    plan_causal_disaster,
 )
 from sillage.worldgen.damage.operators import (
     apply_fire_sensor_degradation,

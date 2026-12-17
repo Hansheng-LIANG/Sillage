@@ -8,7 +8,6 @@ windows, and both `normal` and `cluttered` states remain physically settled.
 from __future__ import annotations
 
 import math
-import random
 from typing import Any, Callable
 
 from sillage.authoring.world_builder import WorldBuilder

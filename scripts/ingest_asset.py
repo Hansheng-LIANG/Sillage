@@ -3,11 +3,11 @@
 
 Examples:
   # Drop-in mesh
-  python3 scripts/server/ingest_asset.py \
+  python3 scripts/ingest_asset.py \
       --input /path/to/monitor.glb --category medical_monitor --height-m 1.45
 
-  # Generate via local Hunyuan3D 2.0 API server on 4090-3
-  python3 scripts/server/ingest_asset.py \
+  # Generate via local Hunyuan3D 2.0 API server
+  python3 scripts/ingest_asset.py \
       --provider hunyuan3d --prompt "modern hospital vital signs monitor on wheeled stand" \
       --category medical_monitor --height-m 1.45 --asset-name vital_monitor_01
 """
@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 
 from sillage.assets.ingest import ingest_asset
@@ -25,6 +24,7 @@ from sillage.assets.providers import (
     Hunyuan3DProvider,
     RawAssetRequest,
 )
+from sillage.config import default_assets_dir
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
     p.add_argument("--registry", type=Path, default=None)
     args = p.parse_args()
 
-    data_root = Path(os.environ.get("DATA_INFRA_ROOT", str(Path.cwd() / "data_infra")))
+    data_root = default_assets_dir()
     out_root = args.out_root or (data_root / "assets" / "gen3d")
     registry_path = args.registry or (data_root / "assets" / "registry" / "asset_index.json")
 

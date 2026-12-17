@@ -1595,3 +1595,248 @@ def test_r4_02_eqa_verifier_rejects_degenerate_observations_and_incomplete_hybri
     incomplete_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     rep5 = verify_eqa_evidence_traceability(incomplete_path, worlds, hdf5_path=h5_ok)
     assert rep5["passed"] is False and any(m.get("error") == "evidence_sources_missing_world_ids" for m in rep5["frame_mismatches"])
+
+
+# ---------------------------------------------------------------------------
+# R5-01: File-level manifest guards nested user files (floors/ & assets/) on CLI & legacy branch overwrites
+# ---------------------------------------------------------------------------
+def test_r5_01_nested_user_file_retention_cli_and_legacy_branch(tmp_path: Path) -> None:
+    from sillage.cli import main as cli_main
+
+    # 1. CLI spec-only hospital build -> user places floors/manual_label.txt -> --overwrite MUST refuse & preserve!
+    h_dir = tmp_path / "cli_hosp"
+    assert cli_main(["build", "--theme", "hospital_clinic", "--spec-only", "--out", str(h_dir)]) == 0
+    managed_meta = json.loads((h_dir / ".sillage_managed.json").read_text(encoding="utf-8"))
+    assert managed_meta.get("schema_version") == 2
+    assert "floors" not in managed_meta.get("managed_files", [])
+
+    nested_user = h_dir / "floors" / "manual_label.txt"
+    nested_user.parent.mkdir(parents=True, exist_ok=True)
+    nested_user.write_text("do not delete user annotation", encoding="utf-8")
+
+    # Under v2 file-level manifest, --overwrite replaces only registered files & preserves nested user files!
+    assert cli_main(["build", "--theme", "hospital_clinic", "--spec-only", "--overwrite", "--out", str(h_dir)]) == 0
+    assert nested_user.is_file() and nested_user.read_text(encoding="utf-8") == "do not delete user annotation"
+
+    # Under legacy v1 manifest (which listed bare directory "floors"), --overwrite STILL preserves nested user files
+    # because `floors` is never bulk-deleted (`rmtree`); corrupt manifests refuse overwrite cleanly!
+    (h_dir / ".sillage_managed.json").write_text(
+        json.dumps({"managed_files": ["world_spec.yaml", "source_spec.yaml", "world_manifest.json", "floors"]}),
+        encoding="utf-8",
+    )
+    assert cli_main(["build", "--theme", "hospital_clinic", "--spec-only", "--overwrite", "--out", str(h_dir)]) == 0
+    assert nested_user.is_file() and nested_user.read_text(encoding="utf-8") == "do not delete user annotation"
+
+    (h_dir / ".sillage_managed.json").write_text("{corrupt json", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="Corrupt"):
+        cli_main(["build", "--theme", "hospital_clinic", "--spec-only", "--overwrite", "--out", str(h_dir)])
+    assert nested_user.is_file() and nested_user.read_text(encoding="utf-8") == "do not delete user annotation"
+
+    # 2. Streaming tower (v2) -> user adds floors/manual_label.txt -> overwrite to hospital deletes floor_XX USD files
+    #    while strictly preserving floors/manual_label.txt!
+    t_dir = tmp_path / "tower_with_user_file"
+    assert cli_main(
+        ["build", "--theme", "skyscraper_mixed", "--floors", "6", "--streaming", "--procedural-only", "--out", str(t_dir)]
+    ) == 0
+    assert (t_dir / "floors" / "floor_00" / "arch.usd").is_file()
+    tower_user = t_dir / "floors" / "manual_label.txt"
+    tower_user.write_text("tower user note", encoding="utf-8")
+    assert cli_main(["build", "--theme", "hospital_clinic", "--procedural-only", "--overwrite", "--out", str(t_dir)]) == 0
+    assert tower_user.is_file() and tower_user.read_text(encoding="utf-8") == "tower user note"
+    assert not (t_dir / "floors" / "floor_00").exists()
+
+    # Removing extra user file allows empty floors/ directory to prune cleanly on next overwrite
+    tower_user.unlink()
+    (t_dir / "floors").rmdir()
+    assert not (t_dir / "floors").exists()
+
+    # 3. Legacy branch (only branch_id & compile_usd) with assets/manual_label.txt -> overwrite=True MUST refuse!
+    spec = _quick_building("hospital_clinic", num_floors=1, seed=25001)
+    bm = BranchManager(spec, tmp_path / "r5_01_branches", registry=AssetRegistry([]))
+    _, rec = bm.fork_branch("legacy_nested", disaster="normal", severity=0.0, seed=25001, compile_usd=False)
+    bdir = Path(rec.branch_dir)
+    (bdir / ".sillage_branch_managed").write_text(
+        json.dumps({"branch_id": "legacy_nested", "compile_usd": False}), encoding="utf-8"
+    )
+    asset_note = bdir / "assets" / "manual_label.txt"
+    asset_note.parent.mkdir(parents=True, exist_ok=True)
+    asset_note.write_text("precious custom mesh label", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="assets/manual_label.txt"):
+        bm.fork_branch("legacy_nested", disaster="normal", severity=0.0, seed=25001, compile_usd=False, overwrite=True)
+    assert asset_note.is_file() and asset_note.read_text(encoding="utf-8") == "precious custom mesh label"
+
+
+# ---------------------------------------------------------------------------
+# R5-02: EQA positive schema blocks empty hybrid bypass, normal zero-lookat, NaN ts, byte-str RGB, float/null fi
+# ---------------------------------------------------------------------------
+def test_r5_02_eqa_positive_schema_blocks_all_bypass_vectors(tmp_path: Path) -> None:
+    import shutil
+    import h5py
+
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=25002)
+    l1_dir = tmp_path / "L1"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l1_dir)
+    l2_spec, _ = apply_life_traces(spec, level="lived_in", seed=25002, density_scale=0.6)
+    door_op = next(
+        o for o in l2_spec.structure.openings
+        if "corridor_f0" in o.connects and "exterior" not in o.connects and o.door_mode == "closed_pushable"
+    )
+    src_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(l2_spec, tmp_path / "r5_02_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=25002)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=src_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=25002,
+    )
+
+    q_norm = OfflineWorldQuery(b_norm.branch_dir)
+    q_comp = OfflineWorldQuery(b_comp.branch_dir)
+    corr = q_norm.rooms_by_id["corridor_f0"]
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    eye = [round(x0 + 0.55, 3), round(y0 + 0.55, 3), round(corr.elevation_z + 1.45, 3)]
+    lookat = [round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), round(corr.elevation_z + 0.75, 3)]
+
+    frames = [
+        {
+            "timestamp_s": idx * 0.1,
+            "world_id": q_norm.spec.meta.world_id if idx < 3 else q_comp.spec.meta.world_id,
+            "branch_id": "normal" if idx < 3 else "composite",
+            "cam_pose_xyz": eye,
+            "lookat_xyz": lookat,
+            "clean_rgb": np.full((16, 16, 3), 120, dtype=np.uint8),
+            "degraded_rgb": np.full((16, 16, 3), 100, dtype=np.uint8),
+            "clean_depth": np.full((16, 16), 2.5, dtype=np.float32),
+            "degraded_depth": np.full((16, 16), 2.6, dtype=np.float32),
+            "room_id": "corridor_f0",
+            "field_sample": {},
+            "door_states": {},
+            "events": [],
+        }
+        for idx in range(6)
+    ]
+    h5_ok = tmp_path / "ok.h5"
+    export_trajectory_hdf5(frames, h5_ok)
+    eqa_path = tmp_path / "eqa.jsonl"
+    export_eqa_jsonl_dataset(
+        l1_dir=l1_dir,
+        l2_dir=b_norm.branch_dir,
+        branch_a_dir=b_norm.branch_dir,
+        branch_b_dir=b_comp.branch_dir,
+        out_jsonl=eqa_path,
+        hdf5_path=h5_ok,
+    )
+    worlds = [l1_dir, b_norm.branch_dir, b_comp.branch_dir]
+    base_rows = [json.loads(line) for line in eqa_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_ok)["passed"] is True
+
+    def _write_rows(name: str, mod_rows: list[dict]) -> Path:
+        p = tmp_path / name
+        p.write_text("\n".join(json.dumps(r) for r in mod_rows) + "\n", encoding="utf-8")
+        return p
+
+    # 1. Clearing frame_indices=[] and evidence_sources_by_world={} on hybrid eqa_02 MUST fail & stay in denominator (5)!
+    rows_empty_hyb = [json.loads(json.dumps(r)) for r in base_rows]
+    for r in rows_empty_hyb:
+        if r["sample_id"] == "eqa_02_cross_timepoint_change":
+            r["frame_indices"] = []
+            r["evidence_sources_by_world"] = {}
+    rep_hyb1 = verify_eqa_evidence_traceability(_write_rows("hyb1.jsonl", rows_empty_hyb), worlds, hdf5_path=h5_ok)
+    assert rep_hyb1["passed"] is False
+    assert rep_hyb1["frame_citing_samples"] == 5
+    assert rep_hyb1["frame_grounding_rate"] < 1.0
+
+    # 2. Setting ALL 5 rows to empty hybrid MUST fail with frame_grounding_rate == 0.0 (never None/passed=True!)
+    rows_all_empty_hyb = [json.loads(json.dumps(r)) for r in base_rows]
+    for r in rows_all_empty_hyb:
+        r["evidence_mode"] = "hybrid_trajectory_and_snapshot"
+        r["frame_indices"] = []
+        r["evidence_sources_by_world"] = {}
+    rep_hyb_all = verify_eqa_evidence_traceability(_write_rows("hyb_all.jsonl", rows_all_empty_hyb), worlds, hdf5_path=h5_ok)
+    assert rep_hyb_all["passed"] is False and rep_hyb_all["frame_grounding_rate"] == 0.0
+
+    # 3. Setting ALL 5 rows to snapshot_grounded while passing trajectory HDF5 MUST fail!
+    rows_all_snap = [json.loads(json.dumps(r)) for r in base_rows]
+    for r in rows_all_snap:
+        r["evidence_mode"] = "snapshot_grounded"
+        r["frame_indices"] = []
+        r["evidence_sources_by_world"] = {wid: {"mode": "world_snapshot", "frame_indices": []} for wid in r["world_ids"]}
+    rep_snap_bypass = verify_eqa_evidence_traceability(_write_rows("snap_all.jsonl", rows_all_snap), worlds, hdf5_path=h5_ok)
+    assert rep_snap_bypass["passed"] is False
+    assert any(m.get("error") == "trajectory_provided_but_zero_frames_cited" for m in rep_snap_bypass["frame_mismatches"])
+
+    # 4. Normal branch frames 0..2 lookat == cam_pose MUST fail!
+    h5_norm_zero = tmp_path / "norm_zero_look.h5"
+    shutil.copy2(h5_ok, h5_norm_zero)
+    with h5py.File(h5_norm_zero, "r+") as hf:
+        poses = np.asarray(hf["camera_poses_xyz"][...], dtype=np.float32)
+        look_arr = np.asarray(hf["camera_lookat_xyz"][...], dtype=np.float32)
+        look_arr[0:3] = poses[0:3]
+        hf["camera_lookat_xyz"][...] = look_arr
+    rep_nz = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_norm_zero)
+    assert rep_nz["passed"] is False
+    assert any(m.get("error") == "degenerate_zero_view_direction" for m in rep_nz["frame_mismatches"])
+
+    # 5. NaN timestamps MUST fail!
+    h5_nan_ts = tmp_path / "nan_ts.h5"
+    shutil.copy2(h5_ok, h5_nan_ts)
+    with h5py.File(h5_nan_ts, "r+") as hf:
+        ts = np.asarray(hf["timestamps_s"][...], dtype=np.float64)
+        ts[1] = np.nan
+        hf["timestamps_s"][...] = ts
+    rep_ts = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_nan_ts)
+    assert rep_ts["passed"] is False and rep_ts["frame_grounding_rate"] == 0.0
+
+    # 6. Byte-string RGB array of identical 4D shape MUST fail!
+    h5_str_rgb = tmp_path / "str_rgb.h5"
+    shutil.copy2(h5_ok, h5_str_rgb)
+    with h5py.File(h5_str_rgb, "r+") as hf:
+        del hf["observations/clean_rgb"]
+        hf["observations"].create_dataset("clean_rgb", data=np.full((6, 16, 16, 3), b"abc", dtype="|S3"))
+    rep_srgb = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_str_rgb)
+    assert rep_srgb["passed"] is False
+    assert any("invalid_clean_rgb_dtype" in str(m.get("error", "")) for m in rep_srgb["frame_mismatches"])
+
+    # 7. Deleting `visibility` from visibility question MUST fail!
+    rows_no_vis = [json.loads(json.dumps(r)) for r in base_rows]
+    for r in rows_no_vis:
+        if r["task_type"] == "occlusion_object_permanence":
+            r["ground_truth_payload"].pop("visibility", None)
+    rep_nv = verify_eqa_evidence_traceability(_write_rows("no_vis.jsonl", rows_no_vis), worlds, hdf5_path=h5_ok)
+    assert rep_nv["passed"] is False
+    assert any(m.get("error") == "missing_visibility_ground_truth_viewpoint" for m in rep_nv["frame_mismatches"])
+
+    # 8. Float frame index 0.9 AND null (None) frame index MUST fail cleanly (zero TypeError)!
+    rows_float_fi = [json.loads(json.dumps(r)) for r in base_rows]
+    rows_float_fi[0]["frame_indices"][0] = 0.9
+    rep_ffi = verify_eqa_evidence_traceability(_write_rows("float_fi.jsonl", rows_float_fi), worlds, hdf5_path=h5_ok)
+    assert rep_ffi["passed"] is False
+    assert any(m.get("error") == "non_integer_frame_index" for m in rep_ffi["frame_mismatches"])
+
+    rows_null_fi = [json.loads(json.dumps(r)) for r in base_rows]
+    rows_null_fi[0]["frame_indices"][0] = None
+    rep_nfi = verify_eqa_evidence_traceability(_write_rows("null_fi.jsonl", rows_null_fi), worlds, hdf5_path=h5_ok)
+    assert rep_nfi["passed"] is False
+    assert any(m.get("error") == "non_integer_frame_index" for m in rep_nfi["frame_mismatches"])
+
+    # 9. Empty world_id="" in HDF5 frames AND duplicate sample_id MUST fail!
+    h5_empty_wid = tmp_path / "empty_wid.h5"
+    shutil.copy2(h5_ok, h5_empty_wid)
+    with h5py.File(h5_empty_wid, "r+") as hf:
+        wids = [b"" if i == 0 else x for i, x in enumerate(hf["world_states/world_ids"][...])]
+        del hf["world_states/world_ids"]
+        hf["world_states"].create_dataset("world_ids", data=np.asarray(wids, dtype=h5py.string_dtype("utf-8")))
+    rep_ewid = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_empty_wid)
+    assert rep_ewid["passed"] is False
+
+    rows_dup_id = [json.loads(json.dumps(r)) for r in base_rows]
+    rows_dup_id[1]["sample_id"] = rows_dup_id[0]["sample_id"]
+    rep_dup = verify_eqa_evidence_traceability(_write_rows("dup_id.jsonl", rows_dup_id), worlds, hdf5_path=h5_ok)
+    assert rep_dup["passed"] is False
+    assert any(m.get("error") == "duplicate_sample_id" for m in rep_dup["missing_refs"])
+

@@ -42,7 +42,6 @@ from sillage.providers import (
     Asset3DProvider,
     LLMProvider,
     default_provider_registry,
-    ingest_generated_mesh,
 )
 from sillage.worldgen.indoor_compiler import compile_indoor_world
 from sillage.worldgen.life_traces import (
@@ -53,7 +52,6 @@ from sillage.worldgen.life_traces import (
 from sillage.worldgen.modular.building_v2 import build_v2_building
 from sillage.worldgen.modular.program_planner import (
     ALL_BUILDING_THEMES,
-    ALL_SKELETON_TYPES,
 )
 from sillage.worldgen.navigation.traversability3d import (
     analyze_multifloor_connectivity,

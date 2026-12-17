@@ -3,11 +3,11 @@
 
 Examples:
   # Single YAML spec
-  $ISAAC_SIM_PATH/python.sh scripts/server/compile_world.py \
+  $ISAAC_SIM_PATH/python.sh scripts/compile_world.py \
       --spec configs/default_indoor_demo.yaml --verify
 
-  # Parametric batch across all 4 themes & topologies (single Isaac Sim session!)
-  $ISAAC_SIM_PATH/python.sh scripts/server/compile_world.py \
+  # Parametric batch across all themes & topologies (single Isaac Sim session!)
+  $ISAAC_SIM_PATH/python.sh scripts/compile_world.py \
       --generate 8 --verify
 """
 
@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import traceback
 from pathlib import Path
 
 from sillage.assets.registry import AssetRegistry
+from sillage.config import default_assets_dir
 from sillage.specs.world_spec import WorldSpec
 from sillage.worldgen.layout_generator import (
     DisturbancePreset,
@@ -58,7 +58,7 @@ PRESETS: tuple[DisturbancePreset, ...] = (
 
 
 def main() -> None:
-    root = Path(os.environ.get("DATA_INFRA_ROOT", str(Path.cwd() / "data_infra")))
+    root = default_assets_dir()
     p = argparse.ArgumentParser(
         description="Compile single or batch WorldSpecs into OpenUSD World Bundles."
     )

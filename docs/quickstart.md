@@ -69,7 +69,7 @@ sillage run --spec outputs/mall_L1 --duration 120 --snapshot-at 60 --procedural-
 sillage branch --l2 outputs/mall_live/L2_snapshot --l1 outputs/mall_L1 --procedural-only --out outputs/mall_L3
 ```
 
-Run the full regression suite and all 8 example scripts (lifecycle, custom embodiments, plugin providers, custom disaster operators, and VLA/EQA exporters):
+Run the full regression suite and all 10 example scripts (lifecycle, custom embodiments, plugin providers, custom disaster operators, VLA/EQA exporters, 20-story skyscraper payload streaming, and cascading multi-hazard DAGs):
 
 ```bash
 pytest -q
@@ -81,6 +81,8 @@ python examples/05_custom_llm_provider.py
 python examples/06_custom_asset3d_provider.py
 python examples/07_custom_disaster_operator.py
 python examples/08_downstream_vla_eqa_exporter.py
+python examples/09_skyscraper_streaming.py
+python examples/10_cascading_fire_flood_dag.py
 ```
 
 ---

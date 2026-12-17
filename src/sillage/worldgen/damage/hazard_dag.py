@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from sillage.specs.structure import rectangles
 from sillage.specs.world_spec import (
+    PhysicsForceSpec,
     RoomSpec,
     SmokeDustZoneSpec,
     SpatialFieldSpec,
@@ -200,7 +201,9 @@ def apply_hazard_dag_to_spec(
         rid = node["target_room_id"]
         rm = rooms_by_id.get(rid)
         if rm is None:
-            continue
+            raise ValueError(
+                f"Unknown target_room_id {rid!r} in CascadingHazardDAG node {node['node_id']!r}"
+            )
         (x0, y0), (x1, y1) = rm.bounds_xy
         cx, cy = _room_interior_xy(rm)
         z0, z1 = rm.elevation_z, rm.elevation_z + rm.ceiling_height
@@ -212,7 +215,58 @@ def apply_hazard_dag_to_spec(
             for (a, b), (c, d) in room_floor_cutouts(out, rm)
         ]
 
-        if kind == "fire":
+        if kind in ("earthquake", "aftershock"):
+            if "hazard:earthquake" not in out.meta.tags:
+                out.meta.tags.append("hazard:earthquake")
+            if kind == "aftershock" and "hazard:aftershock" not in out.meta.tags:
+                out.meta.tags.append("hazard:aftershock")
+            imp = float(node["params"].get("impulse_scale", 1.0 if kind == "earthquake" else 0.45))
+            dur = float(node["params"].get("duration_s", 3.0 if kind == "earthquake" else 2.0))
+            intens = float(node["intensity"])
+            b_x0 = min(r.bounds_xy[0][0] for r in out.structure.rooms)
+            b_y0 = min(r.bounds_xy[0][1] for r in out.structure.rooms)
+            b_x1 = max(r.bounds_xy[1][0] for r in out.structure.rooms)
+            b_y1 = max(r.bounds_xy[1][1] for r in out.structure.rooms)
+            b_z1 = max(r.elevation_z + r.ceiling_height for r in out.structure.rooms)
+            out.disturbances.physics_forces.append(
+                PhysicsForceSpec(
+                    event_id=f"seismic_{node['node_id']}",
+                    kind="base_impulse",
+                    trigger_time_s=t0,
+                    duration_s=dur,
+                    frame="world",
+                    profile="sine",
+                    force_n=(
+                        round(35.0 * intens * imp, 3),
+                        round(-22.0 * intens * imp, 3),
+                        0.0,
+                    ),
+                    floor_index=rm.floor_index,
+                    room_id=rid,
+                )
+            )
+            out.disturbances.spatial_fields.append(
+                SpatialFieldSpec(
+                    field_id=f"field_seismic_{node['node_id']}",
+                    channel="wind_force",
+                    floor_index=rm.floor_index,
+                    host_unit_id=rid,
+                    bounds_xyz=((b_x0, b_y0, 0.0), (b_x1, b_y1, b_z1)),
+                    active_window_s=(t0, round(t0 + dur, 3)),
+                    params={
+                        "force_n": [
+                            round(18.0 * intens * imp, 3),
+                            round(-12.0 * intens * imp, 3),
+                            0.0,
+                        ],
+                        "seismic_kind": kind,
+                        "node_id": node["node_id"],
+                        "impulse_scale": imp,
+                        "intensity": intens,
+                    },
+                )
+            )
+        elif kind == "fire":
             if "hazard:fire" not in out.meta.tags:
                 out.meta.tags.append("hazard:fire")
             fire_zid = f"vdb_fire_{node['node_id']}"
@@ -283,5 +337,14 @@ def apply_hazard_dag_to_spec(
         elif kind == "power_outage":
             if rid not in out.disturbances.lighting.flicker_rooms:
                 out.disturbances.lighting.flicker_rooms.append(rid)
+            raw_floors = node["params"].get("flicker_floors")
+            if isinstance(raw_floors, (list, tuple, set)):
+                fl_set = {int(fl) for fl in raw_floors}
+                for cand_r in out.structure.rooms:
+                    if (
+                        cand_r.floor_index in fl_set
+                        and cand_r.room_id not in out.disturbances.lighting.flicker_rooms
+                    ):
+                        out.disturbances.lighting.flicker_rooms.append(cand_r.room_id)
 
     return out, {"dag_id": dag.dag_id, "scheduled_nodes": len(schedule), "schedule": schedule}

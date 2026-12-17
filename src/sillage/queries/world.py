@@ -127,20 +127,19 @@ class WorldQueries:
 
     def floor_height(self, x, y, below=float("inf")):
         """Highest architectural support under a world point, including cutouts and ramps."""
+        from sillage.runtime.stage_paths import (
+            iter_loaded_arch_roots,
+            loaded_floor_signature,
+        )
         from sillage.verification.audit import colliders
 
-        if not hasattr(self, "_surfaces"):
-            root = self._world_root()
+        root = self._world_root()
+        cur_sig = loaded_floor_signature(self.env.stage, root)
+        if not hasattr(self, "_surfaces") or getattr(self, "_surfaces_sig", None) != cur_sig:
             cache = UsdGeom.XformCache(Usd.TimeCode.Default())
             self._surfaces = []
-            arch_roots = [
-                p for p in (
-                    self.env.stage.GetPrimAtPath(root + "/Architecture"),
-                    self.env.stage.GetPrimAtPath(root + "/Floors"),
-                )
-                if p and p.IsValid()
-            ]
-            for arch_root in arch_roots:
+            self._surfaces_sig = cur_sig
+            for arch_root in iter_loaded_arch_roots(self.env.stage, root):
                 for prim in colliders(arch_root):
                     name = prim.GetName()
                     pstr = str(prim.GetPath())
@@ -191,20 +190,23 @@ class WorldQueries:
     def door_angle(self, opening_id):
         import math
 
+        from sillage.runtime.stage_paths import find_door_prims
+
         root = self._world_root()
-        leaf = self.env.stage.GetPrimAtPath(root + "/Architecture/Door_" + opening_id)
-        if not leaf or not leaf.IsValid():
-            floors_root = self.env.stage.GetPrimAtPath(root + "/Floors")
-            if floors_root and floors_root.IsValid():
-                for fp in floors_root.GetChildren():
-                    cand = self.env.stage.GetPrimAtPath(f"{fp.GetPath()}/Architecture/Door_{opening_id}")
-                    if cand and cand.IsValid():
-                        leaf = cand
-                        break
+        leaf, hinge = find_door_prims(self.env.stage, opening_id, root)
         if not leaf or not leaf.IsValid():
             raise KeyError(opening_id)
         mat = self.transform(str(leaf.GetPath()))
-        return math.degrees(math.atan2(mat[0][1], mat[0][0]))
+        yaw_deg = math.degrees(math.atan2(mat[0][1], mat[0][0]))
+        closed_deg = float(leaf.GetCustomDataByKey("closed_yaw_deg") or 0.0)
+        ang = ((yaw_deg - closed_deg + 180.0) % 360.0) - 180.0
+        if getattr(self.env, "_stage_only", False) and abs(ang) < 1e-3 and hinge is not None and hinge.IsValid():
+            from pxr import UsdPhysics
+
+            drive = UsdPhysics.DriveAPI.Get(hinge, "angular")
+            if drive and drive.GetTargetPositionAttr().HasAuthoredValue():
+                ang = float(drive.GetTargetPositionAttr().Get())
+        return ang
 
     def event_log(self, key=None):
         return [
@@ -230,6 +232,7 @@ class WorldQueries:
         )
 
     def clearance(self, x, y, z, *, live=False, radius=0.26, height=1.72):
+        from sillage.runtime.stage_paths import has_streaming_floors
         from sillage.worldgen.navigation.occupancy import Grid
 
         if not hasattr(self, "grids"):
@@ -238,17 +241,73 @@ class WorldQueries:
         z_snap = min(elevations, key=lambda e: abs(e - z)) if elevations else z
         if abs(z_snap - z) <= 0.15:
             z = z_snap
-        if live:
-            grid = Grid(
-                self.env.stage,
-                z,
+
+        def _offline_unloaded_clearance() -> dict:
+            from sillage.specs.structure import contains
+            from sillage.worldgen.compiler.geometry import outline
+            from sillage.worldgen.navigation.traversability3d import (
+                classify_point_3d,
+                point_in_floor_cutout,
+            )
+
+            fx, fy, fz = float(x), float(y), float(z)
+            cand_rooms = [
+                r
+                for r in self.env.spec.structure.rooms
+                if abs(float(r.elevation_z) - fz) <= 0.25 and contains(outline(r), fx, fy)
+            ]
+            if not cand_rooms:
+                return dict(free=False, radius=radius, height=height, resolution=0.05)
+            rm = cand_rooms[0]
+            if point_in_floor_cutout(self.env.spec, rm, fx, fy, margin_m=min(float(radius), 0.12)):
+                return dict(free=False, radius=radius, height=height, resolution=0.05)
+            fl_objs = [
+                o
+                for o in self.env._get_offline_query().manifest.objects
+                if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < fz + float(rm.ceiling_height)
+            ]
+            tier, _, hr = classify_point_3d(
+                fx,
+                fy,
+                fz,
+                fl_objs,
+                standing_height_m=float(height),
+                radius_m=float(radius),
+            )
+            return dict(
+                free=(tier == "clear" and hr >= float(height) - 1e-3),
                 radius=radius,
                 height=height,
-                transform=self.transform if self._has_gpu_backend() else None,
+                resolution=0.05,
             )
+
+        if live:
+            try:
+                grid = Grid(
+                    self.env.stage,
+                    z,
+                    radius=radius,
+                    height=height,
+                    transform=self.transform if self._has_gpu_backend() else None,
+                )
+            except ValueError:
+                if has_streaming_floors(self.env.stage, self._world_root()):
+                    return _offline_unloaded_clearance()
+                raise
         else:
             if z not in self.grids:
-                self.grids[z] = Grid.load(self.env.directory / f"walkable_{z:g}.npz")
+                npz_path = self.env.directory / f"walkable_{z:g}.npz"
+                if npz_path.is_file():
+                    self.grids[z] = Grid.load(npz_path)
+                else:
+                    try:
+                        self.grids[z] = Grid(self.env.stage, z)
+                    except ValueError:
+                        if has_streaming_floors(self.env.stage, self._world_root()):
+                            if (radius, height) != (0.26, 1.72):
+                                raise ValueError("Non-default footprint requires live=True") from None
+                            return _offline_unloaded_clearance()
+                        raise
             grid = self.grids[z]
             if (radius, height) != (grid.radius, grid.height):
                 raise ValueError("Non-default footprint requires live=True")

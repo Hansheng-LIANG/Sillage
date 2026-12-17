@@ -23,6 +23,8 @@ def _build_disturbance_env_layer(
     registry: AssetRegistry,
     out_path: Path,
     rng: random.Random,
+    *,
+    emit_sky_lights: bool = True,
 ) -> None:
     stage = _new_stage(out_path)
     UsdGeom.Xform.Define(stage, "/World/Disturbances")
@@ -30,23 +32,24 @@ def _build_disturbance_env_layer(
     UsdGeom.Xform.Define(stage, "/World/Disturbances/Occlusions")
     UsdGeom.Xform.Define(stage, "/World/Disturbances/SmokeZones")
 
-    # 1. HDRI DomeLight
-    lit = spec.disturbances.lighting
-    dome = UsdLux.DomeLight.Define(stage, "/World/Disturbances/Lights/EnvDome")
-    dome.CreateIntensityAttr(450.0)
-    hdri = registry.find_hdri(lit.hdri_asset, rng=rng)
-    if hdri is not None:
-        dome.CreateTextureFileAttr(Sdf.AssetPath(hdri.usd_path))
-        dome.CreateTextureFormatAttr("latlong")
+    if emit_sky_lights:
+        # 1. HDRI DomeLight
+        lit = spec.disturbances.lighting
+        dome = UsdLux.DomeLight.Define(stage, "/World/Disturbances/Lights/EnvDome")
+        dome.CreateIntensityAttr(450.0)
+        hdri = registry.find_hdri(lit.hdri_asset, rng=rng)
+        if hdri is not None:
+            dome.CreateTextureFileAttr(Sdf.AssetPath(hdri.usd_path))
+            dome.CreateTextureFormatAttr("latlong")
 
-    # 2. Directional sun / window backlight DistantLight
-    sun = UsdLux.DistantLight.Define(stage, "/World/Disturbances/Lights/BacklightSun")
-    sun.CreateIntensityAttr(float(lit.sun_intensity))
-    sun.CreateAngleAttr(1.2)
-    sun_xf = UsdGeom.Xformable(sun)
-    # Aim directional ray downward by elevation and around Z by azimuth
-    sun_xf.AddRotateZOp().Set(float(lit.sun_azimuth_deg))
-    sun_xf.AddRotateYOp().Set(float(90.0 - lit.sun_elevation_deg))
+        # 2. Directional sun / window backlight DistantLight
+        sun = UsdLux.DistantLight.Define(stage, "/World/Disturbances/Lights/BacklightSun")
+        sun.CreateIntensityAttr(float(lit.sun_intensity))
+        sun.CreateAngleAttr(1.2)
+        sun_xf = UsdGeom.Xformable(sun)
+        # Aim directional ray downward by elevation and around Z by azimuth
+        sun_xf.AddRotateZOp().Set(float(lit.sun_azimuth_deg))
+        sun_xf.AddRotateYOp().Set(float(90.0 - lit.sun_elevation_deg))
 
     # 3. Indoor ceiling area lights per room (polygon-safe placement inside largest cell)
     from sillage.specs.structure import contains, rectangles

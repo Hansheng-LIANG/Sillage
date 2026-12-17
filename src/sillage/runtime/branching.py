@@ -67,7 +67,7 @@ class BranchRecord(BaseModel):
 
 
 _BRANCH_MANAGED_MARKER = ".sillage_branch_managed"
-_LEGACY_MANAGED_BRANCH_ENTRIES: frozenset[str] = frozenset(
+_LEGACY_MANAGED_TOP_FILES: frozenset[str] = frozenset(
     {
         "world.usda",
         "01_architecture.usd",
@@ -77,7 +77,6 @@ _LEGACY_MANAGED_BRANCH_ENTRIES: frozenset[str] = frozenset(
         "05_physics_overrides.usda",
         "00_tower_shell_proxy.usd",
         "00_tower_vertical_cores.usd",
-        "floors",
         "tower_streaming_index.json",
         "source_spec.yaml",
         "world_spec.yaml",
@@ -87,11 +86,88 @@ _LEGACY_MANAGED_BRANCH_ENTRIES: frozenset[str] = frozenset(
         "recon_voids.json",
         _BRANCH_MANAGED_MARKER,
         ".sillage_managed.json",
-        "materials",
-        "textures",
-        "assets",
     }
 )
+_LEGACY_MANAGED_BRANCH_ENTRIES = _LEGACY_MANAGED_TOP_FILES
+
+
+def _collect_branch_rel_files(root: Path) -> list[str]:
+    out: list[str] = []
+    if not root.is_dir():
+        return out
+
+    def _walk(cur: Path) -> None:
+        for child in cur.iterdir():
+            if child.is_symlink() or child.is_file():
+                out.append(child.relative_to(root).as_posix())
+            elif child.is_dir():
+                _walk(child)
+
+    _walk(root)
+    out.sort()
+    return out
+
+
+def _collect_branch_known_prop_ids(root: Path) -> set[str]:
+    prop_ids: set[str] = set()
+    m_path = root / "world_manifest.json"
+    if m_path.is_file():
+        try:
+            m_data = json.loads(m_path.read_text(encoding="utf-8"))
+            for obj in m_data.get("objects", []) or []:
+                if isinstance(obj, dict) and obj.get("object_id"):
+                    prop_ids.add(str(obj["object_id"]))
+        except Exception:
+            pass
+    for sp_name in ("world_spec.yaml", "source_spec.yaml"):
+        sp_path = root / sp_name
+        if sp_path.is_file():
+            try:
+                import yaml
+
+                sp_data = yaml.safe_load(sp_path.read_text(encoding="utf-8")) or {}
+                for pr in sp_data.get("props", []) or []:
+                    if isinstance(pr, dict) and pr.get("prop_id"):
+                        prop_ids.add(str(pr["prop_id"]))
+            except Exception:
+                pass
+    return prop_ids
+
+
+def _is_known_branch_legacy_relpath(
+    rel_posix: str,
+    *,
+    has_streaming_index: bool,
+    known_prop_ids: set[str] | None = None,
+) -> bool:
+    if "/" not in rel_posix:
+        if rel_posix in _LEGACY_MANAGED_TOP_FILES:
+            return True
+        if rel_posix.startswith("walkable_") and rel_posix.endswith(".npz"):
+            return True
+        if rel_posix.endswith(".png") and known_prop_ids and rel_posix[:-4] in known_prop_ids:
+            return True
+        return False
+    if not has_streaming_index:
+        return False
+    parts = rel_posix.split("/")
+    if len(parts) != 3 or parts[0] != "floors":
+        return False
+    fl_dir, fname = parts[1], parts[2]
+    if not (fl_dir.startswith("floor_") and fl_dir[6:].isdigit()):
+        return False
+    if fname in {
+        "arch.usd",
+        "props.usd",
+        "actors.usd",
+        "env.usda",
+        "05_physics_overrides.usda",
+        f"{fl_dir}.usda",
+    }:
+        return True
+    if fname.endswith(".png") and known_prop_ids and fname[:-4] in known_prop_ids:
+        return True
+    return False
 _SAFE_BRANCH_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -298,7 +374,9 @@ class BranchManager:
                     f"Branch directory {b_dir} already exists. Pass overwrite=True to replace a managed branch."
                 )
             if not force_clean:
-                allowed_entries: set[str] | None = None
+                actual_rel_files = _collect_branch_rel_files(b_dir)
+                has_stream_idx = (b_dir / "tower_streaming_index.json").is_file()
+                allowed_rel_files: set[str] | None = None
                 if marker_path.is_file():
                     try:
                         marker_meta = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -312,21 +390,41 @@ class BranchManager:
                             f"Refusing to overwrite managed branch {b_dir}: invalid {_BRANCH_MANAGED_MARKER} payload. "
                             f"Pass force_clean=True to force replacement."
                         )
-                    rec_entries = marker_meta.get("managed_entries")
-                    if isinstance(rec_entries, list) and rec_entries:
-                        allowed_entries = {str(x) for x in rec_entries}
+                    rec_files = marker_meta.get("managed_files")
+                    if isinstance(rec_files, list) and rec_files:
+                        allowed_rel_files = {str(x) for x in rec_files} | {_BRANCH_MANAGED_MARKER}
                     else:
-                        # Legacy branch marker (pre-managed_entries schema): guard against extra user files
-                        allowed_entries = set(_LEGACY_MANAGED_BRANCH_ENTRIES)
-                else:
-                    # Legacy branch dir with only branch_meta.json: guard against extra user files
-                    allowed_entries = set(_LEGACY_MANAGED_BRANCH_ENTRIES)
+                        known_pids = _collect_branch_known_prop_ids(b_dir)
+                        rec_entries = marker_meta.get("managed_entries")
+                        if isinstance(rec_entries, list) and rec_entries:
+                            top_allowed = {str(x) for x in rec_entries if "/" not in str(x) and str(x) not in {"floors", "assets", "materials", "textures"}}
+                            allowed_rel_files = {
+                                rf
+                                for rf in actual_rel_files
+                                if (rf in top_allowed)
+                                or _is_known_branch_legacy_relpath(
+                                    rf,
+                                    has_streaming_index=(has_stream_idx or "floors" in rec_entries),
+                                    known_prop_ids=known_pids,
+                                )
+                            }
+                if allowed_rel_files is None:
+                    known_pids = _collect_branch_known_prop_ids(b_dir)
+                    allowed_rel_files = {
+                        rf
+                        for rf in actual_rel_files
+                        if _is_known_branch_legacy_relpath(
+                            rf,
+                            has_streaming_index=has_stream_idx,
+                            known_prop_ids=known_pids,
+                        )
+                    }
 
-                extra_entries = sorted(p.name for p in b_dir.iterdir() if p.name not in allowed_entries)
-                if extra_entries:
+                extra_files = sorted(rf for rf in actual_rel_files if rf not in allowed_rel_files)
+                if extra_files:
                     raise RuntimeError(
                         f"Refusing to overwrite managed branch {b_dir}: found unmanaged files "
-                        f"{extra_entries}. Move them outside the branch dir or pass force_clean=True."
+                        f"{extra_files}. Move them outside the branch dir or pass force_clean=True."
                     )
 
         iv_list = [
@@ -389,9 +487,22 @@ class BranchManager:
         backup_dir = self.branches_root.resolve() / f".backup_{branch_id}_{uuid.uuid4().hex[:8]}"
         try:
             if compile_usd:
-                from sillage.worldgen.indoor_compiler import compile_indoor_world
+                if getattr(out_spec.meta, "streaming_enabled", False):
+                    from sillage.specs.manifest import WorldManifest
+                    from sillage.worldgen.compiler.streaming import compile_streaming_tower
 
-                manifest = compile_indoor_world(out_spec, registry=self.registry, output_dir=staging_dir)
+                    stream_idx = compile_streaming_tower(out_spec, registry=self.registry, out_dir=staging_dir)
+                    stream_idx["world_usd"] = str(b_dir / "world.usda")
+                    stream_idx["proxy_usd"] = str(b_dir / "00_tower_shell_proxy.usd")
+                    stream_idx["vertical_cores_usd"] = str(b_dir / "00_tower_vertical_cores.usd")
+                    (staging_dir / "tower_streaming_index.json").write_text(
+                        json.dumps(stream_idx, indent=2), encoding="utf-8"
+                    )
+                    manifest = WorldManifest.load(staging_dir / "world_manifest.json")
+                else:
+                    from sillage.worldgen.indoor_compiler import compile_indoor_world
+
+                    manifest = compile_indoor_world(out_spec, registry=self.registry, output_dir=staging_dir)
                 (staging_dir / "causal_damage_manifest.json").write_text(
                     json.dumps(causal_plan, indent=2), encoding="utf-8"
                 )
@@ -424,10 +535,17 @@ class BranchManager:
                 },
             )
             (staging_dir / "branch_meta.json").write_text(rec.model_dump_json(indent=2), encoding="utf-8")
+            managed_files = sorted(set(_collect_branch_rel_files(staging_dir)) | {_BRANCH_MANAGED_MARKER})
             managed_entries = sorted({p.name for p in staging_dir.iterdir()} | {_BRANCH_MANAGED_MARKER})
             (staging_dir / _BRANCH_MANAGED_MARKER).write_text(
                 json.dumps(
-                    {"branch_id": branch_id, "compile_usd": bool(compile_usd), "managed_entries": managed_entries},
+                    {
+                        "schema_version": 2,
+                        "branch_id": branch_id,
+                        "compile_usd": bool(compile_usd),
+                        "managed_files": managed_files,
+                        "managed_entries": managed_entries,
+                    },
                     indent=2,
                 ),
                 encoding="utf-8",

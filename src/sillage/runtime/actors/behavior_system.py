@@ -161,6 +161,18 @@ class BehaviorEngine:
         self.enabled: bool = False
         self._item_seq: int = 0
         self._spill_seq: int = 0
+        self._door_floor_by_id: dict[str, int] = {}
+        for op in spec.structure.openings:
+            for cid in op.connects:
+                if cid in self.rooms_by_id:
+                    self._door_floor_by_id[op.opening_id] = self.rooms_by_id[cid].floor_index
+                    break
+        self._prop_floor_by_id: dict[str, int] = {
+            p.prop_id: self.rooms_by_id[p.room_id].floor_index
+            for p in spec.props
+            if p.room_id in self.rooms_by_id
+        }
+        self._pending_floor_door_sync: set[str] = set()
         self._load_embedded_config(spec)
 
     def _load_embedded_config(self, spec: WorldSpec) -> None:
@@ -263,22 +275,44 @@ class BehaviorEngine:
         try:
             from pxr import Usd, UsdGeom, UsdPhysics
 
+            from sillage.runtime.stage_paths import find_door_prims
+
             for oid in sorted(self.actuable_door_ids):
-                leaf = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{oid}")
-                hinge = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{oid}_hinge")
+                leaf, hinge = find_door_prims(
+                    stage,
+                    oid,
+                    world_root,
+                    floor_index=self._door_floor_by_id.get(oid),
+                )
                 if not (leaf and leaf.IsValid() and hinge and hinge.IsValid() and hinge.IsA(UsdPhysics.RevoluteJoint)):
                     continue
                 mat = UsdGeom.Xformable(leaf).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
                 yaw_deg = math.degrees(math.atan2(float(mat[0][1]), float(mat[0][0])))
                 closed_deg = float(leaf.GetCustomDataByKey("closed_yaw_deg") or 0.0)
                 ang = ((yaw_deg - closed_deg + 180.0) % 360.0) - 180.0
+                # In stage_only mode (no PhysX stepper), reflect authored angular drive target if leaf is still at 0
+                if abs(ang) < 1e-3 and oid in self.door_angles_deg:
+                    drive = UsdPhysics.DriveAPI.Get(hinge, "angular")
+                    if drive and drive.GetTargetPositionAttr().HasAuthoredValue():
+                        ang = float(drive.GetTargetPositionAttr().Get())
                 measured[oid] = round(ang, 2)
         except Exception:
             return dict(self.door_angles_deg)
         return measured
 
+    def set_door_angle_usd(
+        self,
+        stage: Any,
+        opening_id: str,
+        angle_deg: float,
+        *,
+        world_root: str = "/World",
+    ) -> bool:
+        """Public API to actuate a hinged door across monolithic and streaming per-floor USD stages."""
+        return self._apply_door_usd(stage, world_root, opening_id, angle_deg)
+
     def _apply_door_usd(self, stage: Any, world_root: str, opening_id: str, angle_deg: float) -> bool:
-        """Drive an actuable hinged door. Refuses to fabricate ledger angles if leaf/hinge is missing."""
+        """Drive an actuable hinged door across monolithic and streaming per-floor payloads."""
         if opening_id not in self.actuable_door_ids:
             return False
         clamped = round(max(-105.0, min(105.0, float(angle_deg))), 2)
@@ -288,9 +322,19 @@ class BehaviorEngine:
         try:
             from pxr import UsdPhysics
 
-            leaf = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{opening_id}")
-            joint = stage.GetPrimAtPath(f"{world_root}/Architecture/Door_{opening_id}_hinge")
+            from sillage.runtime.stage_paths import (
+                find_door_prims,
+                has_streaming_floors,
+                is_floor_loaded,
+            )
+
+            fl_idx = self._door_floor_by_id.get(opening_id)
+            leaf, joint = find_door_prims(stage, opening_id, world_root, floor_index=fl_idx)
             if not (leaf and leaf.IsValid() and joint and joint.IsValid() and joint.IsA(UsdPhysics.RevoluteJoint)):
+                if fl_idx is not None and has_streaming_floors(stage, world_root) and not is_floor_loaded(stage, fl_idx, world_root):
+                    self.door_angles_deg[opening_id] = clamped
+                    self._pending_floor_door_sync.add(opening_id)
+                    return True
                 return False
             drive = UsdPhysics.DriveAPI.Get(joint, "angular")
             if not drive:
@@ -300,9 +344,18 @@ class BehaviorEngine:
             drive.GetStiffnessAttr().Set(80.0)
             drive.GetTargetPositionAttr().Set(clamped)
             self.door_angles_deg[opening_id] = clamped
+            self._pending_floor_door_sync.discard(opening_id)
             return True
         except Exception:
             return False
+
+    def sync_loaded_floors_usd(self, stage: Any, world_root: str = "/World") -> None:
+        """Re-apply any deferred door angles onto newly loaded streaming floor payloads."""
+        if stage is None or not self._pending_floor_door_sync:
+            return
+        for oid in list(self._pending_floor_door_sync):
+            if oid in self.door_angles_deg:
+                self._apply_door_usd(stage, world_root, oid, self.door_angles_deg[oid])
 
     def _apply_prop_pose_usd(
         self,
@@ -318,7 +371,14 @@ class BehaviorEngine:
         try:
             from pxr import Gf, UsdGeom, UsdPhysics
 
-            prim = stage.GetPrimAtPath(f"{world_root}/Props/{prop_id}")
+            from sillage.runtime.stage_paths import find_prop_prim
+
+            prim = find_prop_prim(
+                stage,
+                prop_id,
+                world_root,
+                floor_index=self._prop_floor_by_id.get(prop_id),
+            )
             if not prim or not prim.IsValid():
                 return
             z_off = _prop_origin_z_offset(self._props_by_id.get(prop_id), prim)
@@ -362,15 +422,32 @@ class BehaviorEngine:
         except Exception:
             pass
 
-    def _apply_surface_item_usd(self, stage: Any, world_root: str, item: dict[str, Any], visible: bool) -> None:
+    def _apply_surface_item_usd(self, stage: Any, world_root: str, item: dict[str, Any], visible: bool, *, remove: bool = False) -> None:
         if stage is None:
             return
         try:
             from pxr import Gf, UsdGeom
 
-            path = f"{world_root}/Props/{item['prop_id']}"
+            from sillage.runtime.stage_paths import (
+                find_prop_prim,
+                floor_stage_prefix,
+                has_streaming_floors,
+                is_floor_loaded,
+            )
+
+            rm = self.rooms_by_id.get(str(item.get("room_id") or ""))
+            fl_idx = rm.floor_index if rm is not None else None
+            if fl_idx is not None and has_streaming_floors(stage, world_root) and not is_floor_loaded(stage, fl_idx, world_root):
+                return
+            pref = floor_stage_prefix(stage, fl_idx, world_root)
+            path = f"{pref}/Props/{item['prop_id']}"
             prim = stage.GetPrimAtPath(path)
+            if not prim or not prim.IsValid():
+                prim = find_prop_prim(stage, str(item["prop_id"]), world_root, floor_index=fl_idx)
             if visible:
+                props_container = f"{pref}/Props"
+                if not stage.GetPrimAtPath(props_container):
+                    UsdGeom.Xform.Define(stage, props_container)
                 sz = item["size_xyz"]
                 px, py, pz = item["pose_xyz"]
                 yaw_deg = math.degrees(float(item.get("yaw_rad", 0.0)))
@@ -391,7 +468,11 @@ class BehaviorEngine:
                         elif op.GetOpType() == UsdGeom.XformOp.TypeRotateZ:
                             op.Set(yaw_deg)
             elif prim and prim.IsValid():
-                UsdGeom.Imageable(prim).MakeInvisible()
+                if remove and prim.GetName().startswith("live_item_"):
+                    if not stage.RemovePrim(prim.GetPath()):
+                        UsdGeom.Imageable(prim).MakeInvisible()
+                else:
+                    UsdGeom.Imageable(prim).MakeInvisible()
         except Exception:
             pass
 
@@ -554,6 +635,7 @@ class BehaviorEngine:
         spatial_fields: Any = None,
         world_root: str = "/World",
     ) -> list[str]:
+        self.sync_loaded_floors_usd(stage, world_root)
         if not self.enabled:
             return []
         events: list[str] = []
@@ -905,23 +987,36 @@ class BehaviorEngine:
             init_pose = self._initial_prop_poses.get(pid)
             if init_pose is not None:
                 self._apply_prop_pose_usd(stage, world_root, pid, init_pose["xyz"], init_pose["yaw_rad"])
-        # Hide & clean every runtime-spawned live_item_* prim on stage
+        # Remove & clean every runtime-spawned live_item_* prim on stage
         for irec in self.spawned_surface_items.values():
-            self._apply_surface_item_usd(stage, world_root, irec, visible=False)
+            self._apply_surface_item_usd(stage, world_root, irec, visible=False, remove=True)
         if stage is not None:
             try:
                 from pxr import UsdGeom
 
-                props_root = stage.GetPrimAtPath(f"{world_root}/Props")
-                if props_root and props_root.IsValid():
+                from sillage.runtime.stage_paths import (
+                    has_streaming_floors,
+                    iter_loaded_physics_override_roots,
+                    iter_loaded_prop_roots,
+                    normalize_world_root,
+                )
+
+                for props_root in iter_loaded_prop_roots(stage, world_root):
                     for prim in list(props_root.GetChildren()):
                         if prim.GetName().startswith("live_item_"):
-                            UsdGeom.Imageable(prim).MakeInvisible()
-                phys_root = stage.GetPrimAtPath(f"{world_root}/PhysicsOverrides")
-                if phys_root and phys_root.IsValid():
+                            if not stage.RemovePrim(prim.GetPath()):
+                                UsdGeom.Imageable(prim).MakeInvisible()
+                for phys_root in iter_loaded_physics_override_roots(stage, world_root):
                     for prim in list(phys_root.GetChildren()):
                         if prim.GetName().startswith("live_spill_"):
-                            UsdGeom.Imageable(prim).MakeInvisible()
+                            if not stage.RemovePrim(prim.GetPath()):
+                                UsdGeom.Imageable(prim).MakeInvisible()
+                root_n = normalize_world_root(stage, world_root)
+                if has_streaming_floors(stage, root_n):
+                    for top_c in (f"{root_n}/PhysicsOverrides", f"{root_n}/Props"):
+                        c_prim = stage.GetPrimAtPath(top_c)
+                        if c_prim and c_prim.IsValid() and not list(c_prim.GetChildren()):
+                            stage.RemovePrim(top_c)
             except Exception:
                 pass
         # Revert all dynamic spills & friction patches
@@ -1002,9 +1097,10 @@ class BehaviorEngine:
             try:
                 from pxr import UsdGeom
 
-                props_root = stage.GetPrimAtPath(f"{world_root}/Props")
-                if props_root and props_root.IsValid():
-                    for prim in props_root.GetChildren():
+                from sillage.runtime.stage_paths import iter_loaded_prop_roots
+
+                for props_root in iter_loaded_prop_roots(stage, world_root):
+                    for prim in list(props_root.GetChildren()):
                         name = prim.GetName()
                         if name.startswith("live_item_") and name not in self.spawned_surface_items:
                             UsdGeom.Imageable(prim).MakeInvisible()
@@ -1029,10 +1125,11 @@ class BehaviorEngine:
         for rid, fac in self.light_overrides.items():
             self._apply_light(stage, lighting_ctrl, rid, fac)
 
-        # 5. Remove/hide future dynamic spills
+        # 5. Hide & drop future dynamic spills (removed completely from stage on reset_stage)
         if spatial_fields is not None:
             for sid in set(prev_spills) - set(self.dynamic_spills):
-                spatial_fields.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root, remove=True)
+                spatial_fields.clear_dynamic_friction_patch(sid, stage=stage, world_root=world_root, remove=False)
+                spatial_fields.friction_patches.pop(sid, None)
             for sid, srec in self.dynamic_spills.items():
                 if srec.get("active"):
                     spatial_fields.register_dynamic_friction_patch(srec, stage=stage, world_root=world_root)

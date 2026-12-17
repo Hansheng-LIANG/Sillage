@@ -19,6 +19,12 @@ from typing import Any
 import numpy as np
 
 from sillage.runtime.disturbances.spatial_fields import door_conductance
+from sillage.runtime.stage_paths import (
+    floor_stage_prefix,
+    has_streaming_floors,
+    is_floor_loaded,
+    normalize_world_root,
+)
 from sillage.specs.structure import contains, rectangles
 from sillage.specs.world_spec import RoomSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
@@ -78,7 +84,7 @@ class RoomThermalState:
             "soot_exposure": round(self.soot_exposure, 4),
             "sprinkler_active": self.sprinkler_active,
             "ignited": self.ignited,
-            "ignited_at_s": self.ignited_at_s,
+            "ignited_at_s": round(self.ignited_at_s, 3) if self.ignited_at_s is not None else None,
         }
 
 
@@ -194,19 +200,24 @@ class FireThermalEngine:
         """Advance two-zone room thermal, HRR, smoke, soot char & sprinkler dynamics.
 
         Uses exact elapsed-time substepping (zero time dilation at 60 Hz or large steps) and
-        treats zero/non-positive dt as a no-op.
+        treats non-advancing or overlapping intervals as a no-op.
         """
         t_end = float(t_s)
+        if t_end <= self.last_t + 1e-12:
+            return {rid: st.to_dict() for rid, st in self.states.items()}
+
         if dt is None:
             t_prev = self.last_t
-            raw_dt = t_end - t_prev
         else:
-            raw_dt = float(dt)
-            t_prev = t_end - raw_dt
-
-        if raw_dt <= 1e-12:
-            if t_end > self.last_t:
+            dt_f = float(dt)
+            if dt_f <= 1e-12:
                 self.last_t = t_end
+                return {rid: st.to_dict() for rid, st in self.states.items()}
+            t_prev = max(self.last_t, t_end - dt_f)
+
+        raw_dt = t_end - t_prev
+        if raw_dt <= 1e-12:
+            self.last_t = max(self.last_t, t_end)
             return {rid: st.to_dict() for rid, st in self.states.items()}
 
         angles = door_angles_deg or {}
@@ -221,7 +232,7 @@ class FireThermalEngine:
             for st in self.states.values():
                 if st.is_source and sub_t1 >= st.start_time_s and not st.ignited:
                     st.ignited = True
-                    st.ignited_at_s = round(max(sub_t0, st.start_time_s), 3)
+                    st.ignited_at_s = max(sub_t0, st.start_time_s)
 
                 if st.ignited:
                     burn_t0 = max(sub_t0, st.ignited_at_s if st.ignited_at_s is not None else sub_t0)
@@ -293,7 +304,7 @@ class FireThermalEngine:
                 # Secondary ignition if adjacent room hot layer crosses pilot ignition threshold
                 if not st.ignited and st.temp_upper_c >= 240.0:
                     st.ignited = True
-                    st.ignited_at_s = round(sub_t1, 3)
+                    st.ignited_at_s = sub_t1
                     st.peak_hrr_kw = 550.0
 
         self.last_t = t_end
@@ -322,21 +333,78 @@ class FireThermalEngine:
             return round(st.temp_floor_c * (1.0 - w_upper) + st.temp_upper_c * w_upper, 2)
         return AMBIENT_C
 
-    def sync_stage(self, stage: Any, t_s: float) -> dict[str, int]:
+    def sync_stage(
+        self,
+        stage: Any,
+        t_s: float,
+        *,
+        world_root: str = "/World",
+        cleanup: bool = False,
+    ) -> dict[str, int]:
         """Update USD fire glow lights & causal soot-charred wall shaders on a live stage."""
+        if stage is None:
+            return {"fire_lights": 0, "charred_materials": 0}
         from pxr import Gf, UsdGeom, UsdLux
 
+        root = normalize_world_root(world_root)
+        if cleanup:
+            for shader_path, orig in list(self._orig_wall_shaders.items()):
+                sh = stage.GetPrimAtPath(shader_path)
+                if not sh or not sh.IsValid():
+                    continue
+                if "scale" in orig:
+                    sc_attr = sh.GetAttribute("inputs:scale")
+                    if sc_attr and sc_attr.IsValid():
+                        sc_attr.Set(orig["scale"])
+                else:
+                    c_attr = sh.GetAttribute("inputs:diffuseColor")
+                    r_attr = sh.GetAttribute("inputs:roughness")
+                    if c_attr and orig.get("diffuseColor") is not None and not c_attr.HasAuthoredConnections():
+                        c_attr.Set(orig["diffuseColor"])
+                    if r_attr and orig.get("roughness") is not None and not r_attr.HasAuthoredConnections():
+                        r_attr.Set(orig["roughness"])
+            self._orig_wall_shaders.clear()
+            for rid in self.states:
+                for p in (
+                    f"{root}/Disturbances/Lights/FireGlow_{rid}",
+                    f"{root}/Disturbances/FireFX_{rid}",
+                    f"{root}/Materials/FireEmbers_{rid}",
+                ):
+                    if stage.GetPrimAtPath(p).IsValid():
+                        stage.RemovePrim(p)
+            lights_dir = stage.GetPrimAtPath(f"{root}/Disturbances/Lights")
+            if lights_dir and lights_dir.IsValid() and not list(lights_dir.GetChildren()):
+                stage.RemovePrim(f"{root}/Disturbances/Lights")
+            if has_streaming_floors(stage, root):
+                for top_c in (f"{root}/Disturbances", f"{root}/Materials"):
+                    c_prim = stage.GetPrimAtPath(top_c)
+                    if c_prim and c_prim.IsValid() and not list(c_prim.GetChildren()):
+                        stage.RemovePrim(top_c)
+            return {"fire_lights": 0, "charred_materials": 0}
+
+        is_streaming = has_streaming_floors(stage, root)
         fire_lights = 0
         charred_mats = 0
         flicker = 0.82 + 0.28 * math.sin(t_s * 17.3) * math.cos(t_s * 7.1)
 
         for rid, st in self.states.items():
             rm = self.rooms_by_id[rid]
+            lp = f"{root}/Disturbances/Lights/FireGlow_{rid}"
+            fl_root = f"{root}/Disturbances/FireFX_{rid}"
+            if is_streaming and not is_floor_loaded(stage, rm.floor_index, root):
+                lprim = stage.GetPrimAtPath(lp)
+                if lprim and lprim.IsValid():
+                    attr = lprim.GetAttribute("inputs:intensity")
+                    if attr:
+                        attr.Set(0.0)
+                fprim = stage.GetPrimAtPath(fl_root)
+                if fprim and fprim.IsValid():
+                    UsdGeom.Imageable(fprim).MakeInvisible()
+                continue
+
             cx, cy = _room_interior_xy(rm)
 
             # Dynamic flickering fire glow light + emissive ember core in ignited rooms
-            lp = f"/World/Disturbances/Lights/FireGlow_{rid}"
-            fl_root = f"/World/Disturbances/FireFX_{rid}"
             if st.ignited and st.hrr_kw > 20.0:
                 prim = stage.GetPrimAtPath(lp)
                 if not prim or not prim.IsValid():
@@ -358,8 +426,9 @@ class FireThermalEngine:
                     from pxr import Sdf, UsdShade
 
                     UsdGeom.Xform.Define(stage, fl_root)
-                    e_mat = UsdShade.Material.Define(stage, f"/World/Materials/FireEmbers_{rid}")
-                    e_sh = UsdShade.Shader.Define(stage, f"/World/Materials/FireEmbers_{rid}/PreviewSurface")
+                    ember_mat_path = f"{root}/Materials/FireEmbers_{rid}"
+                    e_mat = UsdShade.Material.Define(stage, ember_mat_path)
+                    e_sh = UsdShade.Shader.Define(stage, f"{ember_mat_path}/PreviewSurface")
                     e_sh.CreateIdAttr("UsdPreviewSurface")
                     e_sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.18, 0.04, 0.01))
                     e_sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(2.8, 0.65, 0.06))
@@ -394,9 +463,16 @@ class FireThermalEngine:
                 if fprim and fprim.IsValid():
                     UsdGeom.Imageable(fprim).MakeInvisible()
 
-            # Causal soot/char darkening on room wall material (handles both textured PBR & solid preview shaders)
-            tex_path = f"/World/Materials/Wall_{rid}/DiffuseTexture"
-            wall_path = f"/World/Materials/Wall_{rid}/PreviewSurface"
+            # Causal soot/char darkening on room wall material (handles both monolithic & streaming floor subtrees)
+            fl_prefix = floor_stage_prefix(stage, rm.floor_index, root)
+            tex_path = f"{fl_prefix}/Materials/Wall_{rid}/DiffuseTex"
+            if not stage.GetPrimAtPath(tex_path).IsValid():
+                tex_path = f"{fl_prefix}/Materials/Wall_{rid}/DiffuseTexture"
+            if not stage.GetPrimAtPath(tex_path).IsValid():
+                tex_path = f"{root}/Materials/Wall_{rid}/DiffuseTex"
+            wall_path = f"{fl_prefix}/Materials/Wall_{rid}/PreviewSurface"
+            if not stage.GetPrimAtPath(wall_path).IsValid():
+                wall_path = f"{root}/Materials/Wall_{rid}/PreviewSurface"
             if st.soot_exposure > 0.08:
                 dark = max(0.09, 1.0 - 0.84 * st.soot_exposure)
                 tex_sh = stage.GetPrimAtPath(tex_path)
@@ -548,9 +624,27 @@ class FireThermalEngine:
         return temp_c.astype(np.float32), np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
 
     def snapshot(self) -> dict[str, Any]:
+        """Serialize full double-precision thermal/smoke state (JSON-safe without precision rounding)."""
         return {
-            "last_t": self.last_t,
-            "states": {rid: st.to_dict() for rid, st in self.states.items()},
+            "last_t": float(self.last_t),
+            "states": {
+                rid: {
+                    "is_source": bool(st.is_source),
+                    "peak_hrr_kw": float(st.peak_hrr_kw),
+                    "start_time_s": float(st.start_time_s),
+                    "end_time_s": float(st.end_time_s) if math.isfinite(st.end_time_s) else None,
+                    "sprinkler_enabled": bool(st.sprinkler_enabled),
+                    "hrr_kw": float(st.hrr_kw),
+                    "temp_upper_c": float(st.temp_upper_c),
+                    "temp_floor_c": float(st.temp_floor_c),
+                    "smoke_density": float(st.smoke_density),
+                    "soot_exposure": float(st.soot_exposure),
+                    "sprinkler_active": bool(st.sprinkler_active),
+                    "ignited": bool(st.ignited),
+                    "ignited_at_s": float(st.ignited_at_s) if st.ignited_at_s is not None else None,
+                }
+                for rid, st in self.states.items()
+            },
             "sprinkler_events": list(self.sprinkler_events),
         }
 
@@ -560,6 +654,17 @@ class FireThermalEngine:
         for rid, sdict in data.get("states", {}).items():
             if rid in self.states:
                 st = self.states[rid]
+                if "is_source" in sdict:
+                    st.is_source = bool(sdict["is_source"])
+                if "peak_hrr_kw" in sdict:
+                    st.peak_hrr_kw = float(sdict["peak_hrr_kw"])
+                if "start_time_s" in sdict:
+                    st.start_time_s = float(sdict["start_time_s"])
+                if "end_time_s" in sdict:
+                    raw_end = sdict["end_time_s"]
+                    st.end_time_s = float("inf") if raw_end is None else float(raw_end)
+                if "sprinkler_enabled" in sdict:
+                    st.sprinkler_enabled = bool(sdict["sprinkler_enabled"])
                 st.hrr_kw = float(sdict["hrr_kw"])
                 st.temp_upper_c = float(sdict["temp_upper_c"])
                 st.temp_floor_c = float(sdict["temp_floor_c"])
@@ -567,4 +672,5 @@ class FireThermalEngine:
                 st.soot_exposure = float(sdict["soot_exposure"])
                 st.sprinkler_active = bool(sdict["sprinkler_active"])
                 st.ignited = bool(sdict["ignited"])
-                st.ignited_at_s = sdict.get("ignited_at_s")
+                raw_ig = sdict.get("ignited_at_s")
+                st.ignited_at_s = float(raw_ig) if raw_ig is not None else None

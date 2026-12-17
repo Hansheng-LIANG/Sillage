@@ -60,6 +60,66 @@
           "title": "Elevation Z",
           "type": "number"
         },
+        "initial_yaw_rad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial Yaw Rad"
+        },
+        "transit_zone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Zone"
+        },
+        "transit_facility_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit Facility Id"
+        },
+        "transit_from_floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit From Floor"
+        },
+        "transit_to_floor": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transit To Floor"
+        },
         "home_room_id": {
           "anyOf": [
             {
@@ -235,6 +295,19 @@
           },
           "title": "Spatial Fields",
           "type": "array"
+        },
+        "hazard_dag": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hazard Dag"
         }
       },
       "title": "DisturbanceSpec",
@@ -1393,7 +1466,14 @@
             "surface_friction",
             "smoke_diffusion",
             "window_glare",
-            "room_flicker"
+            "room_flicker",
+            "flood_water",
+            "fire_glow",
+            "power_circuit",
+            "char_decal",
+            "emergency_light",
+            "thermal_fire",
+            "acoustic_source"
           ],
           "title": "Channel",
           "type": "string"
@@ -1600,10 +1680,15 @@
         },
         "num_floors": {
           "default": 1,
-          "maximum": 5,
+          "maximum": 60,
           "minimum": 1,
           "title": "Num Floors",
           "type": "integer"
+        },
+        "streaming_enabled": {
+          "default": false,
+          "title": "Streaming Enabled",
+          "type": "boolean"
         },
         "tags": {
           "items": {

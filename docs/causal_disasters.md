@@ -10,7 +10,7 @@ Sillage never stages post-disaster rubble from scratch. Every disaster world (`L
 
 ## 2. Batched GPU PhysX Settling (`physics_baker.py`)
 
-During Tier 2 baking (`bake_disaster_world`), PhysX releases batches sequentially, settles the stacked debris pile with an extended tail settle window (`4.0 s`), freezes settled / perched / tilted bodies cleanly into `02_interactive_props.usd`, and writes `causal_manifest.json` linking every original prop ID from `L1` and `L2` to its post-disaster resting floor, displacement, tilt angle, and occlusion state.
+During Tier 2 baking (`bake_causal_world`), PhysX releases batches sequentially, settles the stacked debris pile with an extended tail settle window (`4.0 s`), freezes settled / perched / tilted bodies cleanly into `02_interactive_props.usd`, and writes `causal_damage_manifest.json` linking every original prop ID from `L1` and `L2` to its post-disaster resting floor, displacement, tilt angle, and occlusion state.
 
 ## 3. OBB-Slice Under-Slab Void Pocket Recovery (`traversability3d.py`)
 

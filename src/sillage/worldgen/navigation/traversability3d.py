@@ -834,3 +834,135 @@ def analyze_multifloor_connectivity(
         "working_elevators": working_elevators,
         "faulted_elevators": faulted_elevators,
     }
+
+
+def compute_safe_spawns_for_room(
+    spec: WorldSpec,
+    room: RoomSpec,
+    floor_objs: list[ObjectGroundTruth] | None = None,
+    *,
+    clearance_radius_m: float = 0.24,
+    max_spawns: int = 3,
+) -> list[tuple[float, float, float]]:
+    """Find floor-supported, cutout-free, furniture-free interior spawn coordinates `(x, y, z)` for `room`.
+
+    Excludes:
+      - Outside of `outline(room)` (concave / L-shaped notches);
+      - All incoming/explicit floor cutouts (`room_floor_cutouts(spec, room)`);
+      - Outgoing stair footprints (`tr.from_room == room.room_id`);
+      - Compiled room props/obstacles via `classify_point_3d`.
+    Returns `[]` when no physically supported clear point exists in `room`.
+    """
+    from sillage.specs.structure import rectangles
+
+    poly = outline(room)
+    cutouts = list(room_floor_cutouts(spec, room))
+    # Also exclude outgoing stair flight footprints so ground-floor stairwells spawn on the flat landing, not under steps
+    for tr in spec.structure.elevation_transitions:
+        if tr.from_room == room.room_id:
+            if tr.floor_cutout_xy is not None:
+                (cx0, cy0), (cx1, cy1) = tr.floor_cutout_xy
+                cutouts.append(((float(cx0), float(cy0)), (float(cx1), float(cy1))))
+            else:
+                pad = float(tr.width_m) * 0.5 + 0.15
+                sx0 = min(float(tr.start_xy[0]), float(tr.end_xy[0])) - pad
+                sx1 = max(float(tr.start_xy[0]), float(tr.end_xy[0])) + pad
+                sy0 = min(float(tr.start_xy[1]), float(tr.end_xy[1])) - pad
+                sy1 = max(float(tr.start_xy[1]), float(tr.end_xy[1])) + pad
+                cutouts.append(((sx0, sy0), (sx1, sy1)))
+
+    def _in_any_excluded(px: float, py: float, margin: float) -> bool:
+        for (ax0, ay0), (ax1, ay1) in cutouts:
+            if (ax0 - margin) <= px <= (ax1 + margin) and (ay0 - margin) <= py <= (ay1 + margin):
+                return True
+        return False
+
+    # Decompose room polygon minus cutouts/stairs into supported floor rectangles
+    xs = sorted(
+        {round(float(px), 4) for px, _ in poly}
+        | {round(v, 4) for (x0, _), (x1, _) in cutouts for v in (x0, x1)}
+    )
+    ys = sorted(
+        {round(float(py), 4) for _, py in poly}
+        | {round(v, 4) for (_, y0), (_, y1) in cutouts for v in (y0, y1)}
+    )
+    supported_rects: list[tuple[tuple[float, float], tuple[float, float]]] = []
+    for j in range(len(ys) - 1):
+        ya, yb = ys[j], ys[j + 1]
+        if yb - ya < 0.32:
+            continue
+        ym = 0.5 * (ya + yb)
+        run_s: float | None = None
+        run_e: float | None = None
+        for i in range(len(xs) - 1):
+            xa, xb = xs[i], xs[i + 1]
+            if xb - xa < 1e-4:
+                continue
+            xm = 0.5 * (xa + xb)
+            if contains(poly, xm, ym) and not _in_any_excluded(xm, ym, 0.0):
+                if run_s is None:
+                    run_s = xa
+                run_e = xb
+            else:
+                if run_s is not None and run_e is not None and (run_e - run_s) >= 0.32:
+                    supported_rects.append(((run_s, ya), (run_e, yb)))
+                run_s = run_e = None
+        if run_s is not None and run_e is not None and (run_e - run_s) >= 0.32:
+            supported_rects.append(((run_s, ya), (run_e, yb)))
+
+    if not supported_rects:
+        # Fallback to raw polygon cells only if no cutouts cover them
+        supported_rects = [
+            rc
+            for rc in rectangles(poly)
+            if (rc[1][0] - rc[0][0]) >= 0.30
+            and (rc[1][1] - rc[0][1]) >= 0.30
+            and not _in_any_excluded(0.5 * (rc[0][0] + rc[1][0]), 0.5 * (rc[0][1] + rc[1][1]), 0.05)
+        ]
+    if not supported_rects:
+        return []
+
+    supported_rects.sort(key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]), reverse=True)
+    candidates: list[tuple[float, float]] = []
+    for (rx0, ry0), (rx1, ry1) in supported_rects:
+        cx_r, cy_r = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+        if contains(poly, cx_r, cy_r) and not _in_any_excluded(cx_r, cy_r, 0.14):
+            candidates.append((cx_r, cy_r))
+        pad_x = min(0.28, 0.35 * (rx1 - rx0))
+        pad_y = min(0.28, 0.35 * (ry1 - ry0))
+        step = 0.38
+        gx = rx0 + pad_x
+        while gx <= rx1 - pad_x + 1e-6:
+            gy = ry0 + pad_y
+            while gy <= ry1 - pad_y + 1e-6:
+                if contains(poly, gx, gy) and not _in_any_excluded(gx, gy, 0.14):
+                    candidates.append((gx, gy))
+                gy += step
+            gx += step
+
+    fz = float(room.elevation_z)
+    ceil_z = fz + float(room.ceiling_height)
+    objs = [
+        o for o in (floor_objs or [])
+        if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_z
+    ]
+
+    for rad, allowed_tiers in (
+        (clearance_radius_m, ("clear",)),
+        (0.14, ("clear", "step_over", "low_clearance")),
+    ):
+        chosen: list[tuple[float, float, float]] = []
+        for cx, cy in candidates:
+            if point_in_floor_cutout(spec, room, cx, cy, margin_m=min(rad, 0.12)):
+                continue
+            if objs:
+                tier, _, hr = classify_point_3d(cx, cy, fz, objs, radius_m=rad)
+                if tier not in allowed_tiers or hr < 0.55:
+                    continue
+            if all(math.hypot(cx - px, cy - py) >= 0.55 for px, py, _ in chosen):
+                chosen.append((round(cx, 3), round(cy, 3), round(fz, 3)))
+                if len(chosen) >= max_spawns:
+                    return chosen
+        if chosen:
+            return chosen
+    return []

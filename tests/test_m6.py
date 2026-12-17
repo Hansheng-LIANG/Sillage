@@ -10,7 +10,7 @@ import yaml
 
 from sillage.assets.profiles import CATEGORY_PROFILES, resolve_asset_profile
 from sillage.assets.specialty import SpecialtyAssetResolver, load_specialty_catalog
-from sillage.queries.offline import OfflineWorldQuery, diff_worlds
+from sillage.queries.offline import diff_worlds
 from sillage.runtime.actors.routines import populate_routine_actors
 from sillage.runtime.disturbances.spatial import (
     DEFAULT_SPATIAL_DISTURBANCE_RECIPE,
@@ -22,8 +22,6 @@ from sillage.verification.scale_qa import generate_m6_filterable_gallery
 from sillage.worldgen.compiler.geometry import subtract_cutouts_xy
 from sillage.worldgen.damage.causal_planner import DisasterEventSpec, plan_causal_disaster
 from sillage.worldgen.modular import assemble_building, build_modular_world, diversity_metrics
-from sillage.worldgen.modular.assembler import TOPOLOGIES
-from sillage.worldgen.navigation.traversability3d import analyze_multifloor_connectivity
 from sillage.worldgen.templates.residence import apply_furnishing_delta, furnishing_delta
 
 

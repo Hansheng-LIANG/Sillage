@@ -14,7 +14,7 @@ import pytest
 
 from sillage.assets.registry import AssetRegistry
 from sillage.cli import _offline_manifest_from_spec, main as cli_main
-from sillage.queries.offline import OfflineWorldQuery, diff_lifecycle
+from sillage.queries.offline import OfflineWorldQuery
 from sillage.runtime.actors.behavior_system import (
     BehaviorEngine,
     attach_simlife_behaviors,
@@ -22,7 +22,6 @@ from sillage.runtime.actors.behavior_system import (
     run_offline_simlife,
 )
 from sillage.runtime.world_env import WorldEnv
-from sillage.runtime.world_state import WorldState
 from sillage.specs.manifest import ObjectGroundTruth
 from sillage.verification.truth_audit import (
     audit_l4_against_usd,

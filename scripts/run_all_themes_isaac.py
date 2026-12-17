@@ -1,4 +1,4 @@
-"""M8 Full 6-Theme Parity Build, GPU PhysX/RTX Verification, and Report Runner (4090-3).
+"""Full 6-Theme Parity Build, GPU PhysX/RTX Verification, and Report Runner.
 
 Verifies all 6 building themes (hospital_clinic, office_lab, dorm_apartment,
 warehouse_factory, retail_mall, hotel_residence) against the M7 hospital standard:
@@ -373,7 +373,6 @@ def run_verify_theme(
         import omni.replicator.core as rep
         from pxr import Usd, UsdGeom, UsdPhysics
 
-        from sillage.assets.registry import AssetRegistry
         from sillage.queries.offline import diff_lifecycle
         from sillage.runtime.actors.behavior_system import export_snapshot_as_world_spec
         from sillage.runtime.embodiments.base import CameraPoseCommand
@@ -589,14 +588,6 @@ def run_verify_theme(
                 ),
                 default=0.0,
             )
-
-            final_actors = {
-                aid: {
-                    "x": st.x, "y": st.y, "z": st.z,
-                    "yaw_rad": st.yaw_rad, "activity": st.activity,
-                }
-                for aid, st in env2.engine.actors._states.items()
-            }
         finally:
             try:
                 if rp2 is not None:
@@ -906,7 +897,6 @@ def run_report(out_root: Path, themes: list[str]) -> None:
     build_raw = json.loads(build_all_path.read_text(encoding="utf-8"))
     expected_batch_id = build_raw.get("batch_id") if isinstance(build_raw, dict) and "themes" in build_raw else None
     expected_proc_only = build_raw.get("procedural_only") if isinstance(build_raw, dict) and "themes" in build_raw else None
-    build_all = build_raw["themes"] if isinstance(build_raw, dict) and "themes" in build_raw else build_raw
 
     rows: dict[str, Any] = {}
     errors: list[str] = []

@@ -37,6 +37,7 @@ class ActorManager:
     def __init__(self, spec: WorldSpec) -> None:
         self.actors: list[ActorSpec] = list(spec.actors)
         self.grids = {}
+        self._stage: Any = None
         self.telemetry = {}
         room_zs = sorted({float(r.elevation_z) for r in spec.structure.rooms})
         self._floor_zs = room_zs or sorted({float(a.elevation_z) for a in self.actors})
@@ -87,6 +88,15 @@ class ActorManager:
     def _grid_for(self, z: float):
         if z in self.grids:
             return self.grids[z]
+        if self._stage is not None:
+            from sillage.runtime.stage_paths import is_floor_loaded, normalize_world_root
+
+            target_z = min(self._floor_zs, key=lambda fz: abs(fz - z)) if self._floor_zs else z
+            fl = self._floor_for_z(target_z)
+            root = normalize_world_root(self._stage)
+            if is_floor_loaded(self._stage, fl, root):
+                self.grids[target_z] = Grid(self._stage, target_z, ignore_doors=self._grid_ignore_doors)
+                return self.grids[target_z]
         nearest = min(self.grids.keys(), key=lambda fz: abs(fz - z))
         return self.grids[nearest]
 
@@ -111,12 +121,19 @@ class ActorManager:
 
     def attach_stage(self, stage: Any) -> int:
         """Bind omni.anim.people Biped_Setup AnimationGraph to all pedestrians on stage."""
-        zs = list(self._floor_zs)
-        self.grids = {
-            z: Grid(stage, z, ignore_doors=self._grid_ignore_doors)
-            for z in zs
-        }
-        return self.anim_manager.attach_to_stage(stage) if self.actors else 0
+        self._stage = stage
+        if stage is None or not self.actors:
+            self.grids = {}
+            return 0
+        from sillage.runtime.stage_paths import is_floor_loaded, normalize_world_root
+
+        root = normalize_world_root(stage)
+        self.grids = {}
+        for z in self._floor_zs:
+            fl = self._floor_for_z(z)
+            if is_floor_loaded(stage, fl, root):
+                self.grids[z] = Grid(stage, z, ignore_doors=self._grid_ignore_doors)
+        return self.anim_manager.attach_to_stage(stage)
 
     def step_actors(
         self,
@@ -126,27 +143,39 @@ class ActorManager:
         robot_vel_xy: tuple[float, float] | None = None,
         elevators: Any = None,
     ) -> list[str]:
+        if stage is None or not self.actors:
+            return []
         from pxr import Gf, UsdGeom
+
+        from sillage.runtime.stage_paths import (
+            find_door_prims,
+            find_prop_prim,
+            has_streaming_floors,
+            normalize_world_root,
+        )
 
         events: list[str] = []
         obstacles = []
+        root = normalize_world_root(stage)
+        is_streaming = has_streaming_floors(stage, root)
         if self.live_obstacles:
             from pxr import Usd
 
             cache = UsdGeom.BBoxCache(
                 Usd.TimeCode.Default(), ["default", "proxy", "render"]
             )
-            root = (
-                "/World/CompiledWorld"
-                if stage.GetPrimAtPath("/World/CompiledWorld")
-                else "/World"
-            )
             for name in self.live_obstacles:
-                path = (
-                    root + ("/Architecture/" if name in self.automatic else "/") + name
-                )
-                prim = stage.GetPrimAtPath(path)
-                if not prim:
+                if name in self.automatic:
+                    oid = name[len("Door_") :] if name.startswith("Door_") else name
+                    prim, _ = find_door_prims(stage, oid, root)
+                elif name.startswith("Props/"):
+                    prim = find_prop_prim(stage, name[len("Props/") :], root)
+                else:
+                    prim = stage.GetPrimAtPath(f"{root}/{name}")
+                if not prim or not prim.IsValid():
+                    if is_streaming:
+                        continue
+                    path = root + ("/Architecture/" if name in self.automatic else "/") + name
                     raise KeyError(path)
                 obstacles.append(cache.ComputeWorldBound(prim).ComputeAlignedRange())
         goals = self.portals.goals(self.actors, self._states, self.grids, sim_time_s)
@@ -158,9 +187,10 @@ class ActorManager:
             dt = max(0.0, min(0.10, sim_time_s - st.last_t))
             st.last_t = sim_time_s
 
-            prim = stage.GetPrimAtPath(f"/World/CompiledWorld/Actors/{actor.actor_id}")
-            if not prim or not prim.IsValid():
-                prim = stage.GetPrimAtPath(f"/World/Actors/{actor.actor_id}")
+            prim = stage.GetPrimAtPath(f"{root}/Actors/{actor.actor_id}")
+            if (not prim or not prim.IsValid()) and is_streaming:
+                fl_act = self._floor_for_z(st.z)
+                prim = stage.GetPrimAtPath(f"{root}/Floors/Floor_{fl_act:02d}/Actors/{actor.actor_id}")
             if not prim or not prim.IsValid():
                 continue
 

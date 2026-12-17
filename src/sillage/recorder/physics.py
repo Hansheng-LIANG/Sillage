@@ -35,6 +35,6 @@ class PhysicsSample(RecorderTerm):
 class PhysicsRecorderCfg(RecorderManagerBaseCfg):
     dataset_export_mode: DatasetExportMode = DatasetExportMode.EXPORT_NONE
     dataset_export_dir_path: str = os.path.join(
-        os.environ.get("DATA_INFRA_ROOT", "."), "runs", "m3"
+        os.environ.get("SILLAGE_OUTPUT_DIR", "."), "runs", "m3"
     )
     state: RecorderTermCfg = RecorderTermCfg(class_type=PhysicsSample)

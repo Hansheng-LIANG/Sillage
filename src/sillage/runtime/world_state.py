@@ -6,6 +6,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from pxr import Usd, UsdPhysics, UsdGeom, Gf
 
+from sillage.runtime.stage_paths import has_streaming_floors
+
 
 def has_gpu_tensor_backend(env) -> bool:
     adapter = getattr(env, "adapter", None)
@@ -81,7 +83,9 @@ def write_bodies(env, transforms):
             view.set_velocities(tensor("velocity"), ids)
         else:
             p = env.stage.GetPrimAtPath(path)
-            if not p:
+            if not p or not p.IsValid():
+                if has_streaming_floors(env.stage, world_root_path(env)) and "/Floors/Floor_" in path:
+                    continue
                 raise KeyError(path)
             UsdGeom.Xformable(p).MakeMatrixXform().Set(
                 Gf.Matrix4d(*sum(state["matrix"], []))
@@ -140,8 +144,29 @@ class WorldState:
 
     @classmethod
     def capture(cls, env):
+        scenario_eids = {e.event_id for e in env.scenario.events}
+        dynamic_events = {
+            eid: ev.model_dump(mode="json")
+            for eid, ev in env.scheduler.events.items()
+            if eid not in scenario_eids
+        }
+        smoke_zones_snap = [
+            {
+                **z.model_dump(mode="json"),
+                "_base_density": getattr(z, "_base_density", None),
+            }
+            for z in env.engine.smoke.zones
+        ]
+        lens_occ_snap = [
+            z.model_dump(mode="json") for z in env.engine.occlusion.lens_occlusions
+        ]
         events = dict(
             overrides=env.scheduler.overrides(),
+            dynamic_events=dynamic_events,
+            intervention_seq=int(getattr(env, "_intervention_seq", 0)),
+            curriculum_severity=float(getattr(env, "_curriculum_severity", 0.0)),
+            smoke_zones=smoke_zones_snap,
+            lens_occlusions=lens_occ_snap,
             finished=sorted(env.scheduler.finished),
             pending=sorted(env.scheduler.pending),
             rng=env.scheduler.rng.getstate(),
@@ -159,6 +184,9 @@ class WorldState:
             lighting_overrides=deepcopy(env.engine.lighting.overrides),
             fire_thermal=deepcopy(env.engine.fire_thermal.snapshot()) if getattr(env.engine, "fire_thermal", None) is not None else None,
             flood_hydro=deepcopy(env.engine.flood_hydro.snapshot()) if getattr(env.engine, "flood_hydro", None) is not None else None,
+            fired_seismic_nodes=sorted(getattr(env.engine, "_fired_seismic_nodes", ())),
+            seismic_execution_log=deepcopy(getattr(env.engine, "seismic_execution_log", [])),
+            sprinkler_patch_ids=sorted(getattr(env.engine, "_sprinkler_patch_ids", ())),
         )
         mounted = getattr(env, "agents", None) or {}
         agent_snaps = {k: a.snapshot() for k, a in mounted.items()} if mounted else None
@@ -241,15 +269,76 @@ class WorldState:
 
         if has_gpu_tensor_backend(env) and hasattr(env.engine.physics, "clear_all"):
             env.engine.physics.clear_all(env.adapter.robot, env.adapter.device)
+        w_root = world_root_path(env)
         env.clock.tick = self.tick
-        env.scheduler.resume(
-            self.events.get("overrides", {}),
-            env.apply_event,
-            max(0, self.tick - 1) / self.hz,
-        )
-        env.engine.lighting.step_usd(env.stage, max(0, self.tick - 1) / self.hz)
+
+        # 1. Undo any currently active post-snapshot effects and restore dynamic intervene() specs first
+        env.scheduler.clear_effects()
+        from sillage.specs.scenario import EventSpec
+        from sillage.specs.world_spec import OcclusionSpec, SmokeDustZoneSpec
+
+        env.scheduler.events = {e.event_id: e for e in env.scenario.events}
+        for eid, edata in (self.events.get("dynamic_events") or {}).items():
+            env.scheduler.events[eid] = EventSpec.model_validate(edata)
+        if "intervention_seq" in self.events:
+            env._intervention_seq = int(self.events["intervention_seq"])
+        if "curriculum_severity" in self.events:
+            env._curriculum_severity = float(self.events["curriculum_severity"])
+
+        # Determine targets owned by active/retained scheduler callbacks so we don't clobber undo baselines
+        saved_ov = self.events.get("overrides", {})
+        sched_smoke_targets: set[str] = set()
+        sched_smudge_targets: set[str] = set()
+        for status_k in ("retained", "active"):
+            for key, _end in saved_ov.get(status_k, ()):
+                ev_obj = env.scheduler.events.get(key)
+                if ev_obj is not None:
+                    if ev_obj.action == "smoke":
+                        sched_smoke_targets.add(ev_obj.target)
+                    elif ev_obj.action == "smudge":
+                        sched_smudge_targets.add(ev_obj.target)
+
+        if "smoke_zones" in self.events and self.events["smoke_zones"] is not None:
+            existing_by_id = {z.zone_id: z for z in env.engine.smoke.zones}
+            restored_zones = []
+            for zraw in self.events["smoke_zones"]:
+                zcopy = dict(zraw)
+                base_d = zcopy.pop("_base_density", None)
+                zid = str(zcopy["zone_id"])
+                if zid in sched_smoke_targets and zid in existing_by_id:
+                    zobj = existing_by_id[zid]
+                else:
+                    zobj = SmokeDustZoneSpec.model_validate(zcopy)
+                if base_d is not None:
+                    setattr(zobj, "_base_density", float(base_d))
+                restored_zones.append(zobj)
+            env.engine.smoke.zones = restored_zones
+
+        if "lens_occlusions" in self.events and self.events["lens_occlusions"] is not None:
+            existing_occ = {z.occlusion_id: z for z in env.engine.occlusion.lens_occlusions}
+            restored_occ = []
+            for oraw in self.events["lens_occlusions"]:
+                oid = str(oraw["occlusion_id"])
+                if oid in sched_smudge_targets and oid in existing_occ:
+                    restored_occ.append(existing_occ[oid])
+                else:
+                    restored_occ.append(OcclusionSpec.model_validate(oraw))
+            env.engine.occlusion.lens_occlusions = restored_occ
+            env.engine.occlusion._smudge_mask = None
+
+        # 2. Restore engine subsystems BEFORE scheduler.resume() so active callbacks bind against restored state
+        skip_keys = {
+            "overrides",
+            "dynamic_events",
+            "intervention_seq",
+            "curriculum_severity",
+            "smoke_zones",
+            "lens_occlusions",
+            "actor_telemetry",
+            "door_measured_angles_deg",
+        }
         for key, value in self.events.items():
-            if key in ("overrides", "actor_telemetry", "door_measured_angles_deg"):
+            if key in skip_keys:
                 continue
             if key == "rng":
                 env.scheduler.rng.setstate((value[0], tuple(value[1]), value[2]))
@@ -260,29 +349,37 @@ class WorldState:
             elif key == "previous":
                 env.engine.physics.previous = set(value)
             elif key == "elevators":
-                env.engine.elevators.restore(value, env.stage, world_root=world_root_path(env))
+                env.engine.elevators.restore(value, env.stage, world_root=w_root)
             elif key == "behaviors":
                 env.engine.behaviors.restore(
                     value,
                     env.stage,
                     lighting_ctrl=env.engine.lighting,
                     spatial_fields=env.engine.spatial_fields,
-                    world_root=world_root_path(env),
+                    world_root=w_root,
                 )
             elif key == "spatial_fields":
-                env.engine.spatial_fields.restore(value, env.stage, world_root=world_root_path(env))
+                env.engine.spatial_fields.restore(value, env.stage, world_root=w_root)
+            elif key == "sprinkler_patch_ids":
+                env.engine._sprinkler_patch_ids = set(value or ())
             elif key == "fire_thermal":
                 if value is not None and getattr(env.engine, "fire_thermal", None) is not None:
                     env.engine.fire_thermal.restore(value)
-                    env.engine._sync_fire_to_smoke_and_fields()
+                    env.engine._sync_fire_to_smoke_and_fields(stage=env.stage, world_root=w_root)
                     if env.stage is not None:
-                        env.engine.fire_thermal.sync_stage(env.stage, float(value.get("last_t", 0.0)))
+                        env.engine.fire_thermal.sync_stage(
+                            env.stage, float(value.get("last_t", 0.0)), world_root=w_root
+                        )
             elif key == "flood_hydro":
                 if value is not None and getattr(env.engine, "flood_hydro", None) is not None:
                     env.engine.flood_hydro.restore(value)
                     env.engine._sync_flood_to_spatial_fields()
                     if env.stage is not None:
-                        env.engine.flood_hydro.sync_water_meshes(env.stage)
+                        env.engine.flood_hydro.sync_water_meshes(env.stage, world_root=w_root)
+            elif key == "fired_seismic_nodes":
+                env.engine._fired_seismic_nodes = set(value or ())
+            elif key == "seismic_execution_log":
+                env.engine.seismic_execution_log = deepcopy(value or [])
             elif key == "lighting_overrides":
                 prev_light_keys = set(env.engine.lighting.overrides.keys())
                 env.engine.lighting.overrides = deepcopy(value)
@@ -296,16 +393,41 @@ class WorldState:
                 setattr(env.scheduler, key, set(value))
             else:
                 setattr(env.scheduler, key, deepcopy(value))
+
+        # 3. Resume active/retained scheduler effects (doors, lights, smoke, forces, smudges)
+        env.scheduler.resume(
+            saved_ov,
+            env.apply_event,
+            max(0, self.tick - 1) / self.hz,
+        )
+        env.engine.lighting.step_usd(env.stage, max(0, self.tick - 1) / self.hz)
         write_bodies(env, self.transforms)
         manager = env.engine.actors
         manager._states = {key: _ActorState(**row) for key, row in self.actors.items()}
         manager.telemetry = deepcopy(self.events.get("actor_telemetry", {}))
         import math
 
+        from sillage.runtime.stage_paths import find_actor_prim
+
         root = world_root_path(env)
+        floor_elev_map: dict[int, float] = {}
+        for r in env.spec.structure.rooms:
+            floor_elev_map.setdefault(r.floor_index, float(r.elevation_z))
+        actor_floor = {
+            a.actor_id: next(
+                (r.floor_index for r in env.spec.structure.rooms if r.room_id == a.home_room_id),
+                a.floor_index,
+            )
+            for a in env.spec.actors
+        }
         for name, state in manager._states.items():
-            prim = env.stage.GetPrimAtPath(root + "/Actors/" + name)
-            if prim:
+            fl_hint = actor_floor.get(name, 0)
+            if floor_elev_map:
+                nearest_fl = min(floor_elev_map, key=lambda fl: abs(floor_elev_map[fl] - float(state.z)))
+                if abs(floor_elev_map[nearest_fl] - float(state.z)) <= 0.65:
+                    fl_hint = nearest_fl
+            prim = find_actor_prim(env.stage, name, root, floor_index=fl_hint)
+            if prim and prim.IsValid():
                 prim.GetAttribute("xformOp:translate").Set(
                     Gf.Vec3d(state.x, state.y, state.z)
                 )
@@ -388,7 +510,12 @@ class BodyRecorder:
 
             poses = []
             vels = []
-            for prim in self.prims.values():
+            for path_k, prim_ref in list(self.prims.items()):
+                prim = self.env.stage.GetPrimAtPath(path_k) if self.env.stage is not None else prim_ref
+                if not prim or not prim.IsValid():
+                    poses.append([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+                    vels.append([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+                    continue
                 mat = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(0)
                 t = mat.ExtractTranslation()
                 q = mat.ExtractRotationQuat()

@@ -157,8 +157,8 @@ def build_skyscraper(
     # Low-Zone Bank (0..mid_top): X=[11.4..13.6], High-Zone Express Bank (0 + refuge + crown): X=[14.4..16.6]
     elev_low_bounds = ((11.4, corr_y1), (13.6, round(corr_y1 + 2.3, 3)))
     elev_high_bounds = ((14.4, corr_y1), (16.6, round(corr_y1 + 2.3, 3)))
-    stair_w_cut = ((5.3, round(corr_y1 + 0.3, 3)), (8.3, round(corr_y1 + 4.5, 3)))
-    stair_e_cut = ((19.7, round(corr_y1 + 0.3, 3)), (22.7, round(corr_y1 + 4.5, 3)))
+    stair_w_cut = ((5.3, round(corr_y1 + 1.15, 3)), (8.05, round(corr_y1 + 4.65, 3)))
+    stair_e_cut = ((19.7, round(corr_y1 + 1.15, 3)), (22.45, round(corr_y1 + 4.65, 3)))
 
     z_cursor = 0.0
     floor_elevations: list[float] = []
@@ -338,7 +338,7 @@ def build_skyscraper(
                 to_room=f"stair_{stag}_f{fl + 1:02d}",
                 start_xy=(round(scut[0][0] + 0.55, 3), scut[0][1]),
                 end_xy=(round(scut[1][0] - 0.55, 3), scut[0][1]),
-                width_m=1.15,
+                width_m=1.05,
                 step_height_m=step_h,
                 num_steps=n_steps,
                 stair_shape="U_landing",

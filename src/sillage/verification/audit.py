@@ -74,33 +74,44 @@ def architecture(stage, spec):
     def box(p):
         return cache.ComputeWorldBound(p).ComputeAlignedRange()
 
+    from sillage.runtime.stage_paths import (
+        find_door_prims,
+        floor_stage_prefix,
+        has_streaming_floors,
+        is_floor_loaded,
+    )
+
     failures = []
-    if len(stage.GetRootLayer().subLayerPaths) != 5:
+    is_streaming = has_streaming_floors(stage)
+    if is_streaming:
+        if len(stage.GetRootLayer().subLayerPaths) < 2:
+            failures.append("layer stack")
+    elif len(stage.GetRootLayer().subLayerPaths) != 5:
         failures.append("layer stack")
     walls = []
+    rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
     for room in spec.structure.rooms:
-        prim = stage.GetPrimAtPath(f"/World/Architecture/Room_{room.room_id}")
+        if is_streaming and not is_floor_loaded(stage, room.floor_index):
+            continue
+        pref = floor_stage_prefix(stage, room.floor_index) if is_streaming else "/World"
+        prim = stage.GetPrimAtPath(f"{pref}/Architecture/Room_{room.room_id}")
         if not prim:
             failures.append(room.room_id)
             continue
         walls.extend(
             box(p) for p in prim.GetChildren() if p.GetName().startswith("Wall_")
         )
-        floors = [box(p) for p in colliders(prim) if "/Floor" in str(p.GetPath())]
+        floors = [
+            box(p)
+            for p in colliders(prim)
+            if f"/Room_{room.room_id}/Floor" in str(p.GetPath())
+        ]
         area = abs(sum(x * v - y * u for (x, y), (u, v) in edges(outline(room)))) / 2
         from sillage.specs.structure import rectangles
         from sillage.worldgen.compiler.geometry import subtract_cutouts_xy
+        from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
-        cut_rects = []
-        for tr in spec.structure.elevation_transitions:
-            if tr.to_room == room.room_id and tr.floor_cutout_xy:
-                cut_rects.append(tr.floor_cutout_xy)
-        for fc in room.attributes.get("floor_cutouts", []):
-            b = fc["bounds_xy"] if isinstance(fc, dict) else fc
-            cut_rects.append(((float(b[0][0]), float(b[0][1])), (float(b[1][0]), float(b[1][1]))))
-        if room.attributes.get("damage", {}).get("floor_hole"):
-            b = room.attributes["damage"]["floor_hole"]
-            cut_rects.append(((float(b[0][0]), float(b[0][1])), (float(b[1][0]), float(b[1][1]))))
+        cut_rects = list(room_floor_cutouts(spec, room))
         if cut_rects:
             parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
             area = sum(
@@ -116,17 +127,24 @@ def architecture(stage, spec):
         ):
             failures.append(room.room_id + "/floor")
     for op in spec.structure.openings:
-        z = next(
-            r.elevation_z for r in spec.structure.rooms if r.room_id in op.connects
-        )
+        op_rooms = [rooms_by_id[c] for c in op.connects if c in rooms_by_id]
+        if not op_rooms:
+            continue
+        if is_streaming and not any(is_floor_loaded(stage, r.floor_index) for r in op_rooms):
+            continue
+        z = op_rooms[0].elevation_z
         if any(w.Contains((*op.center_xy, z + 1.1)) for w in walls):
             failures.append(op.opening_id + "/blocked")
-        if op.door_mode == "closed_pushable" and not stage.GetPrimAtPath(
-            f"/World/Architecture/Door_{op.opening_id}_hinge"
-        ):
-            failures.append(op.opening_id + "/hinge")
+        if op.door_mode == "closed_pushable":
+            _, hinge = find_door_prims(stage, op.opening_id, "/World", floor_index=op_rooms[0].floor_index)
+            if not hinge:
+                failures.append(op.opening_id + "/hinge")
     for tr in spec.structure.elevation_transitions:
-        p = stage.GetPrimAtPath("/World/Architecture/Transition_" + tr.transition_id)
+        from_rm = rooms_by_id.get(tr.from_room)
+        if is_streaming and from_rm is not None and not is_floor_loaded(stage, from_rm.floor_index):
+            continue
+        pref = floor_stage_prefix(stage, from_rm.floor_index) if (is_streaming and from_rm is not None) else "/World"
+        p = stage.GetPrimAtPath(f"{pref}/Architecture/Transition_{tr.transition_id}")
         if not p or len(list(colliders(p))) < (
             1 if tr.kind == "ramp" else tr.num_steps
         ):

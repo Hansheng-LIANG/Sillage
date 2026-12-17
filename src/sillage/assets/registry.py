@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import random
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -398,7 +397,10 @@ class AssetRegistry:
         entries.extend(_scan_isaac_people(root / "assets" / "isaac_5.1.0" / "Assets" / "Isaac" / "5.1"))
         entries.extend(_scan_isaac_people_animations(root / "assets" / "isaac_5.1.0" / "Assets" / "Isaac" / "5.1"))
         entries.extend(_scan_isaac_props(root / "assets" / "isaac_5.1.0" / "Assets" / "Isaac" / "5.1"))
-        entries.extend(_scan_polyhaven(root / "assets_raw" / "env_assets"))
+        poly_root = root / "assets_raw" / "env_assets"
+        if not poly_root.exists() and (root / "env_assets").exists():
+            poly_root = root / "env_assets"
+        entries.extend(_scan_polyhaven(poly_root))
         entries.extend(_scan_openvdb(root / "assets" / "openvdb"))
         entries.extend(_scan_ingested_assets(root / "assets" / "gen3d", "gen3d"))
         entries.extend(_scan_ingested_assets(root / "assets" / "procedural", "procedural"))

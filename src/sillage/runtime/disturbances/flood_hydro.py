@@ -16,6 +16,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from sillage.runtime.disturbances.spatial_fields import door_conductance
+from sillage.runtime.stage_paths import (
+    has_streaming_floors,
+    is_floor_loaded,
+    iter_loaded_prop_roots,
+    normalize_world_root,
+)
 from sillage.specs.structure import contains, rectangles
 from sillage.specs.world_spec import RoomSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
@@ -23,6 +29,7 @@ from sillage.worldgen.damage.operators.flood_water import (
     _room_area_m2,
     decompose_room_floor_rects,
 )
+from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
 
 WATER_DENSITY_KG_M3 = 1000.0
@@ -140,16 +147,15 @@ class FloodHydroEngine:
                 w_m = max(0.5, float(bc.get("width_m", 1.2)))
                 self._edges.append((r.room_id, nb, bid, w_m, "none", 90.0, (dx / dn, dy / dn)))
 
-        # Vertical breach/cutout drainage edges: (upper_room_id, lower_room_id, overlap_area_m2)
+        # Vertical breach/cutout/stairwell drainage edges: (upper_room_id, lower_room_id, overlap_area_m2)
         self._vertical_drains: list[tuple[str, str, float]] = []
+        seen_drains: set[tuple[str, str, tuple[float, float, float, float]]] = set()
         for r in spec.structure.rooms:
             if r.floor_index <= 0:
                 continue
-            cuts = list(r.attributes.get("floor_cutouts", []))
-            for c in cuts:
-                b = c["bounds_xy"] if isinstance(c, dict) else c
-                (qx0, qy0), (qx1, qy1) = b
+            for (qx0, qy0), (qx1, qy1) in room_floor_cutouts(spec, r):
                 rect_xy = ((float(qx0), float(qy0)), (float(qx1), float(qy1)))
+                rkey = (round(rect_xy[0][0], 4), round(rect_xy[0][1], 4), round(rect_xy[1][0], 4), round(rect_xy[1][1], 4))
                 # Match against true room polygons directly below (never bounding boxes)
                 overlaps: list[tuple[str, float]] = []
                 for cand in spec.structure.rooms:
@@ -159,7 +165,10 @@ class FloodHydroEngine:
                     if ov > 0.05:
                         overlaps.append((cand.room_id, ov))
                 for low_id, ov_area in overlaps:
-                    self._vertical_drains.append((r.room_id, low_id, ov_area))
+                    dkey = (r.room_id, low_id, rkey)
+                    if dkey not in seen_drains:
+                        seen_drains.add(dkey)
+                        self._vertical_drains.append((r.room_id, low_id, ov_area))
 
         # Register any `flood_water` spatial fields authored in spec:
         #   - Preserve pre-existing static `water_depth_m` snapshots (e.g. M11 static floods).
@@ -184,6 +193,10 @@ class FloodHydroEngine:
                         else float("inf")
                     )
 
+        self._initial_sources: dict[str, tuple[float, float, float, float]] = {
+            rid: (st.inflow_m3_per_s, st.start_time_s, st.end_time_s, st.max_depth_m)
+            for rid, st in self.states.items()
+        }
         self.initial_volume_m3: float = sum(st.volume_m3 for st in self.states.values())
         self.last_t: float = 0.0
         self.total_injected_m3: float = 0.0
@@ -202,10 +215,21 @@ class FloodHydroEngine:
         st.start_time_s = float(start_time_s)
         st.end_time_s = float(end_time_s)
         st.max_depth_m = float(max_depth_m)
+        self._initial_sources[room_id] = (
+            st.inflow_m3_per_s,
+            st.start_time_s,
+            st.end_time_s,
+            st.max_depth_m,
+        )
 
     def reset(self) -> None:
         """Reset dynamic flood state to t=0 while retaining configured inflow sources and static initial depths."""
         for rid, st in self.states.items():
+            inflow, t0, t1, max_d = self._initial_sources[rid]
+            st.inflow_m3_per_s = inflow
+            st.start_time_s = t0
+            st.end_time_s = t1
+            st.max_depth_m = max_d
             st.depth_m = self._initial_depths.get(rid, 0.0)
             st.flow_vel_xy = (0.0, 0.0)
         self.initial_volume_m3 = sum(st.volume_m3 for st in self.states.values())
@@ -222,20 +246,25 @@ class FloodHydroEngine:
         """Advance volume-conserving 2.5D shallow-water inundation & cross-floor breach drainage.
 
         Exact elapsed time is preserved via substepping (zero distortion at 1 Hz, 20 Hz, 60 Hz,
-        or coarse jumps), duplicate/non-advancing timestamps perform zero integration, and inflow
-        is integrated strictly over the overlap with each source's `[start_time_s, end_time_s]`.
+        or coarse jumps), duplicate/non-advancing/overlapping intervals perform zero integration,
+        and inflow is integrated strictly over the overlap with `[start_time_s, end_time_s]`.
         """
         t_end = float(t_s)
+        if t_end <= self.last_t + 1e-12:
+            return {rid: st.to_dict() for rid, st in self.states.items()}
+
         if dt is None:
             t_prev = self.last_t
-            raw_dt = t_end - t_prev
         else:
-            raw_dt = float(dt)
-            t_prev = t_end - raw_dt
-
-        if raw_dt <= 1e-12:
-            if t_end > self.last_t:
+            dt_f = float(dt)
+            if dt_f <= 1e-12:
                 self.last_t = t_end
+                return {rid: st.to_dict() for rid, st in self.states.items()}
+            t_prev = max(self.last_t, t_end - dt_f)
+
+        raw_dt = t_end - t_prev
+        if raw_dt <= 1e-12:
+            self.last_t = max(self.last_t, t_end)
             return {rid: st.to_dict() for rid, st in self.states.items()}
 
         angles = door_angles_deg or {}
@@ -405,16 +434,37 @@ class FloodHydroEngine:
             "drag_force_n": [round(fx, 3), round(fy, 3), round(fz_damp, 3)],
         }
 
-    def sync_water_meshes(self, stage: Any) -> int:
+    def sync_water_meshes(
+        self,
+        stage: Any,
+        *,
+        world_root: str = "/World",
+        cleanup: bool = False,
+    ) -> int:
         """Create or update translucent OpenUSD water surface meshes for all flooded rooms."""
+        if stage is None:
+            return 0
         from pxr import Gf, UsdGeom
 
         from sillage.worldgen.compiler.primitives import _create_box_mesh, _define_pbr_material
 
-        water_root = "/World/Disturbances/FloodWater"
+        root = normalize_world_root(world_root)
+        water_root = f"{root}/Disturbances/FloodWater"
+        mat_path = f"{root}/Materials/DynamicFloodWater"
+        if cleanup:
+            if stage.GetPrimAtPath(water_root).IsValid():
+                stage.RemovePrim(water_root)
+            if stage.GetPrimAtPath(mat_path).IsValid():
+                stage.RemovePrim(mat_path)
+            if has_streaming_floors(stage, root):
+                for top_c in (f"{root}/Disturbances", f"{root}/Materials"):
+                    c_prim = stage.GetPrimAtPath(top_c)
+                    if c_prim and c_prim.IsValid() and not list(c_prim.GetChildren()):
+                        stage.RemovePrim(top_c)
+            return 0
+
         if not stage.GetPrimAtPath(water_root).IsValid():
             UsdGeom.Xform.Define(stage, water_root)
-        mat_path = "/World/Materials/DynamicFloodWater"
         if not stage.GetPrimAtPath(mat_path).IsValid():
             w_mat = _define_pbr_material(
                 stage,
@@ -429,39 +479,63 @@ class FloodHydroEngine:
 
             w_mat = UsdShade.Material.Get(stage, mat_path)
 
+        def _upsert_water_box(
+            path: str,
+            cx_v: float,
+            cy_v: float,
+            z_base: float,
+            sx_v: float,
+            sy_v: float,
+            depth_v: float,
+        ) -> None:
+            z_mid_v = z_base + 0.5 * depth_v
+            prim_v = stage.GetPrimAtPath(path)
+            if not prim_v or not prim_v.IsValid():
+                mesh = _create_box_mesh(
+                    stage,
+                    path,
+                    center=(cx_v, cy_v, z_mid_v),
+                    size=(1.0, 1.0, 1.0),
+                    visual_mat=w_mat,
+                    collider=False,
+                )
+                UsdGeom.Xformable(mesh.GetPrim()).AddScaleOp().Set(
+                    Gf.Vec3f(float(sx_v), float(sy_v), float(depth_v))
+                )
+            else:
+                UsdGeom.Imageable(prim_v).MakeVisible()
+                xf = UsdGeom.Xformable(prim_v)
+                has_scale = False
+                for op in xf.GetOrderedXformOps():
+                    if op.GetOpType() == UsdGeom.XformOp.TypeTranslate:
+                        op.Set(Gf.Vec3d(float(cx_v), float(cy_v), float(z_mid_v)))
+                    elif op.GetOpType() == UsdGeom.XformOp.TypeScale:
+                        op.Set(Gf.Vec3f(float(sx_v), float(sy_v), float(depth_v)))
+                        has_scale = True
+                if not has_scale:
+                    xf.AddScaleOp().Set(Gf.Vec3f(float(sx_v), float(sy_v), float(depth_v)))
+
+        is_streaming = has_streaming_floors(stage, root)
         active = 0
         for rid, st in self.states.items():
+            rm = self.rooms_by_id[rid]
             p_path = f"{water_root}/Water_{rid}"
+            if is_streaming and not is_floor_loaded(stage, rm.floor_index, root):
+                prim = stage.GetPrimAtPath(p_path)
+                if prim and prim.IsValid():
+                    UsdGeom.Imageable(prim).MakeInvisible()
+                continue
             if st.depth_m < 0.015:
                 prim = stage.GetPrimAtPath(p_path)
                 if prim and prim.IsValid():
                     UsdGeom.Imageable(prim).MakeInvisible()
                 continue
-            rm = self.rooms_by_id[rid]
             rects = decompose_room_floor_rects(self.spec, rm, min_span=0.12) or [rm.bounds_xy]
-            z_top = rm.elevation_z + st.depth_m
-            z_mid = rm.elevation_z + 0.5 * st.depth_m
-            h_vol = max(0.02, st.depth_m)
             if len(rects) == 1:
                 (x0, y0), (x1, y1) = rects[0]
                 cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
                 sx, sy = max(0.2, x1 - x0 - 0.14), max(0.2, y1 - y0 - 0.14)
-                prim = stage.GetPrimAtPath(p_path)
-                if not prim or not prim.IsValid():
-                    _create_box_mesh(
-                        stage,
-                        p_path,
-                        center=(cx, cy, z_mid),
-                        size=(sx, sy, h_vol),
-                        visual_mat=w_mat,
-                        collider=False,
-                    )
-                else:
-                    UsdGeom.Imageable(prim).MakeVisible()
-                    xf = UsdGeom.Xformable(prim)
-                    ops = xf.GetOrderedXformOps()
-                    if ops:
-                        ops[0].Set(Gf.Vec3d(cx, cy, z_top - 0.01))
+                _upsert_water_box(p_path, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
             else:
                 grp = stage.GetPrimAtPath(p_path)
                 if not grp or not grp.IsValid():
@@ -472,95 +546,112 @@ class FloodHydroEngine:
                     cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
                     sx, sy = max(0.12, x1 - x0 - 0.04), max(0.12, y1 - y0 - 0.04)
                     tp = f"{p_path}/Tile_{ti}"
-                    tprim = stage.GetPrimAtPath(tp)
-                    if not tprim or not tprim.IsValid():
-                        _create_box_mesh(
-                            stage,
-                            tp,
-                            center=(cx, cy, z_mid),
-                            size=(sx, sy, h_vol),
-                            visual_mat=w_mat,
-                            collider=False,
-                        )
-                    else:
-                        UsdGeom.Imageable(tprim).MakeVisible()
-                        xf = UsdGeom.Xformable(tprim)
-                        ops = xf.GetOrderedXformOps()
-                        if ops:
-                            ops[0].Set(Gf.Vec3d(cx, cy, z_top - 0.01))
+                    _upsert_water_box(tp, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
             active += 1
         return active
 
-    def step_physx_buoyancy(self, stage: Any, dt: float) -> int:
+    def step_physx_buoyancy(
+        self,
+        stage: Any,
+        dt: float,
+        *,
+        world_root: str = "/World",
+    ) -> int:
         """Apply Archimedes buoyancy & flow-current drift to submerged dynamic props on stage."""
+        if stage is None:
+            return 0
         from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
-        props_root = stage.GetPrimAtPath("/World/Props")
-        if not props_root or not props_root.IsValid():
+        prop_roots = iter_loaded_prop_roots(stage, world_root)
+        if not prop_roots:
             return 0
         prop_meta = {p.prop_id: p for p in self.spec.props}
         floated = 0
         bbox_cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
-        for prim in props_root.GetChildren():
-            if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
-                continue
-            rb = UsdPhysics.RigidBodyAPI(prim)
-            if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
-                continue
-            pid = prim.GetName()
-            pspec = prop_meta.get(pid)
-            if pspec is None:
-                continue
-            rng_b = bbox_cache.ComputeWorldBound(prim).ComputeAlignedRange()
-            if rng_b.IsEmpty():
-                pos = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()).ExtractTranslation()
-                bottom_z = float(pos[2])
-            else:
-                bmin, bmax = rng_b.GetMin(), rng_b.GetMax()
-                pos = (0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), float(bmin[2]))
-                bottom_z = float(bmin[2])
-            wading = self.sample_wading_state(float(pos[0]), float(pos[1]), bottom_z)
-            rid_live = wading["room_id"] or pspec.room_id
-            st = self.states.get(rid_live)
-            if st is None or st.depth_m <= 0.03:
-                continue
-            sz = tuple(float(v) for v in pspec.attributes.get("size_xyz", (0.45, 0.45, 0.45)))
-            mass = float(pspec.mass_kg or 4.0)
-            vel_attr = rb.GetVelocityAttr()
-            v_cur = tuple(float(x) for x in (vel_attr.Get() or (0.0, 0.0, 0.0)))
-            res = self.compute_buoyancy_and_drag(
-                room_id=rid_live,
-                prop_mass_kg=mass,
-                prop_size_xyz=sz,  # type: ignore[arg-type]
-                prop_bottom_z=bottom_z,
-                prop_vel_xyz=v_cur,  # type: ignore[arg-type]
-            )
-            if res["submerged_ratio"] > 0.05:
-                fx, fy, fz_d = res["drag_force_n"]
-                az = (res["buoyancy_z_n"] + fz_d) / max(0.5, mass)
-                nv = Gf.Vec3f(
-                    float(max(-1.5, min(1.5, v_cur[0] + (fx / max(0.5, mass)) * dt))),
-                    float(max(-1.5, min(1.5, v_cur[1] + (fy / max(0.5, mass)) * dt))),
-                    float(max(-1.2, min(1.2, v_cur[2] + az * dt))),
+        for props_root in prop_roots:
+            for prim in props_root.GetChildren():
+                if not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                    continue
+                rb = UsdPhysics.RigidBodyAPI(prim)
+                if rb.GetKinematicEnabledAttr().Get() or not rb.GetRigidBodyEnabledAttr().Get():
+                    continue
+                pid = prim.GetName()
+                pspec = prop_meta.get(pid)
+                if pspec is None:
+                    continue
+                rng_b = bbox_cache.ComputeWorldBound(prim).ComputeAlignedRange()
+                if rng_b.IsEmpty():
+                    pos = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()).ExtractTranslation()
+                    bottom_z = float(pos[2])
+                else:
+                    bmin, bmax = rng_b.GetMin(), rng_b.GetMax()
+                    pos = (0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), float(bmin[2]))
+                    bottom_z = float(bmin[2])
+                wading = self.sample_wading_state(float(pos[0]), float(pos[1]), bottom_z)
+                rid_live = wading["room_id"] or pspec.room_id
+                st = self.states.get(rid_live)
+                if st is None or st.depth_m <= 0.03:
+                    continue
+                sz = tuple(float(v) for v in pspec.attributes.get("size_xyz", (0.45, 0.45, 0.45)))
+                mass = float(pspec.mass_kg or 4.0)
+                vel_attr = rb.GetVelocityAttr()
+                v_cur = tuple(float(x) for x in (vel_attr.Get() or (0.0, 0.0, 0.0)))
+                res = self.compute_buoyancy_and_drag(
+                    room_id=rid_live,
+                    prop_mass_kg=mass,
+                    prop_size_xyz=sz,  # type: ignore[arg-type]
+                    prop_bottom_z=bottom_z,
+                    prop_vel_xyz=v_cur,  # type: ignore[arg-type]
                 )
-                vel_attr.Set(nv)
-                if res["floating"]:
-                    floated += 1
+                if res["submerged_ratio"] > 0.05:
+                    fx, fy, fz_d = res["drag_force_n"]
+                    az = (res["buoyancy_z_n"] + fz_d) / max(0.5, mass)
+                    nv = Gf.Vec3f(
+                        float(max(-1.5, min(1.5, v_cur[0] + (fx / max(0.5, mass)) * dt))),
+                        float(max(-1.5, min(1.5, v_cur[1] + (fy / max(0.5, mass)) * dt))),
+                        float(max(-1.2, min(1.2, v_cur[2] + az * dt))),
+                    )
+                    vel_attr.Set(nv)
+                    if res["floating"]:
+                        floated += 1
         return floated
 
     def snapshot(self) -> dict[str, Any]:
+        """Serialize full double-precision solver state (JSON-safe without precision rounding)."""
         return {
-            "last_t": self.last_t,
-            "total_injected_m3": self.total_injected_m3,
-            "states": {rid: st.to_dict() for rid, st in self.states.items()},
+            "last_t": float(self.last_t),
+            "total_injected_m3": float(self.total_injected_m3),
+            "initial_volume_m3": float(self.initial_volume_m3),
+            "states": {
+                rid: {
+                    "depth_m": float(st.depth_m),
+                    "inflow_m3_per_s": float(st.inflow_m3_per_s),
+                    "start_time_s": float(st.start_time_s),
+                    "end_time_s": float(st.end_time_s) if math.isfinite(st.end_time_s) else None,
+                    "max_depth_m": float(st.max_depth_m),
+                    "flow_vel_xy": [float(st.flow_vel_xy[0]), float(st.flow_vel_xy[1])],
+                }
+                for rid, st in self.states.items()
+            },
         }
 
     def restore(self, data: dict[str, Any]) -> None:
         self.last_t = float(data.get("last_t", 0.0))
         self.total_injected_m3 = float(data.get("total_injected_m3", 0.0))
+        if "initial_volume_m3" in data:
+            self.initial_volume_m3 = float(data["initial_volume_m3"])
         for rid, sdict in data.get("states", {}).items():
             if rid in self.states:
                 st = self.states[rid]
                 st.depth_m = float(sdict["depth_m"])
+                if "inflow_m3_per_s" in sdict:
+                    st.inflow_m3_per_s = float(sdict["inflow_m3_per_s"])
+                if "start_time_s" in sdict:
+                    st.start_time_s = float(sdict["start_time_s"])
+                if "end_time_s" in sdict:
+                    raw_end = sdict["end_time_s"]
+                    st.end_time_s = float("inf") if raw_end is None else float(raw_end)
+                if "max_depth_m" in sdict:
+                    st.max_depth_m = float(sdict["max_depth_m"])
                 fv = sdict.get("flow_vel_xy", [0.0, 0.0])
                 st.flow_vel_xy = (float(fv[0]), float(fv[1]))

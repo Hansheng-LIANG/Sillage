@@ -32,7 +32,7 @@ Every compiled world bundle is a self-contained directory centered on `world.usd
 | Layer 4 | `04_disturbance_env.usda` | HDRI dome light, directional sun, per-room & multi-bay corridor ceiling panel lights, geometric occlusions, smoke zone guides |
 | Layer 5 | `05_physics_overrides.usda` | Floor-bound 3D friction patches (`room_id` / `floor_index` isolated) and physics materials |
 
-Alongside `world.usda`, compilation emits `source_spec.yaml` and `world_manifest.json` (plus `causal_manifest.json` on `L3` worlds), enabling **zero-simulator offline queries** (`sillage.queries.offline`) without booting Isaac Sim or even importing `pxr`.
+Alongside `world.usda`, compilation emits `source_spec.yaml` and `world_manifest.json` (plus `causal_damage_manifest.json` on `L3` worlds), enabling **zero-simulator offline queries** (`sillage.queries.offline`) without booting Isaac Sim or even importing `pxr`.
 
 ## 3. Isolated Deterministic RNG & Layered Fingerprints
 

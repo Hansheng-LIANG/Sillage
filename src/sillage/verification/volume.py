@@ -112,7 +112,9 @@ def render_pair(directory):
         env.load()
         env.reset()
         settings.set_bool(flag, True)
-        source = Path(os.environ["DATA_INFRA_ROOT"]) / "assets/openvdb/smoke2.vdb"
+        from sillage.config import default_assets_dir
+
+        source = default_assets_dir() / "assets/openvdb/smoke2.vdb"
         vol, meta = attach_volume(env.stage, source)
         cameras = []
         for index, eye in enumerate([(3, 0.5, 1.4), (0.5, 3, 1.4)]):

@@ -11,7 +11,14 @@
         "surface_friction",
         "smoke_diffusion",
         "window_glare",
-        "room_flicker"
+        "room_flicker",
+        "flood_water",
+        "fire_glow",
+        "power_circuit",
+        "char_decal",
+        "emergency_light",
+        "thermal_fire",
+        "acoustic_source"
       ],
       "title": "Channel",
       "type": "string"

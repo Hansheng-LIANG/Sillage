@@ -11,7 +11,7 @@ from sillage.runtime.actors.behavior_system import (
     attach_simlife_behaviors,
     run_offline_simlife,
 )
-from sillage.specs.manifest import ObjectGroundTruth, WorldManifest
+from sillage.specs.manifest import WorldManifest
 from sillage.worldgen.damage.causal_planner import (
     DisasterEventSpec,
     plan_causal_disaster,

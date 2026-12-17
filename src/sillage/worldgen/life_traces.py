@@ -396,7 +396,6 @@ def _find_surface_slots(
     if usable_hx < 0.14 or usable_hy < 0.14:
         return []
 
-    c_inv, s_inv = math.cos(-pyaw), math.sin(-pyaw)
     c_fwd, s_fwd = math.cos(pyaw), math.sin(pyaw)
 
     # Track occupied boxes in world-frame rotated AABB as well as parent-local frame

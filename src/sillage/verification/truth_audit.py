@@ -19,7 +19,6 @@ import numpy as np
 
 from sillage.queries.offline import OfflineWorldQuery
 from sillage.runtime.people_anim import character_yaw
-from sillage.specs.structure import contains
 from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.damage.survivor_variants import POSTURE_PROFILES
 from sillage.worldgen.modular.geometry_utils import footprint_inside_polygon
@@ -256,7 +255,7 @@ def audit_l2_snapshot_consistency(
     door_tol_deg: float = 1.0,
 ) -> dict[str, Any]:
     """Cross-check `l2_state_t60.json`, `L1_live`, and re-opened `L2_snapshot_t60` USD layers."""
-    from pxr import Sdf, Usd, UsdGeom, UsdPhysics
+    from pxr import Usd, UsdGeom, UsdPhysics
 
     folder = Path(theme_dir)
     snap_path = folder / "l2_state_t60.json"

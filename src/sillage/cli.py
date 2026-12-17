@@ -98,7 +98,7 @@ def _guard_output_dir(
             )
 
 
-_MANAGED_BUNDLE_FILES: frozenset[str] = frozenset(
+_MANAGED_TOP_FILES: frozenset[str] = frozenset(
     {
         "world.usda",
         "01_architecture.usd",
@@ -108,7 +108,6 @@ _MANAGED_BUNDLE_FILES: frozenset[str] = frozenset(
         "05_physics_overrides.usda",
         "00_tower_shell_proxy.usd",
         "00_tower_vertical_cores.usd",
-        "floors",
         "tower_streaming_index.json",
         "world_spec.yaml",
         "source_spec.yaml",
@@ -125,47 +124,207 @@ _MANAGED_BUNDLE_FILES: frozenset[str] = frozenset(
         ".sillage_managed.json",
     }
 )
+# Backwards-compat alias (strictly file-level; directories are never bulk-deleted)
+_MANAGED_BUNDLE_FILES = _MANAGED_TOP_FILES
+
+
+def _collect_known_prop_ids_in_dir(root: Path) -> set[str]:
+    """Extract compiled prop IDs from an existing bundle's manifest or spec for signage `.png` ownership."""
+    prop_ids: set[str] = set()
+    m_path = root / "world_manifest.json"
+    if m_path.is_file():
+        try:
+            m_data = json.loads(m_path.read_text(encoding="utf-8"))
+            for obj in m_data.get("objects", []) or []:
+                if isinstance(obj, dict) and obj.get("object_id"):
+                    prop_ids.add(str(obj["object_id"]))
+        except Exception:
+            pass
+    for sp_name in ("world_spec.yaml", "source_spec.yaml"):
+        sp_path = root / sp_name
+        if sp_path.is_file():
+            try:
+                import yaml
+
+                sp_data = yaml.safe_load(sp_path.read_text(encoding="utf-8")) or {}
+                for pr in sp_data.get("props", []) or []:
+                    if isinstance(pr, dict) and pr.get("prop_id"):
+                        prop_ids.add(str(pr["prop_id"]))
+            except Exception:
+                pass
+    return prop_ids
+
+
+def _is_known_streaming_floor_relpath(
+    rel_posix: str,
+    known_prop_ids: set[str] | None = None,
+) -> bool:
+    parts = rel_posix.split("/")
+    if len(parts) != 3 or parts[0] != "floors":
+        return False
+    fl_dir, fname = parts[1], parts[2]
+    if not (fl_dir.startswith("floor_") and fl_dir[6:].isdigit()):
+        return False
+    if fname in {
+        "arch.usd",
+        "props.usd",
+        "actors.usd",
+        "env.usda",
+        "05_physics_overrides.usda",
+        f"{fl_dir}.usda",
+    }:
+        return True
+    if fname.endswith(".png") and known_prop_ids and fname[:-4] in known_prop_ids:
+        return True
+    return False
+
+
+def _collect_relative_files(root: Path) -> list[str]:
+    """Return sorted POSIX relative paths for all files/symlinks under `root` without following dir symlinks."""
+    out: list[str] = []
+    if not root.is_dir():
+        return out
+
+    def _walk(cur: Path) -> None:
+        for child in cur.iterdir():
+            if child.is_symlink() or child.is_file():
+                out.append(child.relative_to(root).as_posix())
+            elif child.is_dir():
+                _walk(child)
+
+    _walk(root)
+    out.sort()
+    return out
+
+
+def _prune_empty_parents(start_dir: Path, stop_dir: Path) -> None:
+    cur = start_dir
+    stop_res = stop_dir.resolve()
+    while cur.exists() and cur.resolve() != stop_res:
+        if cur.is_symlink() or not cur.is_dir():
+            break
+        try:
+            if any(cur.iterdir()):
+                break
+            cur.rmdir()
+        except OSError:
+            break
+        cur = cur.parent
+
+
+def _record_extra_managed_files(out_dir: Path, rel_paths: Sequence[str]) -> None:
+    manifest_p = out_dir / ".sillage_managed.json"
+    existing: set[str] = {".sillage_managed.json"}
+    if manifest_p.is_file():
+        try:
+            data = json.loads(manifest_p.read_text(encoding="utf-8"))
+            if data.get("schema_version") == 2:
+                existing.update(str(x) for x in data.get("managed_files", []))
+        except Exception:
+            pass
+    for rp in rel_paths:
+        if (out_dir / rp).is_file():
+            existing.add(rp)
+    manifest_p.write_text(
+        json.dumps({"schema_version": 2, "managed_files": sorted(existing)}, indent=2),
+        encoding="utf-8",
+    )
 
 
 def _merge_staged_dir(stage_dir: Path, out_dir: Path) -> None:
-    """Atomically swap managed bundle artifacts from `stage_dir` into `out_dir`, removing stale managed files while preserving unrelated user files."""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    # Record exact set of managed files produced in this build
-    new_managed = sorted(item.name for item in stage_dir.iterdir())
-    (stage_dir / ".sillage_managed.json").write_text(
-        json.dumps({"managed_files": new_managed}, indent=2), encoding="utf-8"
-    )
-    new_managed_set = set(new_managed) | {".sillage_managed.json"}
+    """Atomically swap individual managed files from `stage_dir` into `out_dir`.
 
-    # Determine previously managed files (union of known bundle files + prior manifest)
-    stale_candidates = set(_MANAGED_BUNDLE_FILES)
+    Never calls `rmtree` on directories in `out_dir`: only previously registered managed files
+    are unlinked and only empty parent directories are pruned, so unrelated user files at any
+    nesting level (e.g. `notes.txt`, `floors/manual_label.txt`) are strictly preserved.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    staged_files = [p for p in _collect_relative_files(stage_dir) if p != ".sillage_managed.json"]
+    new_managed = sorted(set(staged_files) | {".sillage_managed.json"})
+    (stage_dir / ".sillage_managed.json").write_text(
+        json.dumps({"schema_version": 2, "managed_files": new_managed}, indent=2), encoding="utf-8"
+    )
+    new_managed_set = set(new_managed)
+
+    # Resolve previously managed relative file paths (never whole directories!)
+    prev_managed: set[str] = set()
     prev_manifest = out_dir / ".sillage_managed.json"
     if prev_manifest.is_file():
         try:
             prev_data = json.loads(prev_manifest.read_text(encoding="utf-8"))
-            stale_candidates.update(prev_data.get("managed_files", []))
-        except Exception:
-            pass
+        except Exception as exc:
+            raise FileExistsError(
+                f"Corrupt .sillage_managed.json in {out_dir}; refusing to overwrite directory"
+            ) from exc
+        if isinstance(prev_data, dict) and prev_data.get("schema_version") == 2:
+            prev_managed.update(_MANAGED_TOP_FILES)
+            prev_managed.update(str(x) for x in prev_data.get("managed_files", []))
+            prev_managed.add(".sillage_managed.json")
+        else:
+            known_pids = _collect_known_prop_ids_in_dir(out_dir)
+            prev_managed.update(_MANAGED_TOP_FILES)
+            for p_top in out_dir.iterdir():
+                if p_top.is_file():
+                    if p_top.name.startswith("walkable_") and p_top.name.endswith(".npz"):
+                        prev_managed.add(p_top.name)
+                    elif p_top.name.endswith(".png") and p_top.name[:-4] in known_pids:
+                        prev_managed.add(p_top.name)
+            raw_prev = prev_data.get("managed_files", []) if isinstance(prev_data, dict) else []
+            had_floors = "floors" in raw_prev or (out_dir / "tower_streaming_index.json").is_file()
+            for entry in raw_prev:
+                s_ent = str(entry)
+                if s_ent == "floors":
+                    continue
+                p_ent = out_dir / s_ent
+                if p_ent.is_file() or p_ent.is_symlink():
+                    prev_managed.add(s_ent)
+            if had_floors and (out_dir / "floors").is_dir():
+                for rel in _collect_relative_files(out_dir):
+                    if _is_known_streaming_floor_relpath(rel, known_pids):
+                        prev_managed.add(rel)
+    else:
+        known_pids = _collect_known_prop_ids_in_dir(out_dir)
+        prev_managed.update(_MANAGED_TOP_FILES)
+        for p_top in out_dir.iterdir():
+            if p_top.is_file():
+                if p_top.name.startswith("walkable_") and p_top.name.endswith(".npz"):
+                    prev_managed.add(p_top.name)
+                elif p_top.name.endswith(".png") and p_top.name[:-4] in known_pids:
+                    prev_managed.add(p_top.name)
+        if (out_dir / "tower_streaming_index.json").is_file() and (out_dir / "floors").is_dir():
+            for rel in _collect_relative_files(out_dir):
+                if _is_known_streaming_floor_relpath(rel, known_pids):
+                    prev_managed.add(rel)
 
-    for stale_name in stale_candidates - new_managed_set:
-        stale_path = out_dir / stale_name
-        if stale_path.exists():
-            if stale_path.is_dir() and not stale_path.is_symlink():
-                shutil.rmtree(stale_path)
-            else:
-                stale_path.unlink()
+    # Pre-flight check: ensure no target file path collides with an existing directory
+    for rel in new_managed:
+        dst = out_dir / rel
+        if dst.exists() and dst.is_dir() and not dst.is_symlink():
+            raise FileExistsError(f"Refusing to overwrite directory with managed file: {dst}")
 
-    for item in stage_dir.iterdir():
-        dst = out_dir / item.name
-        if dst.exists():
-            if dst.is_dir() and not dst.is_symlink():
-                shutil.rmtree(dst)
-            else:
-                dst.unlink()
-        shutil.move(str(item), str(dst))
+    # Remove stale managed files only, then prune empty parent directories
+    for stale_rel in sorted(prev_managed - new_managed_set):
+        stale_path = out_dir / stale_rel
+        if stale_path.is_file() or stale_path.is_symlink():
+            parent_dir = stale_path.parent
+            stale_path.unlink()
+            _prune_empty_parents(parent_dir, out_dir)
+
+    # Move newly staged files into place one by one
+    for rel in new_managed:
+        src = stage_dir / rel
+        dst = out_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.is_file() or dst.is_symlink():
+            dst.unlink()
+        shutil.move(str(src), str(dst))
 
 
 def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
+    from sillage.specs.manifest import RoomTopologyNode, VerificationReport
+    from sillage.worldgen.compiler.geometry import components
+    from sillage.worldgen.navigation.traversability3d import compute_safe_spawns_for_room
+
     objs: list[ObjectGroundTruth] = []
     for prop in spec.props:
         if not prop.pose_xyz_yaw:
@@ -219,19 +378,64 @@ def _offline_manifest_from_spec(spec: WorldSpec) -> WorldManifest:
                 attributes=dict(prop.attributes),
             )
         )
+
+    adjacency: dict[str, set[str]] = {r.room_id: set() for r in spec.structure.rooms}
+    for op in spec.structure.openings:
+        a, b = op.connects
+        if a in adjacency and b in adjacency:
+            adjacency[a].add(b)
+            adjacency[b].add(a)
+    for tr in spec.structure.elevation_transitions:
+        if tr.from_room in adjacency and tr.to_room in adjacency:
+            adjacency[tr.from_room].add(tr.to_room)
+            adjacency[tr.to_room].add(tr.from_room)
+    for ev in getattr(spec.structure, "elevators", ()):
+        if ev.fault_mode == "normal":
+            rlist = [rid for rid in ev.room_ids_by_floor.values() if rid in adjacency]
+            for i in range(len(rlist)):
+                for j in range(i + 1, len(rlist)):
+                    adjacency[rlist[i]].add(rlist[j])
+                    adjacency[rlist[j]].add(rlist[i])
+
+    objs_by_floor: dict[int, list[ObjectGroundTruth]] = {}
+    rooms_floor_map = {r.room_id: r.floor_index for r in spec.structure.rooms}
+    for o in objs:
+        fl_o = rooms_floor_map.get(o.room_id)
+        if fl_o is not None:
+            objs_by_floor.setdefault(fl_o, []).append(o)
+
+    rooms_topo: list[RoomTopologyNode] = []
+    for r in spec.structure.rooms:
+        rooms_topo.append(
+            RoomTopologyNode(
+                room_id=r.room_id,
+                room_type=r.room_type,
+                neighbors=sorted(adjacency[r.room_id]),
+                safe_spawn_xyz=compute_safe_spawns_for_room(
+                    spec,
+                    r,
+                    objs_by_floor.get(r.floor_index, []),
+                ),
+            )
+        )
+    comps = components(rooms_topo) if rooms_topo else []
+    conn_ratio = round(max((len(c) for c in comps), default=0) / max(1, len(rooms_topo)), 4) if rooms_topo else 1.0
+
     xs = [c[0] for r in spec.structure.rooms for c in r.bounds_xy] or [0.0, 20.0]
     ys = [c[1] for r in spec.structure.rooms for c in r.bounds_xy] or [0.0, 14.0]
     zs = [r.elevation_z + r.ceiling_height for r in spec.structure.rooms] or [3.2]
     return WorldManifest(
         world_id=spec.meta.world_id,
-        seed=spec.meta.seed,
         spec_sha256="offline_tier0",
         compiled_at="offline",
         geometry_stage=infer_geometry_stage(spec, objs),
         usd_root="world.usda",
         bounds_min=(float(min(xs)), float(min(ys)), 0.0),
         bounds_max=(float(max(xs)), float(max(ys)), float(max(zs))),
+        rooms=rooms_topo,
+        components=comps,
         objects=objs,
+        verification=VerificationReport(connectivity_ratio=conn_ratio),
     )
 
 
@@ -258,6 +462,26 @@ def _compile_or_write_spec(
             cand = default_assets_dir() / "assets" / "registry" / "asset_index.json"
             registry = AssetRegistry.load(cand) if cand.is_file() else AssetRegistry([])
         out_dir.parent.mkdir(parents=True, exist_ok=True)
+        if getattr(spec.meta, "streaming_enabled", False):
+            from sillage.worldgen.compiler.streaming import compile_streaming_tower
+
+            with tempfile.TemporaryDirectory(prefix=".sillage_stage_", dir=str(out_dir.parent)) as tmp_dir:
+                stage_dir = Path(tmp_dir) / "bundle"
+                stream_idx = compile_streaming_tower(spec, registry, stage_dir)
+                stream_idx["world_usd"] = str(out_dir / "world.usda")
+                stream_idx["proxy_usd"] = str(out_dir / "00_tower_shell_proxy.usd")
+                stream_idx["vertical_cores_usd"] = str(out_dir / "00_tower_vertical_cores.usd")
+                (stage_dir / "tower_streaming_index.json").write_text(
+                    json.dumps(stream_idx, indent=2), encoding="utf-8"
+                )
+                manifest = WorldManifest.load(stage_dir / "world_manifest.json")
+                _merge_staged_dir(stage_dir, out_dir)
+            return {
+                "tier": "tier1_streaming_usd",
+                "world_usda": str(out_dir / "world.usda"),
+                "objects": len(manifest.objects),
+                "geometry_stage": manifest.geometry_stage,
+            }
         with tempfile.TemporaryDirectory(prefix=".sillage_stage_", dir=str(out_dir.parent)) as tmp_dir:
             stage_dir = Path(tmp_dir) / "bundle"
             manifest = compile_indoor_world(spec, registry, stage_dir)
@@ -405,6 +629,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
         (out_dir / "modular_meta.json").write_text(
             json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
         )
+        _record_extra_managed_files(out_dir, ["modular_meta.json"])
         print(
             json.dumps(
                 {
@@ -443,6 +668,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
     (out_dir / "modular_meta.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    _record_extra_managed_files(out_dir, ["modular_meta.json"])
     print(
         json.dumps(
             {
@@ -507,6 +733,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     (l2_dir / "l1_to_l2_ledger.json").write_text(
         json.dumps(ledger_out, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    _record_extra_managed_files(l2_dir, ["l1_to_l2_ledger.json"])
     (out_dir / "simlife_summary.json").write_text(
         json.dumps(res["summary"], indent=2, ensure_ascii=False), encoding="utf-8"
     )
@@ -700,17 +927,20 @@ def _cmd_branch(args: argparse.Namespace) -> int:
         "all_l4_verified": bool(l4_vars) and all(v["all_clearances_verified"] for v in l4_vars),
         **comp,
     }
+    extra_l3_managed = ["disaster_plan.json", "l4_variants.json"]
     if args.l1:
         lc = diff_lifecycle(args.l1, l2_dir, out_dir)
         (out_dir / "lifecycle_diff.json").write_text(
             json.dumps(lc, indent=2, ensure_ascii=False), encoding="utf-8"
         )
+        extra_l3_managed.append("lifecycle_diff.json")
         out_summary["lifecycle_summary"] = {
             "L1_to_L2_changed_count": lc["L1_to_L2_changed_count"],
             "L2_to_L3_changed_count": lc["L2_to_L3_changed_count"],
             "daily_then_damaged_count": lc["daily_then_damaged_count"],
             "cross_floor_falls_count": lc["cross_floor_falls_count"],
         }
+    _record_extra_managed_files(out_dir, extra_l3_managed)
     print(json.dumps(out_summary, indent=2, ensure_ascii=False))
     return 0
 

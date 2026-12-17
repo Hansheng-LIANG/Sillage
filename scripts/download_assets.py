@@ -7,7 +7,7 @@
 # ]
 # ///
 """
-Resumable, multi-threaded asset & model downloader for Code-as-World Data Infra.
+Resumable, multi-threaded asset & model downloader for Sillage.
 
 Key guarantees:
 - exFAT-safe: no symlinks (HF local_dir), pure sequential append to `.part` files.
@@ -41,10 +41,17 @@ from pathlib import Path
 from typing import Iterable
 
 import requests
-from huggingface_hub import snapshot_download
 
-DEFAULT_TARGET_ROOT = Path("/Volumes/LIANG/Data-Infra-Assets")
-USER_AGENT = "CodeAsWorld-DataInfra-Downloader/2.0"
+
+def _default_target_root() -> Path:
+    assets_base = Path(
+        os.environ.get("SILLAGE_ASSETS_DIR", str(Path.home() / ".cache" / "sillage" / "assets"))
+    ).expanduser()
+    return assets_base / "assets_raw"
+
+
+DEFAULT_TARGET_ROOT = _default_target_root()
+USER_AGENT = "Sillage-Asset-Downloader/1.0"
 
 # Order: HF models/scenes -> small fast env/tool assets -> huge 150GB Isaac pack
 ALL_COMPONENTS = (
@@ -119,12 +126,6 @@ def check_target_drive(target_root: Path, dry_run: bool) -> None:
     mount_check = target_root
     while not mount_check.exists() and mount_check != mount_check.parent:
         mount_check = mount_check.parent
-
-    if str(target_root).startswith("/Volumes/LIANG") and not Path("/Volumes/LIANG").exists():
-        raise SystemExit(
-            "[ERROR] External drive /Volumes/LIANG is not mounted. "
-            "Please connect the LIANG drive and retry."
-        )
 
     usage = shutil.disk_usage(mount_check)
     free_gb = usage.free / (1024**3)
@@ -431,6 +432,14 @@ def hf_download_repo(
         log(f"     allow_patterns: {allow_patterns}")
     if dry_run:
         return
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise SystemExit(
+            "[ERROR] `huggingface_hub` is required to download HuggingFace repositories "
+            "(qwen4 / grscenes). Install with `pip install huggingface_hub` or select "
+            "`--polyhaven` / `--only polyhaven openvdb`."
+        ) from exc
     local_dir.mkdir(parents=True, exist_ok=True)
     snapshot_download(
         repo_id=repo_id,
@@ -666,7 +675,7 @@ def write_manifest(target_root: Path, completed: Iterable[str]) -> None:
         "target_root": str(target_root),
         "completed_components": merged,
         "recommended_server_sync": (
-            f'rsync -avhP "{target_root}/" "$REMOTE_HOST:$DATA_INFRA_ROOT/assets_raw/"'
+            f'rsync -avhP "{target_root}/" "$REMOTE_HOST:$SILLAGE_ASSETS_DIR/assets_raw/"'
         ),
         "manual_optional_items": [
             "Adobe Mixamo (free account): download ~20 FBX characters + 15-20 animations into env_assets/mixamo_fbx/",
@@ -678,9 +687,11 @@ def write_manifest(target_root: Path, completed: Iterable[str]) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Download Code-as-World Data Infra assets to external drive.")
+    p = argparse.ArgumentParser(description="Download optional Sillage PBR, HDRI, OpenVDB, and 3D asset packs.")
     p.add_argument(
         "--target",
+        "--out",
+        dest="target",
         type=Path,
         default=DEFAULT_TARGET_ROOT,
         help=f"Target root directory (default: {DEFAULT_TARGET_ROOT})",
@@ -691,6 +702,11 @@ def parse_args() -> argparse.Namespace:
         choices=ALL_COMPONENTS,
         default=list(ALL_COMPONENTS),
         help="Subset of components to download (default: all).",
+    )
+    p.add_argument(
+        "--polyhaven",
+        action="store_true",
+        help="Convenience shortcut for `--only polyhaven` (CC0 2K HDRIs + PBR textures).",
     )
     p.add_argument(
         "--grscenes-commercial-only",
@@ -737,6 +753,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    if args.polyhaven:
+        args.only = ["polyhaven"]
     if args.hf_endpoint:
         os.environ["HF_ENDPOINT"] = args.hf_endpoint
         log(f"Using HF_ENDPOINT={args.hf_endpoint}")

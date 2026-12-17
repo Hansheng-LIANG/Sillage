@@ -639,12 +639,6 @@ def diff_loaded_worlds(
 
     # Newly spawned objects: distinguish L2 daily-life items, disaster debris, metastable drops, and generic spawns
     _DEBRIS_CATEGORIES = frozenset({"slab_debris", "brick_fragment", "rubble", "ceiling_tile", "glass_shard"})
-    after_tags = set(q_after.spec.meta.tags)
-    is_l2_stage = (
-        any(t.startswith("l2_from:") for t in after_tags)
-        and "causal_disaster_m5" not in after_tags
-        and q_after.causal_manifest is None
-    )
     for oid, a_obj in after_objs.items():
         if oid in before_objs:
             continue

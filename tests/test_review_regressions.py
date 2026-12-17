@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -21,10 +20,7 @@ from sillage.runtime.actors.behavior_system import (
 from sillage.runtime.disturbances.lighting import LightingDisturbanceController
 from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
 from sillage.specs.manifest import (
-    ObjectGroundTruth,
     WorldManifest,
-    infer_geometry_stage,
-    rotation_from_row_matrix4d,
 )
 from sillage.specs.world_spec import PhysicsForceSpec, PropSpec
 from sillage.worldgen.damage.causal_planner import (

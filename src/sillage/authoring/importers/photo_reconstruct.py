@@ -17,7 +17,6 @@ Three-stage architecture compiling 1-N indoor photos into a fully editable, phys
 
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 from typing import Any, Callable

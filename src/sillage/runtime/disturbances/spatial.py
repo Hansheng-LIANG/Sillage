@@ -331,7 +331,7 @@ def apply_spatial_disturbances(
             if elevs:
                 ev = elevs[0]
                 (ex0, ey0), (ex1, ey1) = ev.shaft_bounds_xy
-                ecx, ecy = 0.5 * (ex0 + ex1), 0.5 * (ey0 + ey1)
+                ecx = 0.5 * (ex0 + ex1)
                 for idx_f, fl in enumerate(sorted(ev.floor_indices)):
                     rid = ev.room_ids_by_floor.get(fl)
                     rm = rooms_by_id.get(rid) if rid else None

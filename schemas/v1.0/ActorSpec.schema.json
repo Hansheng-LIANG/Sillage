@@ -58,6 +58,66 @@
       "title": "Elevation Z",
       "type": "number"
     },
+    "initial_yaw_rad": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Initial Yaw Rad"
+    },
+    "transit_zone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Transit Zone"
+    },
+    "transit_facility_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Transit Facility Id"
+    },
+    "transit_from_floor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Transit From Floor"
+    },
+    "transit_to_floor": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Transit To Floor"
+    },
     "home_room_id": {
       "anyOf": [
         {

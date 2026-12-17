@@ -13,7 +13,6 @@ Provides:
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np
@@ -29,7 +28,6 @@ from sillage.worldgen.damage.operator_base import (
     DisasterContext,
     register_disaster_operator,
 )
-from sillage.worldgen.rng import entity_rng
 
 
 def partition_building_circuits(spec: WorldSpec) -> dict[str, list[str]]:
@@ -116,7 +114,6 @@ def op_fire_smoke(
 
     # 1. Register live runtime smoke diffusion source on SpatialFieldEngine
     (x0, y0), (x1, y1) = room.bounds_xy
-    cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
     ctx.out.disturbances.spatial_fields.append(
         SpatialFieldSpec(
             field_id=f"fire_smoke_src_{ev.event_id}",

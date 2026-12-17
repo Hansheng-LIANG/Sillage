@@ -20,6 +20,7 @@ from sillage.runtime.disturbances.spatial_fields import door_conductance
 from sillage.specs.structure import contains, rectangles
 from sillage.specs.world_spec import WorldSpec
 from sillage.worldgen.compiler.geometry import outline
+from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
 
 def _rect_poly_overlap_area(
@@ -54,31 +55,47 @@ class AcousticPropagationEngine:
         self.emitters: dict[str, AcousticEmitter] = {}
         # Room adjacency: room_a -> [(room_b, opening_id, door_mode, init_angle)]
         self._edges: dict[str, list[tuple[str, str, str, float]]] = {r.room_id: [] for r in spec.structure.rooms}
+        seen_edge_keys: set[tuple[str, str, str]] = set()
         for op in spec.structure.openings:
             a, b = op.connects
             if a in self._edges and b in self._edges:
                 self._edges[a].append((b, op.opening_id, op.door_mode, float(op.initial_angle_deg)))
                 self._edges[b].append((a, op.opening_id, op.door_mode, float(op.initial_angle_deg)))
+                seen_edge_keys.add((min(a, b), max(a, b), op.opening_id))
+        for r in spec.structure.rooms:
+            for bc in r.attributes.get("breach_couplings", []) or []:
+                nb = str(bc.get("to_room", ""))
+                if nb not in self._edges or nb == r.room_id:
+                    continue
+                bid = str(bc.get("breach_id") or f"breach_{min(r.room_id, nb)}_{max(r.room_id, nb)}")
+                ek = (min(r.room_id, nb), max(r.room_id, nb), bid)
+                if ek in seen_edge_keys:
+                    continue
+                seen_edge_keys.add(ek)
+                self._edges[r.room_id].append((nb, bid, "none", 90.0))
+                self._edges[nb].append((r.room_id, bid, "none", 90.0))
 
-        # Open vertical shafts / D7 breaches transmit sound almost unobstructed between floors!
+        # Open vertical shafts / stairwells / D7 breaches transmit sound almost unobstructed between floors!
         self._vertical_open: dict[str, list[str]] = {r.room_id: [] for r in spec.structure.rooms}
         for tr in spec.structure.elevation_transitions:
             if tr.from_room in self._vertical_open and tr.to_room in self._vertical_open:
-                self._vertical_open[tr.from_room].append(tr.to_room)
-                self._vertical_open[tr.to_room].append(tr.from_room)
+                if tr.to_room not in self._vertical_open[tr.from_room]:
+                    self._vertical_open[tr.from_room].append(tr.to_room)
+                if tr.from_room not in self._vertical_open[tr.to_room]:
+                    self._vertical_open[tr.to_room].append(tr.from_room)
         for r in spec.structure.rooms:
             if r.floor_index <= 0:
                 continue
-            for cut in r.attributes.get("floor_cutouts", []):
-                b = cut["bounds_xy"] if isinstance(cut, dict) else cut
-                (qx0, qy0), (qx1, qy1) = b
+            for (qx0, qy0), (qx1, qy1) in room_floor_cutouts(spec, r):
                 rect_xy = ((float(qx0), float(qy0)), (float(qx1), float(qy1)))
                 for cand in spec.structure.rooms:
                     if cand.floor_index != r.floor_index - 1:
                         continue
                     if _rect_poly_overlap_area(rect_xy, self._room_polygons[cand.room_id]) > 0.2:
-                        self._vertical_open[r.room_id].append(cand.room_id)
-                        self._vertical_open[cand.room_id].append(r.room_id)
+                        if cand.room_id not in self._vertical_open[r.room_id]:
+                            self._vertical_open[r.room_id].append(cand.room_id)
+                        if r.room_id not in self._vertical_open[cand.room_id]:
+                            self._vertical_open[cand.room_id].append(r.room_id)
 
     def add_emitter(
         self,

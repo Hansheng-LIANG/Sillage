@@ -24,7 +24,6 @@ from .primitives import (
     _define_emissive_material,
     _define_pbr_material,
     _define_physics_material,
-    _emit_slab_with_cutout,
     _emit_slab_with_cutouts,
     _new_stage,
 )

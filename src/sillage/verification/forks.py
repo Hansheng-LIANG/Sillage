@@ -1,6 +1,7 @@
 """Restore the recorded midpoint before every intervention."""
 
-import json, math
+import json
+import math
 import numpy as np
 from sillage.specs.scenario import EventSpec
 from sillage.specs.world_spec import SmokeDustZoneSpec

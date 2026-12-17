@@ -17,8 +17,9 @@ import math
 import random
 from typing import Any
 
-from sillage.specs.structure import contains
+from sillage.specs.structure import contains, rectangles
 from sillage.specs.world_spec import PhysicsForceSpec, PropSpec, RoomSpec, WorldSpec
+from sillage.worldgen.compiler.geometry import outline
 
 
 CIRCADIAN_PROFILES: dict[str, dict[str, Any]] = {
@@ -54,10 +55,47 @@ CIRCADIAN_PROFILES: dict[str, dict[str, Any]] = {
 
 
 def _room_poly(room: RoomSpec) -> list[tuple[float, float]]:
-    if room.polygon and len(room.polygon) >= 4:
-        return [(float(x), float(y)) for x, y in room.polygon]
-    (x0, y0), (x1, y1) = room.bounds_xy
-    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return outline(room)
+
+
+def _sample_corridor_xy(
+    room: RoomSpec,
+    poly: list[tuple[float, float]],
+    door_centers: list[tuple[float, float]],
+    rng: random.Random,
+    *,
+    wall_margin_m: float = 0.34,
+    door_clearance_m: float = 0.72,
+    prefer_edge: bool = False,
+) -> tuple[float, float]:
+    rects = [
+        rc
+        for rc in rectangles(poly)
+        if (rc[1][0] - rc[0][0]) >= 2.0 * wall_margin_m + 0.1
+        and (rc[1][1] - rc[0][1]) >= 2.0 * wall_margin_m + 0.1
+    ]
+    if not rects:
+        rects = list(rectangles(poly)) or [room.bounds_xy]
+    for _ in range(24):
+        (rx0, ry0), (rx1, ry1) = rng.choice(rects)
+        lo_x = min(0.5 * (rx0 + rx1), rx0 + wall_margin_m)
+        hi_x = max(0.5 * (rx0 + rx1), rx1 - wall_margin_m)
+        lo_y = min(0.5 * (ry0 + ry1), ry0 + wall_margin_m)
+        hi_y = max(0.5 * (ry0 + ry1), ry1 - wall_margin_m)
+        cx = rng.uniform(lo_x, hi_x)
+        if prefer_edge and (hi_y - lo_y) > 0.15:
+            cy = lo_y if rng.random() < 0.5 else hi_y
+        else:
+            cy = rng.uniform(lo_y, hi_y)
+        if not contains(poly, cx, cy):
+            continue
+        if any(math.hypot(cx - dx, cy - dy) < door_clearance_m for dx, dy in door_centers):
+            continue
+        return (round(cx, 3), round(cy, 3))
+    (rx0, ry0), (rx1, ry1) = max(
+        rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
+    )
+    return (round(0.5 * (rx0 + rx1), 3), round(0.5 * (ry0 + ry1), 3))
 
 
 def apply_living_entropy(
@@ -158,8 +196,22 @@ def apply_living_entropy(
             others = existing_by_room.get(p.room_id, [])
             if any(oid != p.prop_id and math.hypot(nx - ox, ny - oy) < (orad + 0.55) for oid, ox, oy, orad in others):
                 continue
+            dx_shift = round(nx, 4) - px
+            dy_shift = round(ny, 4) - py
             p.pose_xyz_yaw = (round(nx, 4), round(ny, 4), round(pz, 4), round(yaw + rng.uniform(-0.4, 0.4), 4))
             p.attributes["entropy_perturbed"] = True
+            for child in l2.props:
+                if (
+                    child.parent_prop_id == p.prop_id
+                    or child.attributes.get("supported_by") == p.prop_id
+                ) and child.pose_xyz_yaw is not None:
+                    cx_c, cy_c, cz_c, cyaw_c = [float(v) for v in child.pose_xyz_yaw]
+                    child.pose_xyz_yaw = (
+                        round(cx_c + dx_shift, 4),
+                        round(cy_c + dy_shift, 4),
+                        round(cz_c, 4),
+                        round(cyaw_c, 4),
+                    )
             props_moved.append(
                 {
                     "prop_id": p.prop_id,
@@ -176,15 +228,28 @@ def apply_living_entropy(
     spills_added: list[dict[str, Any]] = []
     corridors = [r for r in l2.structure.rooms if r.room_type == "corridor"]
     existing_ids = {p.prop_id for p in l2.props}
+    doors_by_room: dict[str, list[tuple[float, float]]] = {}
+    for op in l2.structure.openings:
+        for rid_c in op.connects:
+            if rid_c != "exterior":
+                doors_by_room.setdefault(rid_c, []).append(
+                    (float(op.center_xy[0]), float(op.center_xy[1]))
+                )
 
     n_boxes = max(1, int(round(prof["delivery_boxes"] * eff)))
     for b_idx in range(n_boxes):
         if not corridors:
             break
         cr = corridors[b_idx % len(corridors)]
-        (cx0, cy0), (cx1, cy1) = cr.bounds_xy
-        bx = round(cx0 + (cx1 - cx0) * rng.uniform(0.16, 0.78), 3)
-        by = round(cy0 + 0.34 if (b_idx % 2 == 0) else cy1 - 0.34, 3)
+        bx, by = _sample_corridor_xy(
+            cr,
+            polys[cr.room_id],
+            doors_by_room.get(cr.room_id, []),
+            rng,
+            wall_margin_m=0.34,
+            door_clearance_m=0.72,
+            prefer_edge=True,
+        )
         pid = f"entropy_delivery_box_{b_idx:02d}"
         while pid in existing_ids:
             pid += "_x"
@@ -206,9 +271,15 @@ def apply_living_entropy(
     n_spills = max(1, int(round(1.5 * prof["spill_multiplier"] * max(0.4, eff))))
     for s_idx in range(min(n_spills, len(corridors))):
         cr = corridors[s_idx % len(corridors)]
-        (cx0, cy0), (cx1, cy1) = cr.bounds_xy
-        sx = round(cx0 + (cx1 - cx0) * rng.uniform(0.28, 0.68), 3)
-        sy = round(0.5 * (cy0 + cy1), 3)
+        sx, sy = _sample_corridor_xy(
+            cr,
+            polys[cr.room_id],
+            doors_by_room.get(cr.room_id, []),
+            rng,
+            wall_margin_m=0.58,
+            door_clearance_m=0.75,
+            prefer_edge=False,
+        )
         ev_id = f"entropy_spill_f{cr.floor_index}_{s_idx:02d}"
         l2.disturbances.physics_forces.append(
             PhysicsForceSpec(
@@ -232,10 +303,10 @@ def apply_living_entropy(
         is_on = rng.random() < prof["lights_on_prob"]
         r.attributes["entropy_light_on"] = is_on
         if not is_on:
-            lit = dict(r.attributes.get("lighting") or {})
-            lit["ceiling"] = round(float(lit.get("ceiling", 6000.0)) * 0.18, 1)
-            r.attributes["lighting"] = lit
+            r.attributes["l2_light_factor"] = 0.18
             lights_toggled.append({"room_id": r.room_id, "state": "dimmed_unoccupied"})
+        else:
+            r.attributes.pop("l2_light_factor", None)
 
     ledger: dict[str, Any] = {
         "schema": "sillage.living_entropy_ledger.v1",

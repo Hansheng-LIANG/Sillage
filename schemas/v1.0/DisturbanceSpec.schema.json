@@ -434,7 +434,14 @@
             "surface_friction",
             "smoke_diffusion",
             "window_glare",
-            "room_flicker"
+            "room_flicker",
+            "flood_water",
+            "fire_glow",
+            "power_circuit",
+            "char_decal",
+            "emergency_light",
+            "thermal_fire",
+            "acoustic_source"
           ],
           "title": "Channel",
           "type": "string"
@@ -564,6 +571,19 @@
       },
       "title": "Spatial Fields",
       "type": "array"
+    },
+    "hazard_dag": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Hazard Dag"
     }
   },
   "title": "DisturbanceSpec",

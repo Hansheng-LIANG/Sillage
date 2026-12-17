@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean local FastAPI server for Hunyuan3D 2.0 on 4090-3 (disk2-isolated).
+"""Local FastAPI inference server for Hunyuan3D 2.0 asset generation.
 
 Supports:
   - GET  /health
@@ -95,7 +95,7 @@ def main():
             "Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled", device=args.device
         )
 
-    app = FastAPI(title="Code-as-World Hunyuan3D 2.0 Server")
+    app = FastAPI(title="Sillage Hunyuan3D 2.0 Server")
 
     @app.get("/health")
     def health():

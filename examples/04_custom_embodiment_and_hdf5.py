@@ -56,6 +56,8 @@ class CustomQuadrupedAdapter(EmbodimentAdapter):
 
 
 def main(out_dir: Path = Path("outputs/example_04_episode")) -> None:
+    if (out_dir / "streams.h5").is_file():
+        (out_dir / "streams.h5").unlink()
     agent = CustomQuadrupedAdapter()
     agent.reset(spawn_xyz=(2.0, 6.5, 0.42), yaw_rad=0.0)
 
