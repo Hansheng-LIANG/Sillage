@@ -72,6 +72,31 @@
       "title": "Bounds Xyz",
       "type": "array"
     },
+    "polygon_xy": {
+      "anyOf": [
+        {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Polygon Xy"
+    },
     "gate_opening_ids": {
       "items": {
         "type": "string"

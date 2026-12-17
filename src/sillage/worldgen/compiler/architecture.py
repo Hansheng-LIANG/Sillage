@@ -10,17 +10,18 @@ from sillage.assets.registry import AssetRegistry
 from sillage.specs.manifest import (
     RoomTopologyNode,
 )
-from sillage.specs.structure import rectangles
+from sillage.specs.structure import is_axis_aligned, polygon_interior_point, rectangles
 from sillage.specs.world_spec import (
     WorldSpec,
 )
 
-from .geometry import spans, wall_segments
+from .geometry import opening_wall_yaw, oriented_wall_segments, outline
 from .joints import hinge
 from .primitives import (
     FLOOR_THICKNESS,
     WALL_THICKNESS,
     _create_box_mesh,
+    _create_extruded_polygon_mesh,
     _define_emissive_material,
     _define_pbr_material,
     _define_physics_material,
@@ -335,37 +336,73 @@ def _build_architecture_layer(
         f_cut_rects = [c["bounds_xy"] for c in room_f_cuts]
         c_cut_rects = [c["bounds_xy"] for c in room_c_cuts]
 
-        parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
-        if room.polygon:
-            for base in ("Floor", "Ceiling"):
-                UsdGeom.Xform.Define(stage, f"{room_prim_root}/{base}")
-        for part, bounds in enumerate(parts):
-            suffix = f"/Part_{part}" if room.polygon else ""
-            # Floor slab (top surface strictly at z_floor; cleanly split around arbitrary cutouts)
-            _emit_slab_with_cutouts(
+        room_poly_raw = outline(room)
+        if room.polygon and not is_axis_aligned(room_poly_raw):
+            f_holes = [
+                [(c[0][0], c[0][1]), (c[1][0], c[0][1]), (c[1][0], c[1][1]), (c[0][0], c[1][1])]
+                for c in f_cut_rects
+            ]
+            c_holes = [
+                [(c[0][0], c[0][1]), (c[1][0], c[0][1]), (c[1][0], c[1][1]), (c[0][0], c[1][1])]
+                for c in c_cut_rects
+            ]
+            _create_extruded_polygon_mesh(
                 stage,
-                f"{room_prim_root}/Floor{suffix}",
-                bounds_xy=bounds,
-                z_center=z_floor - FLOOR_THICKNESS / 2.0,
-                thickness=FLOOR_THICKNESS,
-                cutouts_xy=f_cut_rects,
+                f"{room_prim_root}/Floor",
+                poly_xy=room_poly_raw,
+                holes_xy=f_holes or None,
+                z_bottom=z_floor - FLOOR_THICKNESS,
+                z_top=z_floor,
                 visual_mat=f_mat,
                 phys_mat=floor_phys_mat,
                 collider=True,
                 uv_tile_m=2.0,
             )
-            # Ceiling slab (visual only so overhead cameras can optionally hide it cleanly)
-            _emit_slab_with_cutouts(
+            _create_extruded_polygon_mesh(
                 stage,
-                f"{room_prim_root}/Ceiling{suffix}",
-                bounds_xy=bounds,
-                z_center=z_ceil + 0.05,
-                thickness=0.10,
-                cutouts_xy=c_cut_rects,
+                f"{room_prim_root}/Ceiling",
+                poly_xy=room_poly_raw,
+                holes_xy=c_holes or None,
+                z_bottom=z_ceil,
+                z_top=z_ceil + 0.10,
                 visual_mat=c_mat,
                 phys_mat=None,
                 collider=False,
+                uv_tile_m=2.0,
             )
+            parts = []
+        else:
+            parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
+            if room.polygon:
+                for base in ("Floor", "Ceiling"):
+                    UsdGeom.Xform.Define(stage, f"{room_prim_root}/{base}")
+            for part, bounds in enumerate(parts):
+                suffix = f"/Part_{part}" if room.polygon else ""
+                # Floor slab (top surface strictly at z_floor; cleanly split around arbitrary cutouts)
+                _emit_slab_with_cutouts(
+                    stage,
+                    f"{room_prim_root}/Floor{suffix}",
+                    bounds_xy=bounds,
+                    z_center=z_floor - FLOOR_THICKNESS / 2.0,
+                    thickness=FLOOR_THICKNESS,
+                    cutouts_xy=f_cut_rects,
+                    visual_mat=f_mat,
+                    phys_mat=floor_phys_mat,
+                    collider=True,
+                    uv_tile_m=2.0,
+                )
+                # Ceiling slab (visual only so overhead cameras can optionally hide it cleanly)
+                _emit_slab_with_cutouts(
+                    stage,
+                    f"{room_prim_root}/Ceiling{suffix}",
+                    bounds_xy=bounds,
+                    z_center=z_ceil + 0.05,
+                    thickness=0.10,
+                    cutouts_xy=c_cut_rects,
+                    visual_mat=c_mat,
+                    phys_mat=None,
+                    collider=False,
+                )
 
         # Emit atrium guardrails or rough concrete breach rims around room floor cutouts
         for c_idx, c_info in enumerate(room_f_cuts):
@@ -481,7 +518,7 @@ def _build_architecture_layer(
                                 collider=False,
                             )
 
-        # Transparent aluminum-framed interior glass partitions (storefronts, conference glazing)
+        # Transparent aluminum-framed interior glass partitions (horizontal, vertical, or oblique walls)
         for gp_idx, gp in enumerate(room.attributes.get("glass_partitions", [])):
             gxy = gp.get("center_xy")
             if not gxy:
@@ -492,16 +529,22 @@ def _build_architecture_layer(
             gh = min(room.ceiling_height - z_sill - 0.12, float(gp.get("height_m", 2.05)))
             if gh <= 0.4 or gw <= 0.4:
                 continue
-            axis_x = str(gp.get("axis", "x")) == "x"
+            if "yaw_rad" in gp and gp["yaw_rad"] is not None:
+                gp_yaw = float(gp["yaw_rad"])
+            elif "axis" in gp and str(gp["axis"]) in ("x", "y") and is_axis_aligned(room_poly_raw):
+                gp_yaw = 0.0 if str(gp["axis"]) == "x" else math.pi * 0.5
+            else:
+                gp_yaw = opening_wall_yaw(room, (gx, gy), tol=0.12)
+            tx_g, ty_g = math.cos(gp_yaw), math.sin(gp_yaw)
             gp_root = f"{room_prim_root}/GlassPartition_{gp_idx}"
             UsdGeom.Xform.Define(stage, gp_root)
             z_mid_g = z_floor + z_sill + gh * 0.5
-            pane_sz = (gw - 0.08, 0.025, gh - 0.08) if axis_x else (0.025, gw - 0.08, gh - 0.08)
             _create_box_mesh(
                 stage,
                 f"{gp_root}/Pane",
                 center=(gx, gy, z_mid_g),
-                size=pane_sz,
+                size=(gw - 0.08, 0.025, gh - 0.08),
+                yaw_rad=gp_yaw,
                 visual_mat=glass_rail_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
@@ -513,27 +556,32 @@ def _build_architecture_layer(
                     stage,
                     f"{gp_root}/{ftag}",
                     center=(gx, gy, fz),
-                    size=(gw, fd, ft) if axis_x else (fd, gw, ft),
+                    size=(gw, fd, ft),
+                    yaw_rad=gp_yaw,
                     visual_mat=trim_mat,
                     collider=False,
                 )
             for mtag, off in (("PostL", -gw * 0.5 + ft * 0.5), ("PostMid", 0.0), ("PostR", gw * 0.5 - ft * 0.5)):
-                mx = gx + off if axis_x else gx
-                my = gy if axis_x else gy + off
+                mx = gx + off * tx_g
+                my = gy + off * ty_g
                 _create_box_mesh(
                     stage,
                     f"{gp_root}/{mtag}",
                     center=(mx, my, z_mid_g),
-                    size=(ft, fd, gh) if axis_x else (fd, ft, gh),
+                    size=(ft, fd, gh),
+                    yaw_rad=gp_yaw,
                     visual_mat=trim_mat,
                     collider=False,
                 )
 
         if room.polygon:
-            (a, b), (u, v) = max(
-                parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
-            )
-            cx, cy = (a + u) / 2, (b + v) / 2
+            if parts:
+                (a, b), (u, v) = max(
+                    parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
+                )
+                cx, cy = (a + u) / 2, (b + v) / 2
+            else:
+                cx, cy = polygon_interior_point(room_poly_raw)
         # Multi-bay visible ceiling LED fixtures aligned to 5.5m bay spacing (eliminates dark corridor ceilings)
         from sillage.specs.structure import contains as _poly_contains
         from .geometry import outline as _room_outline
@@ -641,15 +689,19 @@ def _build_architecture_layer(
 
     fire_cabinet_floors: set[int] = set()
     elec_panel_floors: set[int] = set()
-    for i, (rid, k, f, a, b, z, h) in enumerate(wall_segments(spec.structure)):
-        mid = (a + b) / 2
-        center = (f, mid, (z + h) / 2) if k else (mid, f, (z + h) / 2)
-        size = (WALL_THICKNESS, b - a, h - z) if k else (b - a, WALL_THICKNESS, h - z)
+    for i, (rid, p0, p1, wall_yaw, z, h) in enumerate(oriented_wall_segments(spec.structure)):
+        seg_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if seg_len < 1e-6:
+            continue
+        mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+        center = (mx, my, (z + h) / 2.0)
+        size = (seg_len, WALL_THICKNESS, h - z)
         _create_box_mesh(
             stage,
             f"/World/Architecture/Room_{rid}/Wall_{i}",
             center=center,
             size=size,
+            yaw_rad=wall_yaw,
             visual_mat=UsdShade.Material.Get(stage, f"/World/Materials/Wall_{rid}"),
             phys_mat=wall_phys_mat,
             collider=True,
@@ -658,76 +710,68 @@ def _build_architecture_layer(
         # Visual-only architectural baseboard along floor-level wall segments (zero collider impact)
         rm_w = rooms_by_id.get(rid)
         room_z0 = rm_w.elevation_z if rm_w is not None else 0.0
-        if abs(z - room_z0) < 0.02 and (b - a) >= 0.35 and (h - z) >= 0.5:
+        if abs(z - room_z0) < 0.02 and seg_len >= 0.35 and (h - z) >= 0.5:
             bb_h = 0.09
             bb_t = WALL_THICKNESS + 0.024
-            bb_center = (f, mid, z + bb_h * 0.5) if k else (mid, f, z + bb_h * 0.5)
-            bb_size = (bb_t, b - a, bb_h) if k else (b - a, bb_t, bb_h)
             _create_box_mesh(
                 stage,
                 f"/World/Architecture/Room_{rid}/Baseboard_{i}",
-                center=bb_center,
-                size=bb_size,
+                center=(mx, my, z + bb_h * 0.5),
+                size=(seg_len, bb_t, bb_h),
+                yaw_rad=wall_yaw,
                 visual_mat=baseboard_mat,
                 collider=False,
             )
             # Corridor architectural micro-fixtures (pilasters, fire cabinet, electrical panel — collider=False)
             if rm_w is not None and rm_w.room_type == "corridor" and (h - z) >= 2.2:
-                seg_len = b - a
                 if seg_len >= 2.2:
                     n_pil = max(1, int(seg_len // 4.5))
                     for pi in range(1, n_pil + 1):
-                        pos_along = a + (pi / (n_pil + 1)) * seg_len
-                        p_center = (f, pos_along, (z + h) * 0.5) if k else (pos_along, f, (z + h) * 0.5)
-                        p_size = (WALL_THICKNESS + 0.06, 0.16, h - z) if k else (0.16, WALL_THICKNESS + 0.06, h - z)
+                        frac_along = pi / (n_pil + 1)
+                        px_p = p0[0] + frac_along * (p1[0] - p0[0])
+                        py_p = p0[1] + frac_along * (p1[1] - p0[1])
                         _create_box_mesh(
                             stage,
                             f"/World/Architecture/Room_{rid}/Pilaster_{i}_{pi}",
-                            center=p_center,
-                            size=p_size,
+                            center=(px_p, py_p, (z + h) * 0.5),
+                            size=(0.16, WALL_THICKNESS + 0.06, h - z),
+                            yaw_rad=wall_yaw,
                             visual_mat=pilaster_mat,
                             collider=False,
                         )
                 fl_idx = int(rm_w.floor_index)
                 if seg_len >= 1.4 and fl_idx not in fire_cabinet_floors:
                     fire_cabinet_floors.add(fl_idx)
-                    fc_c = (f, mid, z + 1.15) if k else (mid, f, z + 1.15)
-                    fc_sz = (WALL_THICKNESS + 0.10, 0.36, 0.58) if k else (0.36, WALL_THICKNESS + 0.10, 0.58)
                     _create_box_mesh(
                         stage,
                         f"/World/Architecture/Room_{rid}/FireCabinet_{i}",
-                        center=fc_c,
-                        size=fc_sz,
+                        center=(mx, my, z + 1.15),
+                        size=(0.36, WALL_THICKNESS + 0.10, 0.58),
+                        yaw_rad=wall_yaw,
                         visual_mat=fire_red_mat,
                         collider=False,
                     )
                 elif seg_len >= 1.4 and fl_idx not in elec_panel_floors:
                     elec_panel_floors.add(fl_idx)
-                    ep_c = (f, mid, z + 1.38) if k else (mid, f, z + 1.38)
-                    ep_sz = (WALL_THICKNESS + 0.08, 0.42, 0.62) if k else (0.42, WALL_THICKNESS + 0.08, 0.62)
                     _create_box_mesh(
                         stage,
                         f"/World/Architecture/Room_{rid}/ElecPanel_{i}",
-                        center=ep_c,
-                        size=ep_sz,
+                        center=(mx, my, z + 1.38),
+                        size=(0.42, WALL_THICKNESS + 0.08, 0.62),
+                        yaw_rad=wall_yaw,
                         visual_mat=elec_panel_mat,
                         collider=False,
                     )
 
-    # Physical ajar / closed-pushable doors inside openings (auto-detects N/S vs E/W wall orientation)
+    # Physical ajar / closed-pushable doors inside openings (arbitrary horizontal, vertical, or oblique walls)
     for op in spec.structure.openings:
         if op.door_mode in ("none", "open"):
             continue
         r0 = next((rooms_by_id[k] for k in op.connects if k in rooms_by_id), None)
         z_base = r0.elevation_z if r0 else 0.0
-        dx, dy = op.center_xy
-        # Detect whether opening sits on a horizontal wall (y = const) or vertical wall (x = const)
-        is_horiz_wall = False
-        if r0 is not None:
-            is_horiz_wall = any(
-                k == 0 and abs(dy - f) < 0.001 and a <= dx <= b
-                for k, f, a, b in spans(r0)
-            )
+        dx, dy = float(op.center_xy[0]), float(op.center_xy[1])
+        wall_yaw = opening_wall_yaw(r0, (dx, dy)) if r0 is not None else 0.0
+        tx_o, ty_o = math.cos(wall_yaw), math.sin(wall_yaw)
 
         door_w = op.width_m * 0.85
         door_h = min(op.height_m - 0.04, 2.12)
@@ -739,26 +783,17 @@ def _build_architecture_layer(
                 else 86.0
             )
             swing_rad = math.radians(max(-88.0, min(88.0, swing_deg)))
-            if not is_horiz_wall:
-                hinge_x = dx
-                hinge_y = dy - op.width_m / 2.0 + 0.03
-                leaf_cx = hinge_x + (door_w / 2.0) * math.sin(swing_rad)
-                leaf_cy = hinge_y + (door_w / 2.0) * math.cos(swing_rad)
-                size = (door_t, door_w, door_h)
-                yaw = -swing_rad
-            else:
-                hinge_x = dx - op.width_m / 2.0 + 0.03
-                hinge_y = dy
-                leaf_cx = hinge_x + (door_w / 2.0) * math.cos(swing_rad)
-                leaf_cy = hinge_y + (door_w / 2.0) * math.sin(swing_rad)
-                size = (door_w, door_t, door_h)
-                yaw = swing_rad
+            hinge_x = dx - (op.width_m * 0.5 - 0.03) * tx_o
+            hinge_y = dy - (op.width_m * 0.5 - 0.03) * ty_o
+            total_yaw = wall_yaw + swing_rad
+            leaf_cx = hinge_x + (door_w * 0.5) * math.cos(total_yaw)
+            leaf_cy = hinge_y + (door_w * 0.5) * math.sin(total_yaw)
             door_mesh = _create_box_mesh(
                 stage,
                 f"/World/Architecture/Door_{op.opening_id}",
                 center=(leaf_cx, leaf_cy, z_base + door_h / 2.0 + 0.01),
-                size=size,
-                yaw_rad=yaw,
+                size=(door_w, door_t, door_h),
+                yaw_rad=total_yaw,
                 visual_mat=active_door_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
@@ -766,17 +801,16 @@ def _build_architecture_layer(
             door_mesh.GetPrim().SetCustomDataByKey("door_mode", "ajar")
             door_mesh.GetPrim().SetCustomDataByKey("door_style", theme_door_style)
             door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
+            door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", round(math.degrees(wall_yaw), 4))
             door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(swing_deg))
             door_mesh.GetPrim().SetCustomDataByKey("actuable", False)
         elif op.door_mode == "closed_pushable":
-            size = (
-                (door_w, door_t, door_h) if is_horiz_wall else (door_t, door_w, door_h)
-            )
+            # Canonical local frame (width along local +X); hinge() applies exact wall_yaw + initial_angle_deg
             door_mesh = _create_box_mesh(
                 stage,
                 f"/World/Architecture/Door_{op.opening_id}",
                 center=(dx, dy, z_base + door_h / 2.0 + 0.02),
-                size=size,
+                size=(door_w, door_t, door_h),
                 visual_mat=active_door_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
@@ -786,48 +820,35 @@ def _build_architecture_layer(
             door_mesh.GetPrim().SetCustomDataByKey("door_mode", "closed_pushable")
             door_mesh.GetPrim().SetCustomDataByKey("door_style", theme_door_style)
             door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
-            door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", 0.0)
+            door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", round(math.degrees(wall_yaw), 4))
             door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(op.initial_angle_deg))
             door_mesh.GetPrim().SetCustomDataByKey("actuable", True)
             # Visual-only theme-specific door hardware & sub-details (collider=False children swing with leaf)
             h_mat = active_handle_mat or handle_mat
-            h_off = (door_w * 0.38, 0.0, -0.05) if is_horiz_wall else (0.0, door_w * 0.38, -0.05)
-            h_sz = (0.12, door_t + 0.09, 0.03) if is_horiz_wall else (door_t + 0.09, 0.12, 0.03)
             _create_box_mesh(
                 stage,
                 f"{door_prim_path}/Handle",
-                center=h_off,
-                size=h_sz,
+                center=(door_w * 0.38, 0.0, -0.05),
+                size=(0.12, door_t + 0.09, 0.03),
                 visual_mat=h_mat,
                 collider=False,
             )
             if theme_door_style == "hospital":
-                # Clinical vision-lite glass window + stainless lower kickplate
-                vl_c = (door_w * 0.14, 0.0, 0.36) if is_horiz_wall else (0.0, door_w * 0.14, 0.36)
-                vl_sz = (0.20, door_t + 0.014, 0.62) if is_horiz_wall else (door_t + 0.014, 0.20, 0.62)
-                _create_box_mesh(stage, f"{door_prim_path}/VisionLite", center=vl_c, size=vl_sz, visual_mat=window_glass_mat, collider=False)
-                kp_sz = (door_w * 0.94, door_t + 0.012, 0.28) if is_horiz_wall else (door_t + 0.012, door_w * 0.94, 0.28)
-                _create_box_mesh(stage, f"{door_prim_path}/Kickplate", center=(0.0, 0.0, -door_h * 0.5 + 0.16), size=kp_sz, visual_mat=elevator_steel_mat, collider=False)
+                _create_box_mesh(stage, f"{door_prim_path}/VisionLite", center=(door_w * 0.14, 0.0, 0.36), size=(0.20, door_t + 0.014, 0.62), visual_mat=window_glass_mat, collider=False)
+                _create_box_mesh(stage, f"{door_prim_path}/Kickplate", center=(0.0, 0.0, -door_h * 0.5 + 0.16), size=(door_w * 0.94, door_t + 0.012, 0.28), visual_mat=elevator_steel_mat, collider=False)
             elif theme_door_style in ("office", "mall"):
-                # Anodized perimeter stiles framing translucent glass leaf
                 st_w = 0.07
-                top_sz = (door_w, door_t + 0.014, st_w) if is_horiz_wall else (door_t + 0.014, door_w, st_w)
+                top_sz = (door_w, door_t + 0.014, st_w)
                 stile_mat = door_office_frame_mat if theme_door_style == "office" else elevator_steel_mat
                 _create_box_mesh(stage, f"{door_prim_path}/TopRail", center=(0.0, 0.0, door_h * 0.5 - st_w * 0.5), size=top_sz, visual_mat=stile_mat, collider=False)
                 _create_box_mesh(stage, f"{door_prim_path}/BotRail", center=(0.0, 0.0, -door_h * 0.5 + st_w * 0.7), size=top_sz, visual_mat=stile_mat, collider=False)
                 for sgn, nm in ((-1.0, "StileL"), (1.0, "StileR")):
-                    sc = (sgn * (door_w * 0.5 - st_w * 0.5), 0.0, 0.0) if is_horiz_wall else (0.0, sgn * (door_w * 0.5 - st_w * 0.5), 0.0)
-                    ssz = (st_w, door_t + 0.014, door_h) if is_horiz_wall else (door_t + 0.014, st_w, door_h)
-                    _create_box_mesh(stage, f"{door_prim_path}/{nm}", center=sc, size=ssz, visual_mat=stile_mat, collider=False)
+                    _create_box_mesh(stage, f"{door_prim_path}/{nm}", center=(sgn * (door_w * 0.5 - st_w * 0.5), 0.0, 0.0), size=(st_w, door_t + 0.014, door_h), visual_mat=stile_mat, collider=False)
             elif theme_door_style == "industrial":
-                # Industrial yellow caution stripe along lower third
-                hs_sz = (door_w * 0.96, door_t + 0.012, 0.14) if is_horiz_wall else (door_t + 0.012, door_w * 0.96, 0.14)
-                _create_box_mesh(stage, f"{door_prim_path}/HazardStripe", center=(0.0, 0.0, -0.45), size=hs_sz, visual_mat=hazard_yellow_mat, collider=False)
+                _create_box_mesh(stage, f"{door_prim_path}/HazardStripe", center=(0.0, 0.0, -0.45), size=(door_w * 0.96, door_t + 0.012, 0.14), visual_mat=hazard_yellow_mat, collider=False)
             elif theme_door_style in ("hotel", "dorm"):
-                # Room number plaque on upper third
-                pl_sz = (0.16, door_t + 0.014, 0.09) if is_horiz_wall else (door_t + 0.014, 0.16, 0.09)
                 pl_mat = brass_mat if theme_door_style == "hotel" else placard_mat
-                _create_box_mesh(stage, f"{door_prim_path}/RoomPlaque", center=(0.0, 0.0, 0.48), size=pl_sz, visual_mat=pl_mat, collider=False)
+                _create_box_mesh(stage, f"{door_prim_path}/RoomPlaque", center=(0.0, 0.0, 0.48), size=(0.16, door_t + 0.014, 0.09), visual_mat=pl_mat, collider=False)
             anchor_prim = (
                 stage.GetPrimAtPath(f"/World/Architecture/Room_{r0.room_id}/Floor")
                 if r0 is not None
@@ -837,7 +858,7 @@ def _build_architecture_layer(
                 stage,
                 stage.GetPrimAtPath(f"/World/Architecture/Door_{op.opening_id}"),
                 op,
-                is_horiz_wall,
+                float(wall_yaw),
                 anchor_prim=anchor_prim,
             )
 
@@ -846,10 +867,9 @@ def _build_architecture_layer(
         r0 = next((rooms_by_id[k] for k in op.connects if k in rooms_by_id), None)
         if r0 is None:
             continue
-        dx, dy = op.center_xy
-        is_horiz_wall = any(
-            k == 0 and abs(dy - f) < 0.001 and a <= dx <= b for k, f, a, b in spans(r0)
-        )
+        dx, dy = float(op.center_xy[0]), float(op.center_xy[1])
+        wall_yaw = opening_wall_yaw(r0, (dx, dy))
+        tx_o, ty_o = math.cos(wall_yaw), math.sin(wall_yaw)
         is_window = "window" in op.opening_id.lower() or "exterior" in op.connects
         z_bot = r0.elevation_z + (0.85 if is_window else 0.0)
         z_top = z_bot + op.height_m
@@ -861,12 +881,12 @@ def _build_architecture_layer(
         def _trim_bar(
             tag: str, cx: float, cy: float, cz: float, span: float, h: float
         ) -> None:
-            sz = (span, fd, h) if is_horiz_wall else (fd, span, h)
             _create_box_mesh(
                 stage,
                 f"{f_root}/{tag}",
                 center=(cx, cy, cz),
-                size=sz,
+                size=(span, fd, h),
+                yaw_rad=wall_yaw,
                 visual_mat=trim_mat,
                 collider=False,
             )
@@ -880,16 +900,12 @@ def _build_architecture_layer(
                 "MullionH", dx, dy, z_bot + op.height_m * 0.55, op.width_m, ft * 0.55
             )
             # Glazed exterior window pane with physics collider seals building envelope against debris escape
-            pane_sz = (
-                (op.width_m, 0.03, op.height_m)
-                if is_horiz_wall
-                else (0.03, op.width_m, op.height_m)
-            )
             pane_mesh = _create_box_mesh(
                 stage,
                 f"{f_root}/GlassPane",
                 center=(dx, dy, (z_bot + z_top) * 0.5),
-                size=pane_sz,
+                size=(op.width_m, 0.03, op.height_m),
+                yaw_rad=wall_yaw,
                 visual_mat=window_glass_mat,
                 phys_mat=wall_phys_mat,
                 collider=True,
@@ -899,9 +915,8 @@ def _build_architecture_layer(
             ).Set(True)
         # Left & right vertical jambs
         for sign, tag in ((-1.0, "JambA"), (1.0, "JambB")):
-            jx = dx + sign * (op.width_m * 0.5 - ft * 0.4) if is_horiz_wall else dx
-            jy = dy if is_horiz_wall else dy + sign * (op.width_m * 0.5 - ft * 0.4)
-            _trim_bar(tag, jx, jy, (z_bot + z_top) * 0.5, ft, op.height_m)
+            j_off = sign * (op.width_m * 0.5 - ft * 0.4)
+            _trim_bar(tag, dx + j_off * tx_o, dy + j_off * ty_o, (z_bot + z_top) * 0.5, ft, op.height_m)
 
     # Physical stairs & ramps (exact step heights for S10 v8 20cm climbing; supports straight & multi-story U_landing)
     lookup_rooms = {**(extra_rooms_by_id or {}), **rooms_by_id}

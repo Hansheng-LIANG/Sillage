@@ -85,6 +85,8 @@ class DisturbanceEngine:
         self._flood_field_by_room: dict[str, str] = {}
         if self.flood_hydro is not None:
             for fid, wz in self.spatial_fields.water_zones.items():
+                if wz.get("freeform_puddle"):
+                    continue
                 rid = str(wz.get("room_id") or "")
                 if rid and rid not in self._flood_field_by_room:
                     self._flood_field_by_room[rid] = fid

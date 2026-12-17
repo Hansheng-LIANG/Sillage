@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from sillage.specs.world_spec import (
 
 from .primitives import (
     _create_box_mesh,
+    _create_extruded_polygon_mesh,
     _define_emissive_material,
     _define_pbr_material,
     _new_stage,
@@ -51,9 +53,14 @@ def _build_disturbance_env_layer(
         sun_xf.AddRotateZOp().Set(float(lit.sun_azimuth_deg))
         sun_xf.AddRotateYOp().Set(float(90.0 - lit.sun_elevation_deg))
 
-    # 3. Indoor ceiling area lights per room (polygon-safe placement inside largest cell)
-    from sillage.specs.structure import contains, rectangles
-    from .geometry import outline, spans
+    # 3. Indoor ceiling area lights per room (polygon-safe placement inside largest cell or interior point)
+    from sillage.specs.structure import (
+        contains,
+        is_axis_aligned,
+        polygon_interior_point,
+        rectangles,
+    )
+    from .geometry import opening_wall_yaw, outline
 
     rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
     for room in spec.structure.rooms:
@@ -62,15 +69,18 @@ def _build_disturbance_env_layer(
         lw, lh = min(2.6, (x1 - x0) * 0.55), min(2.0, (y1 - y0) * 0.55)
         poly = outline(room)
         if room.polygon is not None and not contains(poly, cx, cy):
-            parts = rectangles(room.polygon)
-            if parts:
-                best = max(
-                    parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
-                )
-                (bx0, by0), (bx1, by1) = best
-                cx, cy = (bx0 + bx1) / 2.0, (by0 + by1) / 2.0
-                lw = min(2.6, (bx1 - bx0) * 0.55)
-                lh = min(2.0, (by1 - by0) * 0.55)
+            if is_axis_aligned(poly):
+                parts = list(rectangles(room.polygon))
+                if parts:
+                    best = max(
+                        parts, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1])
+                    )
+                    (bx0, by0), (bx1, by1) = best
+                    cx, cy = (bx0 + bx1) / 2.0, (by0 + by1) / 2.0
+                    lw = min(2.6, (bx1 - bx0) * 0.55)
+                    lh = min(2.0, (by1 - by0) * 0.55)
+            else:
+                cx, cy = polygon_interior_point(poly)
         rl = UsdLux.RectLight.Define(
             stage, f"/World/Disturbances/Lights/RoomLight_{room.room_id}"
         )
@@ -91,8 +101,6 @@ def _build_disturbance_env_layer(
         )
 
         if "auto_resolve" in spec.meta.tags or max(x1 - x0, y1 - y0) > 5.8:
-            import math
-
             nx, ny = max(1, math.ceil((x1 - x0) / 5.5)), max(1, math.ceil((y1 - y0) / 5.5))
             if nx * ny > 1:
                 placed_panels = 0
@@ -134,7 +142,7 @@ def _build_disturbance_env_layer(
             stage, "/World/Disturbances/Lights/Local_" + prop.prop_id
         )
         light.CreateIntensityAttr(
-            float(rooms_by_id[prop.room_id].attributes["lighting"]["task"])
+            float(rooms_by_id[prop.room_id].attributes.get("lighting", {}).get("task", 2400.0))
         )
         light.CreateWidthAttr(0.78)
         light.CreateHeightAttr(0.055)
@@ -153,12 +161,10 @@ def _build_disturbance_env_layer(
     )
     for occ in spec.disturbances.occlusions:
         if occ.kind == "hanging_curtain":
-            import math
-
             ax, ay, az = occ.anchor_xyz
             drop_h = max(0.35, min(1.5, 2.0 * occ.coverage_ratio))
             curtain_w = 1.05
-            is_horiz_wall = False
+            curtain_yaw = 0.0
             if spec.structure.openings:
                 nearest_op = min(
                     spec.structure.openings,
@@ -180,22 +186,13 @@ def _build_disturbance_env_layer(
                         None,
                     )
                     if r0 is not None:
-                        is_horiz_wall = any(
-                            k == 0
-                            and abs(nearest_op.center_xy[1] - f) < 0.01
-                            and a <= nearest_op.center_xy[0] <= b
-                            for k, f, a, b in spans(r0)
-                        )
-            size_xyz = (
-                (curtain_w, 0.03, drop_h)
-                if is_horiz_wall
-                else (0.03, curtain_w, drop_h)
-            )
+                        curtain_yaw = opening_wall_yaw(r0, nearest_op.center_xy)
             _create_box_mesh(
                 stage,
                 f"/World/Disturbances/Occlusions/{occ.occlusion_id}",
                 center=(ax, ay, az - drop_h / 2.0),
-                size=size_xyz,
+                size=(curtain_w, 0.03, drop_h),
+                yaw_rad=curtain_yaw,
                 visual_mat=curtain_mat,
                 collider=False,  # Soft hanging strip: visual occlusion without hard wall block
             )
@@ -241,6 +238,7 @@ def _build_disturbance_env_layer(
         )
         from sillage.worldgen.compiler.geometry import outline as _room_outline
         from sillage.worldgen.damage.operators.flood_water import decompose_room_floor_rects
+        from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
         rooms_by_id_env = {r.room_id: r for r in spec.structure.rooms}
         for wf in flood_fields:
@@ -250,19 +248,16 @@ def _build_disturbance_env_layer(
             (x0, y0, z0), (x1, y1, _z1) = wf.bounds_xyz
             surf_z = float(wf.params.get("water_surface_z_m", z0 + depth_m))
             rm_env = rooms_by_id_env.get(str(wf.host_unit_id))
-            sub_rects = decompose_room_floor_rects(spec, rm_env) if rm_env is not None else [((x0, y0), (x1, y1))]
-            if not sub_rects:
-                sub_rects = [((x0, y0), (x1, y1))]
-            for r_idx, ((rx0, ry0), (rx1, ry1)) in enumerate(sub_rects):
-                rsx = max(0.06, (rx1 - rx0) - 0.04)
-                rsy = max(0.06, (ry1 - ry0) - 0.04)
-                rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
-                prim_name = wf.field_id if len(sub_rects) == 1 else f"{wf.field_id}_part_{r_idx}"
-                sheet = _create_box_mesh(
+            custom_poly = getattr(wf, "polygon_xy", None) or (
+                wf.params.get("polygon_xy") if (wf.params.get("freeform_puddle") or rm_env is None) else None
+            )
+            if custom_poly and len(custom_poly) >= 3:
+                sheet = _create_extruded_polygon_mesh(
                     stage,
-                    f"/World/Disturbances/WaterSurfaces/{prim_name}",
-                    center=(rcx, rcy, surf_z - 0.004),
-                    size=(rsx, rsy, 0.008),
+                    f"/World/Disturbances/WaterSurfaces/{wf.field_id}",
+                    poly_xy=[(float(p[0]), float(p[1])) for p in custom_poly],
+                    z_bottom=surf_z - 0.008,
+                    z_top=surf_z,
                     visual_mat=water_mat,
                     collider=False,
                 )
@@ -271,28 +266,69 @@ def _build_disturbance_env_layer(
                 sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
                 sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
                 sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
-            # Receding wet-stain rim strictly along actual room polygon edges
+                sp.SetCustomDataByKey("freeform_puddle", True)
+                continue
+
+            rm_poly_env = _room_outline(rm_env) if rm_env is not None else [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            if rm_env is not None and not is_axis_aligned(rm_poly_env):
+                cuts_env = [
+                    [(c[0][0], c[0][1]), (c[1][0], c[0][1]), (c[1][0], c[1][1]), (c[0][0], c[1][1])]
+                    for c in room_floor_cutouts(spec, rm_env)
+                ]
+                sheet = _create_extruded_polygon_mesh(
+                    stage,
+                    f"/World/Disturbances/WaterSurfaces/{wf.field_id}",
+                    poly_xy=rm_poly_env,
+                    holes_xy=cuts_env or None,
+                    z_bottom=surf_z - 0.008,
+                    z_top=surf_z,
+                    visual_mat=water_mat,
+                    collider=False,
+                )
+                sp = sheet.GetPrim()
+                sp.SetCustomDataByKey("water_depth_m", round(depth_m, 4))
+                sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
+                sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
+                sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
+            else:
+                sub_rects = decompose_room_floor_rects(spec, rm_env) if rm_env is not None else [((x0, y0), (x1, y1))]
+                if not sub_rects:
+                    sub_rects = [((x0, y0), (x1, y1))]
+                for r_idx, ((rx0, ry0), (rx1, ry1)) in enumerate(sub_rects):
+                    rsx = max(0.06, (rx1 - rx0) - 0.04)
+                    rsy = max(0.06, (ry1 - ry0) - 0.04)
+                    rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
+                    prim_name = wf.field_id if len(sub_rects) == 1 else f"{wf.field_id}_part_{r_idx}"
+                    sheet = _create_box_mesh(
+                        stage,
+                        f"/World/Disturbances/WaterSurfaces/{prim_name}",
+                        center=(rcx, rcy, surf_z - 0.004),
+                        size=(rsx, rsy, 0.008),
+                        visual_mat=water_mat,
+                        collider=False,
+                    )
+                    sp = sheet.GetPrim()
+                    sp.SetCustomDataByKey("water_depth_m", round(depth_m, 4))
+                    sp.SetCustomDataByKey("water_surface_z_m", round(surf_z, 4))
+                    sp.SetCustomDataByKey("floor_index", int(wf.floor_index))
+                    sp.SetCustomDataByKey("room_id", str(wf.host_unit_id))
+            # Receding wet-stain rim strictly along actual room polygon edges (horizontal, vertical, or oblique)
             stain_h = max(depth_m + 0.08, float(wf.params.get("wet_stain_height_m", depth_m + 0.12)))
-            poly_edges = _room_outline(rm_env) if rm_env is not None else [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-            n_pe = len(poly_edges)
+            n_pe = len(rm_poly_env)
             for e_idx in range(n_pe):
-                ax, ay = poly_edges[e_idx]
-                bx, by = poly_edges[(e_idx + 1) % n_pe]
+                ax, ay = rm_poly_env[e_idx]
+                bx, by = rm_poly_env[(e_idx + 1) % n_pe]
                 elen = math.hypot(bx - ax, by - ay)
                 if elen < 0.15:
                     continue
                 mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
-                if abs(by - ay) < 1e-3:
-                    ss = (max(0.10, elen - 0.08), 0.014, stain_h)
-                elif abs(bx - ax) < 1e-3:
-                    ss = (0.014, max(0.10, elen - 0.08), stain_h)
-                else:
-                    continue
+                edge_yaw = math.atan2(by - ay, bx - ax)
                 _create_box_mesh(
                     stage,
                     f"/World/Disturbances/WaterSurfaces/{wf.field_id}_wet_e{e_idx}",
                     center=(mx, my, z0 + stain_h * 0.5),
-                    size=ss,
+                    size=(max(0.10, elen - 0.08), 0.014, stain_h),
+                    yaw_rad=edge_yaw,
                     visual_mat=wet_mat,
                     collider=False,
                 )

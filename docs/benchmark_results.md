@@ -98,7 +98,8 @@ All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and 
 | **Perception-Locomotion Realtime APIs** | `WorldEnv` + `IsaacLabWorldAdapter` (`elevation/clearance slice` incl. runtime USD spawns, unified `floor-height friction/water` + `camera_submerged`, `door/elevator`, `dual RGB-D`, `contact forces`, `set_curriculum`) | **100% pass** (CPU + GPU `13 × 13` local clearance slice & bit-exact water parity between `surface_and_water` and `rgbd_dual_channel`) |
 | **Multimodal Trajectory HDF5 & 5-Family EQA JSONL** | Tier 1 CPU (`3` pre-baked bundles) + Tier 2 GPU (`episode_m12_gpu.h5`, `12.08 MB`, `6` frames `360 × 640` across `normal` & `composite`) | **5 / 5 EQA task families** covered, **100%** per-world entity traceability & **100%** checked frame/branch/view-angle/per-world-source grounding (`124` marginal-verified causal edges, `missing_refs = []`, `frame_mismatches = []`) |
 | **20-Story Streaming Tower & Cascading Hazard Contracts** | `compile_streaming_tower` (`20F`, `73.5 m`, `138` rooms, `1,303` props) + `CascadingHazardDAG` / `FireThermalEngine` / `FloodHydroEngine` / `ActiveEvacuationEngine` | **38/38** cross-floor stair transitions & **2/2** resident elevator banks preserved, **0** unsupported stairwell spawns, streaming door actuation & snapshot verified, monotonic `dt` + exact polygon flood conservation + stairwell drainage + seismic mainshock/aftershock + full-precision `float64` replay |
-| **Clean Packaging, CLI & Examples** | Fresh editable install of `sillage==1.0.0`, CLI (`themes`, `build`, `run`, `branch`, `inspect`, `schema export`), examples `01..10`, full `pytest -q` | **10 / 10 examples PASS**, **`169 / 169` pytest PASS**, **6 / 6** frozen `schemas/v1.0` match live Pydantic models (`0` sync drift, `0` Ruff errors, `0` privacy leaks) |
+| **Arbitrary Oblique Polygons, Freeform Puddles & Random Collapse (`V1–V8`)** | Independent disk-USD `V1–V8` audit + Tier 2 Isaac Sim 5.1 GPU (`oblique_disaster_bench_collapsed`: 45°/18° chamfered exterior, diagonal walls/glass/hinged door, tilted steel girder, Voronoi rubble, curved cross-room flood puddle, oblique breach) | **4/4 V1–V8 tests PASS**; GPU 30 s PhysX settle across **29** dynamic bodies: **`0.0 mm` drift, `0` OOB**; real PhysX oblique hinged door on `-60.95°` wall swings **`-0.00° → 59.98°`**; exact USD floor/puddle triangle area (`< 1e-3`) & oblique breach net volume (`< 2%`) |
+| **Clean Packaging, CLI & Examples** | Fresh editable install of `sillage==1.0.0`, CLI (`themes`, `build`, `run`, `branch`, `inspect`, `schema export`), examples `01..10`, full `pytest -q` | **10 / 10 examples PASS**, **`173 / 173` pytest PASS**, **6 / 6** frozen `schemas/v1.0` match live Pydantic models (`0` sync drift, `0` Ruff errors, `0` privacy leaks) |
 
 ---
 
@@ -124,3 +125,6 @@ All 15 branches were forked directly from real 120 s SimLife `L2` snapshots and 
 
 ### Dual-Channel Sensor Degradation Pairs (Clean RGB vs Fire/Smoke/Outage Degraded RGB)
 ![Dual-Channel Sensor Degradation](assets/m11_sensor_degradation_pairs.jpg)
+
+### Arbitrary Non-Orthogonal Polygons, Oblique Hinged Doors, Tilted Bridging Beams & Freeform Puddles (Isaac Sim 5.1 RTX)
+![Oblique Disaster Benchmark GPU Verification](assets/oblique_disaster_gpu_verify.jpg)

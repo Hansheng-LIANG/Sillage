@@ -95,37 +95,87 @@ def _shared_segment(
     poly_b: list[tuple[float, float]],
     tol: float = 0.03,
 ) -> tuple[tuple[float, float], float] | None:
-    """Return `(midpoint_xy, overlap_length)` of the longest shared axis-aligned edge between two polygons."""
+    """Return `(midpoint_xy, overlap_length)` of the longest shared collinear edge (orthogonal or oblique)."""
+    from sillage.worldgen.compiler.geometry import canonical_line_2d
+
     best: tuple[float, tuple[float, float]] | None = None
     for (ax0, ay0), (ax1, ay1) in edges(poly_a):
-        a_horiz = abs(ay0 - ay1) < tol
-        a_vert = abs(ax0 - ax1) < tol
-        if not (a_horiz or a_vert):
+        ca = canonical_line_2d(ax0, ay0, ax1, ay1)
+        if ca is None:
             continue
+        txa, tya, nxa, nya, da, sa0, sa1 = ca
         for (bx0, by0), (bx1, by1) in edges(poly_b):
-            if a_horiz and abs(by0 - by1) < tol and abs(ay0 - by0) < tol:
-                lo = max(min(ax0, ax1), min(bx0, bx1))
-                hi = min(max(ax0, ax1), max(bx0, bx1))
-                if hi - lo > 0.45:
-                    cand = (hi - lo, (round(0.5 * (lo + hi), 3), round(ay0, 3)))
-                    if best is None or cand[0] > best[0]:
-                        best = cand
-            elif a_vert and abs(bx0 - bx1) < tol and abs(ax0 - bx0) < tol:
-                lo = max(min(ay0, ay1), min(by0, by1))
-                hi = min(max(ay0, ay1), max(by0, by1))
-                if hi - lo > 0.45:
-                    cand = (hi - lo, (round(ax0, 3), round(0.5 * (lo + hi), 3)))
-                    if best is None or cand[0] > best[0]:
-                        best = cand
+            cb = canonical_line_2d(bx0, by0, bx1, by1)
+            if cb is None:
+                continue
+            txb, tyb, _nxb, _nyb, db, sb0, sb1 = cb
+            # Collinear test: tangents parallel (|dot| ~ 1) and perpendicular offset within tol
+            if abs(txa * txb + tya * tyb) < 0.998:
+                continue
+            # Ensure same tangent orientation before comparing signed offset d
+            if txa * txb + tya * tyb < 0.0:
+                db = -db
+                sb0, sb1 = -sb1, -sb0
+            if abs(da - db) > tol:
+                continue
+            lo = max(sa0, sb0)
+            hi = min(sa1, sb1)
+            if hi - lo > 0.45:
+                s_mid = 0.5 * (lo + hi)
+                ox, oy = da * nxa, da * nya
+                mid = (round(ox + txa * s_mid, 3), round(oy + tya * s_mid, 3))
+                cand = (hi - lo, mid)
+                if best is None or cand[0] > best[0]:
+                    best = cand
     return (best[1], best[0]) if best is not None else None
+
+
+def _cluster_snap_2d(
+    points: list[tuple[float, float]], tol: float
+) -> dict[tuple[float, float], tuple[float, float]]:
+    """Cluster nearby 2D vertices within Euclidean distance `tol` without distorting oblique walls."""
+    clusters: list[list[tuple[float, float]]] = []
+    for pt in points:
+        placed = False
+        for cl in clusters:
+            cx = sum(p[0] for p in cl) / len(cl)
+            cy = sum(p[1] for p in cl) / len(cl)
+            if math.hypot(pt[0] - cx, pt[1] - cy) <= tol:
+                cl.append(pt)
+                placed = True
+                break
+        if not placed:
+            clusters.append([pt])
+    mapping: dict[tuple[float, float], tuple[float, float]] = {}
+    for cl in clusters:
+        rep = (round(sum(p[0] for p in cl) / len(cl), 4), round(sum(p[1] for p in cl) / len(cl), 4))
+        for p in cl:
+            mapping[p] = rep
+    return mapping
+
+
+def _has_oblique_edges(rooms: list[dict[str, Any]], angle_deg_tol: float = 4.5) -> bool:
+    sin_tol = math.sin(math.radians(angle_deg_tol))
+    for rm in rooms:
+        poly = rm.get("polygon")
+        if not poly or len(poly) < 3:
+            continue
+        pts = [(float(p[0]), float(p[1])) for p in poly]
+        for (ax, ay), (bx, by) in edges(pts):
+            dx, dy = abs(bx - ax), abs(by - ay)
+            elen = math.hypot(dx, dy)
+            if elen > 0.15 and min(dx, dy) > sin_tol * elen:
+                return True
+    return False
 
 
 def repair_floorplan_geometry(
     building_data: dict[str, Any],
     *,
     snap_tol_m: float = 0.14,
+    preserve_oblique: bool | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Orthogonally snap near-aligned room walls, close tolerance gaps, align shafts & verify doors."""
+    """Snap near-aligned room walls (preserving oblique angles when detected), close gaps & verify doors."""
     repaired = json.loads(json.dumps(building_data))
     repairs: list[str] = []
     errors: list[str] = []
@@ -134,49 +184,89 @@ def repair_floorplan_geometry(
     if not floors:
         raise ValueError("Building JSON must define at least one floor under 'floors'")
 
-    # 1. Per-floor coordinate clustering (closes wall gaps <= snap_tol_m)
+    # 1. Per-floor coordinate clustering (2D vertex snap when oblique walls exist; 1D orthogonal snap otherwise)
     for fl in floors:
-        xs: list[float] = []
-        ys: list[float] = []
-        for rm in fl.get("rooms", []):
-            if rm.get("polygon"):
-                for px, py in rm["polygon"]:
-                    xs.append(float(px))
-                    ys.append(float(py))
-            elif rm.get("bounds"):
-                (x0, y0), (x1, y1) = rm["bounds"]
-                xs.extend([float(x0), float(x1)])
-                ys.extend([float(y0), float(y1)])
-        xmap = _cluster_snap(xs, snap_tol_m)
-        ymap = _cluster_snap(ys, snap_tol_m)
+        fl_rooms = fl.get("rooms", [])
+        use_oblique_snap = _has_oblique_edges(fl_rooms) if preserve_oblique is None else bool(preserve_oblique)
+        if use_oblique_snap:
+            all_pts: list[tuple[float, float]] = []
+            for rm in fl_rooms:
+                if rm.get("polygon"):
+                    all_pts.extend((float(px), float(py)) for px, py in rm["polygon"])
+                elif rm.get("bounds"):
+                    (x0, y0), (x1, y1) = rm["bounds"]
+                    all_pts.extend(
+                        [(float(x0), float(y0)), (float(x1), float(y0)), (float(x1), float(y1)), (float(x0), float(y1))]
+                    )
+            pt_map = _cluster_snap_2d(all_pts, snap_tol_m)
+            ox = min((p[0] for p in pt_map.values()), default=0.0)
+            oy = min((p[1] for p in pt_map.values()), default=0.0)
+            polys_by_id: dict[str, list[tuple[float, float]]] = {}
+            for rm in fl_rooms:
+                if rm.get("polygon"):
+                    snapped = [
+                        (round(pt_map[(float(px), float(py))][0] - ox, 4), round(pt_map[(float(px), float(py))][1] - oy, 4))
+                        for px, py in rm["polygon"]
+                    ]
+                    clean_poly: list[tuple[float, float]] = []
+                    for pt in snapped:
+                        if not clean_poly or clean_poly[-1] != pt:
+                            clean_poly.append(pt)
+                    if len(clean_poly) > 1 and clean_poly[0] == clean_poly[-1]:
+                        clean_poly.pop()
+                    if clean_poly != [tuple(p) for p in rm["polygon"]]:
+                        repairs.append(f"snapped_polygon_2d:{rm['id']}")
+                    rm["polygon"] = [list(p) for p in clean_poly]
+                    polys_by_id[rm["id"]] = clean_poly
+                else:
+                    (x0, y0), (x1, y1) = rm["bounds"]
+                    p00 = pt_map[(float(x0), float(y0))]
+                    p11 = pt_map[(float(x1), float(y1))]
+                    nx0, nx1 = sorted([round(p00[0] - ox, 4), round(p11[0] - ox, 4)])
+                    ny0, ny1 = sorted([round(p00[1] - oy, 4), round(p11[1] - oy, 4)])
+                    rm["bounds"] = [[nx0, ny0], [nx1, ny1]]
+                    polys_by_id[rm["id"]] = [(nx0, ny0), (nx1, ny0), (nx1, ny1), (nx0, ny1)]
+        else:
+            xs: list[float] = []
+            ys: list[float] = []
+            for rm in fl_rooms:
+                if rm.get("polygon"):
+                    for px, py in rm["polygon"]:
+                        xs.append(float(px))
+                        ys.append(float(py))
+                elif rm.get("bounds"):
+                    (x0, y0), (x1, y1) = rm["bounds"]
+                    xs.extend([float(x0), float(x1)])
+                    ys.extend([float(y0), float(y1)])
+            xmap = _cluster_snap(xs, snap_tol_m)
+            ymap = _cluster_snap(ys, snap_tol_m)
 
-        # Shift origin so min_x == 0, min_y == 0 for clean coordinates
-        ox = min(xmap.values()) if xmap else 0.0
-        oy = min(ymap.values()) if ymap else 0.0
+            # Shift origin so min_x == 0, min_y == 0 for clean coordinates
+            ox = min(xmap.values()) if xmap else 0.0
+            oy = min(ymap.values()) if ymap else 0.0
 
-        polys_by_id: dict[str, list[tuple[float, float]]] = {}
-        for rm in fl.get("rooms", []):
-            if rm.get("polygon"):
-                snapped = [(round(xmap[float(px)] - ox, 3), round(ymap[float(py)] - oy, 3)) for px, py in rm["polygon"]]
-                # Deduplicate consecutive vertices
-                clean_poly: list[tuple[float, float]] = []
-                for pt in snapped:
-                    if not clean_poly or clean_poly[-1] != pt:
-                        clean_poly.append(pt)
-                if len(clean_poly) > 1 and clean_poly[0] == clean_poly[-1]:
-                    clean_poly.pop()
-                if clean_poly != [tuple(p) for p in rm["polygon"]]:
-                    repairs.append(f"snapped_polygon:{rm['id']}")
-                rm["polygon"] = [list(p) for p in clean_poly]
-                polys_by_id[rm["id"]] = clean_poly
-            else:
-                (x0, y0), (x1, y1) = rm["bounds"]
-                nx0, nx1 = sorted([round(xmap[float(x0)] - ox, 3), round(xmap[float(x1)] - ox, 3)])
-                ny0, ny1 = sorted([round(ymap[float(y0)] - oy, 3), round(ymap[float(y1)] - oy, 3)])
-                if (nx0, ny0, nx1, ny1) != (x0, y0, x1, y1):
-                    repairs.append(f"snapped_bounds:{rm['id']}")
-                rm["bounds"] = [[nx0, ny0], [nx1, ny1]]
-                polys_by_id[rm["id"]] = [(nx0, ny0), (nx1, ny0), (nx1, ny1), (nx0, ny1)]
+            polys_by_id = {}
+            for rm in fl_rooms:
+                if rm.get("polygon"):
+                    snapped = [(round(xmap[float(px)] - ox, 3), round(ymap[float(py)] - oy, 3)) for px, py in rm["polygon"]]
+                    clean_poly = []
+                    for pt in snapped:
+                        if not clean_poly or clean_poly[-1] != pt:
+                            clean_poly.append(pt)
+                    if len(clean_poly) > 1 and clean_poly[0] == clean_poly[-1]:
+                        clean_poly.pop()
+                    if clean_poly != [tuple(p) for p in rm["polygon"]]:
+                        repairs.append(f"snapped_polygon:{rm['id']}")
+                    rm["polygon"] = [list(p) for p in clean_poly]
+                    polys_by_id[rm["id"]] = clean_poly
+                else:
+                    (x0, y0), (x1, y1) = rm["bounds"]
+                    nx0, nx1 = sorted([round(xmap[float(x0)] - ox, 3), round(xmap[float(x1)] - ox, 3)])
+                    ny0, ny1 = sorted([round(ymap[float(y0)] - oy, 3), round(ymap[float(y1)] - oy, 3)])
+                    if (nx0, ny0, nx1, ny1) != (x0, y0, x1, y1):
+                        repairs.append(f"snapped_bounds:{rm['id']}")
+                    rm["bounds"] = [[nx0, ny0], [nx1, ny1]]
+                    polys_by_id[rm["id"]] = [(nx0, ny0), (nx1, ny0), (nx1, ny1), (nx0, ny1)]
 
         # Snap or synthesize doors strictly on verified shared wall edges
         fixed_doors: list[dict[str, Any]] = []

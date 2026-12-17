@@ -68,7 +68,7 @@ Scaling embodied intelligence requires large volumes of physically consistent 3D
 ## ✨ Core Capabilities
 
 ### 🏗️ 1. Programmatic Architecture, 4-Tier Interiors & Skyscraper Streaming (`L1`)
-- **Non-Isomorphic Topologies & Vertical Scale**: Six distinct multi-floor skeletons (`dual_core_split`, `l_wing`, `single_corridor`, `u_courtyard`, `atrium_gallery`, `loop_ring`) spanning 36 semantic room roles, plus a **20-story mixed-use setback skyscraper** (scalable up to 60 floors; default `73.5 m`, retail podium → refuge transfer floors → glass offices → hotel crown, 138 rooms, 1,303+ props, dual elevator banks, and dual U-stairwell cores).
+- **Non-Isomorphic Topologies, Arbitrary Oblique Polygons & Vertical Scale**: Six distinct multi-floor skeletons (`dual_core_split`, `l_wing`, `single_corridor`, `u_courtyard`, `atrium_gallery`, `loop_ring`) spanning 36 semantic room roles, **general non-orthogonal/chamfered/concave 2D room polygons** (ear-clipped extruded slabs, arbitrary-angle walls, continuous-yaw glass partitions, and real PhysX `RevoluteJoint` doors aligned to diagonal walls), plus a **20-story mixed-use setback skyscraper** (scalable up to 60 floors; default `73.5 m`, retail podium → refuge transfer floors → glass offices → hotel crown, 138 rooms, 1,303+ props, dual elevator banks, and dual U-stairwell cores).
 - **Constant-VRAM OpenUSD Streaming**: `compile_streaming_tower` + `ActiveFloorStreamer` mount high-rise stages with `Usd.Stage.LoadNone` and dynamically stream only the active `[k-1, k, k+1]` floor payloads (`≤ 3/20` floors resident, holding GPU VRAM flat at `6.06–6.73 GB`).
 - **4-Tier Living Interiors & Multimodal Authoring**: Procedural blueprints, DXF/JSON/raster floorplans, empty-shell reverse inference, natural language with a VLM critic, and sparse indoor photos (with pluggable `LLMProvider` / `Asset3DProvider` behind a **Physics Ingest QA Gate**) all compile into one typed `WorldSpec`. Rich interior dressing populates 4 hierarchical tiers (`≥ 14` props/room) with transparent aluminum-framed glass partitions, 40 PBR surface variants, time-of-day lighting, and local `WorldEditor` patching (`0.0 m` drift on untouched rooms).
 
@@ -81,9 +81,9 @@ Before any robot enters, `SimLife` occupants traverse stairs, hinged doors, and 
 
 ### 🌋 3. Coupled Multi-Hazard Causality & Counterfactual Branching (`L3`)
 From any immutable `L2` snapshot, `BranchManager` forks copy-on-write worlds with entity-isolated deterministic RNG (`BLAKE2b`) and zero pre-impact object relocation. Rather than stacking independent visual effects, `CascadingHazardDAG` and modular PhysX operators link hazards along explicit physical causal pathways:
-- **Structural Fracture, Aftershocks & Crawl Voids**: Irregular Voronoi concrete slab/wall breaches with protruding steel rebar drop upper-story furniture and masonry under gravity into intact lower rooms, creating disk-USD audited 3D OBB crawl voids (`0` USD penetrations), opening cross-floor pathways, and scheduling seismic mainshock + aftershock runtime impulses.
+- **Structural Fracture, Fallen Beams, Random Collapse & Crawl Voids**: Irregular Voronoi concrete slab/wall breaches (axis-aligned and oblique) with protruding steel rebar, tilted bridging `fallen_beam` girders, and multi-room `sample_random_collapse_plan()` scenarios drop upper-story furniture and masonry under gravity into intact lower rooms, creating disk-USD audited 3D OBB crawl voids (`0` USD penetrations), opening cross-floor pathways, and scheduling seismic mainshock + aftershock runtime impulses.
 - **Coupled Fire, Buoyant Smoke, LWIR Thermal IR & Electrical Outage**: Two-zone compartment fire HRR simultaneously drives surface soot charring, door-angle-gated buoyant smoke stratification (`0°` sealed vs. `75°` corridor spill), overhead sprinkler actuation (`68 °C` with wet-floor side effects), circuit-isolated power outages and elevator stalls, and pixel-aligned **smoke-penetrating LWIR Thermal IR (`8–14 μm`)** alongside dual clean vs. degraded RGB-D streams.
-- **Floor-Isolated Hydrology, Drainage & Buoyancy**: Polygon-exact, volume-conserving shallow flood propagation respects room thresholds, drains downward through structural breaches and stairwells, applies wet-floor slip friction, and computes per-prop Archimedes buoyancy and drag (lightweight furniture floats; heavy fixtures stay grounded).
+- **Floor-Isolated Hydrology, Freeform Puddles, Drainage & Buoyancy**: Polygon-exact, volume-conserving shallow flood propagation (plus arbitrary cross-room freeform `SpatialFieldSpec.polygon_xy` puddles) respects room thresholds, drains downward through structural breaches and stairwells, applies wet-floor slip friction, and computes per-prop Archimedes buoyancy and drag (lightweight furniture floats; heavy fixtures stay grounded).
 - **Active Evacuation & Door-Gated 3D Acoustics**: Occupants dynamically reroute around fire, flood, and blocked cores; trapped survivors fall back to shelter-in-place and emit door-gated 3D distress acoustics (`+15 dB` attenuation delta across open vs. closed hinges).
 - **Single-Variable Counterfactuals**: Controlled A/B interventions along 5 axes (`door_angle`, `power_elevator_outage`, `l2_prop_move`, `disaster_kind_severity`, `trigger_time`) keep unaffected rooms strictly identical (`0` discrete drift).
 
@@ -114,7 +114,7 @@ demo_data/        bundled hospital L1/L2/L3 manifests + 3 multi-disaster bundles
 examples/         10 runnable scripts (01–04 lifecycle/env · 05–08 plugins/exporters · 09–10 skyscraper/hazard DAG)
 schemas/v1.0/     6 frozen v1.0 JSON Schema contracts (WorldSpec, WorldManifest, Structure, Disturbance, SpatialField, Actor)
 scripts/          asset downloader, registry builder & full 6-theme Isaac Sim pipeline
-tests/            169 Tier 0/1 unit, contract & regression tests (pytest)
+tests/            173 Tier 0/1 unit, contract & regression tests (pytest)
 docs/             architecture, tiered quickstart, asset guide & full verification benchmarks
 ```
 
@@ -228,7 +228,7 @@ Batch production quality is guarded by an independent re-opened disk-USD truth a
 | **Topology Diversity, 4-Tier Dressing & Skyscraper Streaming** | 6 skeletons × 36 roles + 20F setback tower + `WorldEditor` | **6/6** unique topology graphs, **2.1×–3.3×** rich prop density (`≥ 14` props/room), **20F** (`73.5 m`, 138 rooms) streaming `≤ 3/20` floors at **`6.06–6.73 GB`** flat VRAM, `0.0 m` untouched-room edit diff |
 | **Multimodal Authoring & Physics QA Gate** | 20 floorplans + 3 NL/edit worlds + 3 Photo Real-to-Sim worlds | **20/20** floorplans, **9/9** NL edit rounds, **3/3** Image-to-3D worlds (`0.0 mm` PhysX drift) |
 | **Coupled Multi-Hazard DAG & Counterfactual Isolation** | 15 GPU disaster branches + 16 counterfactual pairs + Voronoi/thermal/flood/evac/acoustics | **15/15** GPU branches pass, `0` USD void penetrations, `0` OOB, **16/16** pairs with `0` unaffected-room discrete diffs, `+15 dB` door-gated acoustic contrast, strict flood volume conservation |
-| **Runtime Stability & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, **10/10** examples, **6/6** frozen v1.0 schemas & **169/169** `pytest` pass |
+| **Runtime Stability & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA + Oblique GPU V1–V8 | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, oblique PhysX hinge (`-0.00° → 59.98°`, `0.0 mm` drift), **10/10** examples, **6/6** frozen v1.0 schemas & **173/173** `pytest` pass |
 
 ---
 

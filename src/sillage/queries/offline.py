@@ -401,9 +401,53 @@ class OfflineWorldQuery:
                                 matched_op = op
                                 break
                 if matched_op is None:
-                    tag = f"arch:wall:{rid}"
-                    if tag not in arch_hits:
-                        arch_hits.append(tag)
+                    # Also allow line-of-sight through causal wall breaches and transparent glass partitions on this floor
+                    passed_breach_or_glass = False
+                    for rm_w in rooms_by_floor.get(fl, ()):
+                        dmg_w = rm_w.attributes.get("damage", {})
+                        raw_gaps = list(dmg_w.get("wall_gaps", []))
+                        if dmg_w.get("wall_gap"):
+                            raw_gaps.append(dmg_w["wall_gap"])
+                        for g in raw_gaps:
+                            if isinstance(g, dict) and g.get("p0") and g.get("p1"):
+                                gax, gay = float(g["p0"][0]), float(g["p0"][1])
+                                gbx, gby = float(g["p1"][0]), float(g["p1"][1])
+                                gz0, gz1 = float(g.get("z0", 0.0)), float(g.get("z1", 0.0))
+                                glen = math.hypot(gbx - gax, gby - gay)
+                                if glen > 1e-4 and (gz0 - 0.05 <= iz <= gz1 + 0.05):
+                                    tx_g, ty_g = (gbx - gax) / glen, (gby - gay) / glen
+                                    proj = (ix - gax) * tx_g + (iy - gay) * ty_g
+                                    perp = abs((ix - gax) * (-ty_g) + (iy - gay) * tx_g)
+                                    if perp <= 0.14 and -0.05 <= proj <= glen + 0.05:
+                                        passed_breach_or_glass = True
+                                        break
+                            elif isinstance(g, (list, tuple)) and len(g) == 6:
+                                wk, wf, ga, gb, gz0, gz1 = g
+                                if gz0 - 0.05 <= iz <= gz1 + 0.05:
+                                    if wk == 0 and abs(iy - wf) <= 0.14 and ga - 0.05 <= ix <= gb + 0.05:
+                                        passed_breach_or_glass = True
+                                        break
+                                    if wk == 1 and abs(ix - wf) <= 0.14 and ga - 0.05 <= iy <= gb + 0.05:
+                                        passed_breach_or_glass = True
+                                        break
+                        if passed_breach_or_glass:
+                            break
+                        for gp in rm_w.attributes.get("glass_partitions", []):
+                            gxy = gp.get("center_xy")
+                            if not gxy:
+                                continue
+                            gw = float(gp.get("width_m", 1.6))
+                            zs = wz0 + float(gp.get("sill_m", 0.35))
+                            zh = min(wz1 - 0.12, zs + float(gp.get("height_m", 2.05)))
+                            if zs <= iz <= zh and math.hypot(ix - float(gxy[0]), iy - float(gxy[1])) <= gw * 0.52:
+                                passed_breach_or_glass = True
+                                break
+                        if passed_breach_or_glass:
+                            break
+                    if not passed_breach_or_glass:
+                        tag = f"arch:wall:{rid}"
+                        if tag not in arch_hits:
+                            arch_hits.append(tag)
                 else:
                     # Solid closed door leaf blocks line-of-sight
                     if matched_op.door_mode not in ("none", "open") and abs(float(matched_op.initial_angle_deg)) < 18.0:

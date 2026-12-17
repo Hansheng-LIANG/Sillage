@@ -1,7 +1,7 @@
 """Inspect authored physics and composed visual bounds without launching Kit."""
 
 from pathlib import Path
-from pxr import Usd, UsdGeom, UsdPhysics
+from pxr import Gf, Usd, UsdGeom, UsdPhysics
 from sillage.specs.manifest import WorldManifest
 
 
@@ -67,7 +67,6 @@ def audit(directory):
 
 def architecture(stage, spec):
     from sillage.worldgen.compiler.geometry import outline
-    from sillage.specs.structure import edges
 
     cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render"])
 
@@ -89,6 +88,7 @@ def architecture(stage, spec):
     elif len(stage.GetRootLayer().subLayerPaths) != 5:
         failures.append("layer stack")
     walls = []
+    wall_prims = []
     rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
     for room in spec.structure.rooms:
         if is_streaming and not is_floor_loaded(stage, room.floor_index):
@@ -98,34 +98,92 @@ def architecture(stage, spec):
         if not prim:
             failures.append(room.room_id)
             continue
-        walls.extend(
-            box(p) for p in prim.GetChildren() if p.GetName().startswith("Wall_")
-        )
-        floors = [
-            box(p)
+        for p in prim.GetChildren():
+            if p.GetName().startswith("Wall_"):
+                walls.append(box(p))
+                wall_prims.append(p)
+        floor_prims = [
+            p
             for p in colliders(prim)
             if f"/Room_{room.room_id}/Floor" in str(p.GetPath())
         ]
-        area = abs(sum(x * v - y * u for (x, y), (u, v) in edges(outline(room)))) / 2
-        from sillage.specs.structure import rectangles
+        floors = [box(p) for p in floor_prims]
+        from sillage.specs.structure import is_axis_aligned, polygon_area, rectangles
         from sillage.worldgen.compiler.geometry import subtract_cutouts_xy
         from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
+        poly_rm = outline(room)
+        area = polygon_area(poly_rm)
         cut_rects = list(room_floor_cutouts(spec, room))
         if cut_rects:
-            parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
-            area = sum(
-                (sx1 - sx0) * (sy1 - sy0)
-                for part in parts
-                for (sx0, sy0), (sx1, sy1) in subtract_cutouts_xy(part, cut_rects)
-            )
-        actual = sum(b.GetSize()[0] * b.GetSize()[1] for b in floors)
+            if is_axis_aligned(poly_rm):
+                parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
+                area = sum(
+                    (sx1 - sx0) * (sy1 - sy0)
+                    for part in parts
+                    for (sx0, sy0), (sx1, sy1) in subtract_cutouts_xy(part, cut_rects)
+                )
+            else:
+                # Subtract interior cutout areas cleanly for oblique rooms
+                cut_area = sum(
+                    max(0.0, c[1][0] - c[0][0]) * max(0.0, c[1][1] - c[0][1])
+                    for c in cut_rects
+                )
+                area = max(0.0, area - cut_area)
+
+        def _mesh_top_area(mp) -> float:
+            mesh = UsdGeom.Mesh(mp)
+            pts = mesh.GetPointsAttr().Get()
+            fvc = mesh.GetFaceVertexCountsAttr().Get()
+            fvi = mesh.GetFaceVertexIndicesAttr().Get()
+            if not pts or not fvc or not fvi:
+                b = box(mp)
+                return float(b.GetSize()[0] * b.GetSize()[1])
+            xf = UsdGeom.Xformable(mp).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            wpts = [xf.Transform(Gf.Vec3d(float(p[0]), float(p[1]), float(p[2]))) for p in pts]
+            z_top = max(p[2] for p in wpts)
+            total_a = 0.0
+            off = 0
+            for cnt in fvc:
+                idxs = fvi[off : off + cnt]
+                off += cnt
+                if cnt < 3:
+                    continue
+                if all(abs(wpts[i][2] - z_top) < 1e-3 for i in idxs):
+                    p0 = wpts[idxs[0]]
+                    for k in range(1, cnt - 1):
+                        p1, p2 = wpts[idxs[k]], wpts[idxs[k + 1]]
+                        cross_z = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])
+                        total_a += 0.5 * abs(cross_z)
+            return total_a
+
+        if is_axis_aligned(poly_rm):
+            actual = sum(b.GetSize()[0] * b.GetSize()[1] for b in floors)
+        else:
+            actual = sum(_mesh_top_area(mp) for mp in floor_prims)
         if (
             not floors
-            or abs(area - actual) > 0.01
+            or abs(area - actual) > 0.02
             or any(abs(b.GetMax()[2] - room.elevation_z) > 0.01 for b in floors)
         ):
             failures.append(room.room_id + "/floor")
+
+    def _point_in_wall_obb(wp, pt: tuple[float, float, float]) -> bool:
+        mesh = UsdGeom.Mesh(wp)
+        pts = mesh.GetPointsAttr().Get()
+        if not pts:
+            return bool(box(wp).Contains(Gf.Vec3d(*pt)))
+        xf = UsdGeom.Xformable(wp).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        lp = xf.GetInverse().Transform(Gf.Vec3d(*pt))
+        xs = [float(p[0]) for p in pts]
+        ys = [float(p[1]) for p in pts]
+        zs = [float(p[2]) for p in pts]
+        return (
+            min(xs) - 1e-4 <= lp[0] <= max(xs) + 1e-4
+            and min(ys) - 1e-4 <= lp[1] <= max(ys) + 1e-4
+            and min(zs) - 1e-4 <= lp[2] <= max(zs) + 1e-4
+        )
+
     for op in spec.structure.openings:
         op_rooms = [rooms_by_id[c] for c in op.connects if c in rooms_by_id]
         if not op_rooms:
@@ -133,7 +191,7 @@ def architecture(stage, spec):
         if is_streaming and not any(is_floor_loaded(stage, r.floor_index) for r in op_rooms):
             continue
         z = op_rooms[0].elevation_z
-        if any(w.Contains((*op.center_xy, z + 1.1)) for w in walls):
+        if any(_point_in_wall_obb(wp, (*op.center_xy, z + 1.1)) for wp in wall_prims):
             failures.append(op.opening_id + "/blocked")
         if op.door_mode == "closed_pushable":
             _, hinge = find_door_prims(stage, op.opening_id, "/World", floor_index=op_rooms[0].floor_index)

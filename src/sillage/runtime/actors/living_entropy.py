@@ -68,14 +68,19 @@ def _sample_corridor_xy(
     door_clearance_m: float = 0.72,
     prefer_edge: bool = False,
 ) -> tuple[float, float]:
-    rects = [
-        rc
-        for rc in rectangles(poly)
-        if (rc[1][0] - rc[0][0]) >= 2.0 * wall_margin_m + 0.1
-        and (rc[1][1] - rc[0][1]) >= 2.0 * wall_margin_m + 0.1
-    ]
-    if not rects:
-        rects = list(rectangles(poly)) or [room.bounds_xy]
+    from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+
+    if is_axis_aligned(poly):
+        rects = [
+            rc
+            for rc in rectangles(poly)
+            if (rc[1][0] - rc[0][0]) >= 2.0 * wall_margin_m + 0.1
+            and (rc[1][1] - rc[0][1]) >= 2.0 * wall_margin_m + 0.1
+        ]
+        if not rects:
+            rects = list(rectangles(poly)) or [room.bounds_xy]
+    else:
+        rects = [room.bounds_xy]
     for _ in range(24):
         (rx0, ry0), (rx1, ry1) = rng.choice(rects)
         lo_x = min(0.5 * (rx0 + rx1), rx0 + wall_margin_m)
@@ -92,6 +97,9 @@ def _sample_corridor_xy(
         if any(math.hypot(cx - dx, cy - dy) < door_clearance_m for dx, dy in door_centers):
             continue
         return (round(cx, 3), round(cy, 3))
+    if not is_axis_aligned(poly):
+        ix, iy = polygon_interior_point(poly)
+        return (round(ix, 3), round(iy, 3))
     (rx0, ry0), (rx1, ry1) = max(
         rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
     )

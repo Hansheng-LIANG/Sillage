@@ -1,3 +1,4 @@
+import math
 from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
 
@@ -14,22 +15,40 @@ def _first_static_collider(prim):
     return None
 
 
-def hinge(stage, body, opening, horizontal, anchor_prim=None):
+def hinge(stage, body, opening, horizontal_or_yaw, anchor_prim=None):
+    """Attach a PhysX RevoluteJoint hinge along a horizontal, vertical, or arbitrary oblique wall.
+
+    `horizontal_or_yaw`:
+      - `float` (radians): canonical wall tangent angle; `body` is modeled in canonical local frame
+        (door width along local +X, thickness along local Y) with `closed_yaw_deg = degrees(wall_yaw)`.
+      - `bool` (legacy): `True` for horizontal box `(w, t, h)`, `False` for vertical box `(t, w, h)`.
+    """
     sign = 1 if opening.hinge_side == "left" else -1
     half = 0.425 * opening.width_m * sign
-    anchor = Gf.Vec3f(-half, 0, 0) if horizontal else Gf.Vec3f(0, -half, 0)
     local = UsdGeom.Xformable(body)
     center = local.GetLocalTransformation().ExtractTranslation()
-    rot = Gf.Rotation(Gf.Vec3d(0, 0, 1), opening.initial_angle_deg)
-    local.GetOrderedXformOps()[0].Set(
-        center + Gf.Vec3d(anchor) - rot.TransformDir(Gf.Vec3d(anchor))
-    )
-    local.AddRotateZOp().Set(opening.initial_angle_deg)
+
+    if isinstance(horizontal_or_yaw, bool):
+        anchor = Gf.Vec3f(-half, 0.0, 0.0) if horizontal_or_yaw else Gf.Vec3f(0.0, -half, 0.0)
+        closed_deg = 0.0
+    else:
+        anchor = Gf.Vec3f(-half, 0.0, 0.0)
+        closed_deg = math.degrees(float(horizontal_or_yaw))
+
+    rot_closed = Gf.Rotation(Gf.Vec3d(0, 0, 1), closed_deg)
+    total_deg = closed_deg + float(opening.initial_angle_deg)
+    rot_total = Gf.Rotation(Gf.Vec3d(0, 0, 1), total_deg)
+
+    world_pos0 = Gf.Vec3d(center) + rot_closed.TransformDir(Gf.Vec3d(anchor))
+    new_center = world_pos0 - rot_total.TransformDir(Gf.Vec3d(anchor))
+    local.GetOrderedXformOps()[0].Set(new_center)
+    local.AddRotateZOp().Set(total_deg)
+
     joint = UsdPhysics.RevoluteJoint.Define(stage, str(body.GetPath()) + "_hinge")
     joint.CreateAxisAttr("Z")
     joint.CreateBody1Rel().SetTargets([body.GetPath()])
-    world_pos0 = Gf.Vec3d(center) + Gf.Vec3d(anchor)
     static_anchor = _first_static_collider(anchor_prim)
+    closed_mat = Gf.Matrix4d().SetRotate(rot_closed)
     if static_anchor is not None:
         joint.CreateBody0Rel().SetTargets([static_anchor.GetPath()])
         m0 = UsdGeom.Xformable(static_anchor).ComputeLocalToWorldTransform(
@@ -37,9 +56,12 @@ def hinge(stage, body, opening, horizontal, anchor_prim=None):
         )
         m0_inv = m0.GetInverse()
         joint.CreateLocalPos0Attr(Gf.Vec3f(m0_inv.Transform(world_pos0)))
-        joint.CreateLocalRot0Attr(Gf.Quatf(m0_inv.ExtractRotationQuat()))
+        rel_rot = (closed_mat * m0_inv).ExtractRotationQuat()
+        joint.CreateLocalRot0Attr(Gf.Quatf(rel_rot))
     else:
         joint.CreateLocalPos0Attr(Gf.Vec3f(world_pos0))
+        if abs(closed_deg) > 1e-6:
+            joint.CreateLocalRot0Attr(Gf.Quatf(rot_closed.GetQuat()))
     joint.CreateLocalPos1Attr(anchor)
     joint.CreateLowerLimitAttr(-105)
     joint.CreateUpperLimitAttr(105)

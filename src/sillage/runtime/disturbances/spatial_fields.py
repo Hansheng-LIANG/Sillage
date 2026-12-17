@@ -141,8 +141,11 @@ class SpatialFieldEngine:
         for f in self.fields:
             if f.channel == "flood_water":
                 rm_host = self.rooms_by_id.get(f.host_unit_id)
-                poly_xy = f.params.get("polygon_xy") or (
-                    [[float(px), float(py)] for px, py in outline(rm_host)] if rm_host is not None else None
+                raw_poly = f.polygon_xy or f.params.get("polygon_xy")
+                poly_xy = (
+                    [[float(px), float(py)] for px, py in raw_poly]
+                    if raw_poly
+                    else ([[float(px), float(py)] for px, py in outline(rm_host)] if rm_host is not None else None)
                 )
                 self.water_zones[f.field_id] = {
                     "field_id": f.field_id,
@@ -150,6 +153,7 @@ class SpatialFieldEngine:
                     "room_id": f.host_unit_id,
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
                     "polygon_xy": poly_xy,
+                    "freeform_puddle": bool(f.polygon_xy or f.params.get("freeform_puddle")),
                     "floor_cutouts": list(f.params.get("floor_cutouts") or []),
                     "water_depth_m": float(f.params.get("water_depth_m", 0.0)),
                     "water_surface_z_m": float(f.params.get("water_surface_z_m", f.bounds_xyz[0][2])),
@@ -162,12 +166,13 @@ class SpatialFieldEngine:
         self.friction_patches: dict[str, dict[str, Any]] = {}
         for f in self.fields:
             if f.channel == "surface_friction":
+                raw_poly = f.polygon_xy or f.params.get("polygon_xy")
                 self.friction_patches[f.field_id] = {
                     "field_id": f.field_id,
                     "floor_index": f.floor_index,
                     "room_id": f.host_unit_id,
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
-                    "polygon_xy": f.params.get("polygon_xy"),
+                    "polygon_xy": [[float(px), float(py)] for px, py in raw_poly] if raw_poly else None,
                     "floor_cutouts": list(f.params.get("floor_cutouts") or []),
                     "friction_static": float(f.params.get("friction_static", 0.25)),
                     "friction_dynamic": float(f.params.get("friction_dynamic", 0.20)),

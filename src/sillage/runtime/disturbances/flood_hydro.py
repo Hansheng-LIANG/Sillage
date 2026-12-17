@@ -22,7 +22,13 @@ from sillage.runtime.stage_paths import (
     iter_loaded_prop_roots,
     normalize_world_root,
 )
-from sillage.specs.structure import contains, rectangles
+from sillage.specs.structure import (
+    contains,
+    is_axis_aligned,
+    polygon_interior_point,
+    rect_polygon_overlap_area,
+    rectangles,
+)
 from sillage.specs.world_spec import RoomSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.damage.operators.flood_water import (
@@ -41,24 +47,19 @@ def _rect_poly_overlap_area(
     rect_xy: tuple[tuple[float, float], tuple[float, float]],
     poly: list[tuple[float, float]],
 ) -> float:
-    """Exact 2D overlap area between an axis-aligned rectangle and an orthogonal polygon."""
-    (qx0, qy0), (qx1, qy1) = rect_xy
-    total = 0.0
-    for (rx0, ry0), (rx1, ry1) in rectangles(poly):
-        ox = max(0.0, min(qx1, rx1) - max(qx0, rx0))
-        oy = max(0.0, min(qy1, ry1) - max(qy0, ry0))
-        total += ox * oy
-    return total
+    """Exact 2D overlap area between an axis-aligned rectangle and any simple polygon."""
+    return rect_polygon_overlap_area(rect_xy, poly)
 
 
 def _room_interior_xy(room: RoomSpec) -> tuple[float, float]:
-    """Return a point guaranteed strictly inside a (possibly concave/L-shaped) room polygon."""
-    rects = list(rectangles(outline(room)))
-    if rects:
-        (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
-        return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
-    (x0, y0), (x1, y1) = room.bounds_xy
-    return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    """Return a point guaranteed strictly inside a (possibly concave or oblique) room polygon."""
+    poly = outline(room)
+    if is_axis_aligned(poly):
+        rects = list(rectangles(poly))
+        if rects:
+            (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
+            return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    return polygon_interior_point(poly)
 
 
 def _point_in_poly_tol(poly: list[tuple[float, float]], x: float, y: float, eps: float = 1e-4) -> bool:
@@ -175,7 +176,11 @@ class FloodHydroEngine:
         #   - Only register active inflow sources when `inflow_m3_per_s` is explicitly declared (> 0).
         self._initial_depths: dict[str, float] = {rid: 0.0 for rid in self.states}
         for sf in spec.disturbances.spatial_fields:
-            if sf.channel == "flood_water" and sf.host_unit_id in self.states:
+            if (
+                sf.channel == "flood_water"
+                and sf.host_unit_id in self.states
+                and not (sf.polygon_xy or sf.params.get("freeform_puddle"))
+            ):
                 st = self.states[sf.host_unit_id]
                 raw_depth = sf.params.get("water_depth_m")
                 if raw_depth is not None and float(raw_depth) > 0.0:
@@ -446,7 +451,11 @@ class FloodHydroEngine:
             return 0
         from pxr import Gf, UsdGeom
 
-        from sillage.worldgen.compiler.primitives import _create_box_mesh, _define_pbr_material
+        from sillage.worldgen.compiler.primitives import (
+            _create_box_mesh,
+            _create_extruded_polygon_mesh,
+            _define_pbr_material,
+        )
 
         root = normalize_world_root(world_root)
         water_root = f"{root}/Disturbances/FloodWater"
@@ -530,23 +539,43 @@ class FloodHydroEngine:
                 if prim and prim.IsValid():
                     UsdGeom.Imageable(prim).MakeInvisible()
                 continue
-            rects = decompose_room_floor_rects(self.spec, rm, min_span=0.12) or [rm.bounds_xy]
-            if len(rects) == 1:
-                (x0, y0), (x1, y1) = rects[0]
-                cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                sx, sy = max(0.2, x1 - x0 - 0.14), max(0.2, y1 - y0 - 0.14)
-                _upsert_water_box(p_path, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
+            poly_rm = self._room_polygons.get(rid) or outline(rm)
+            if not is_axis_aligned(poly_rm):
+                cuts_rm = [
+                    [(c[0][0], c[0][1]), (c[1][0], c[0][1]), (c[1][0], c[1][1]), (c[0][0], c[1][1])]
+                    for c in room_floor_cutouts(self.spec, rm)
+                ]
+                prim_old = stage.GetPrimAtPath(p_path)
+                if prim_old and prim_old.IsValid():
+                    stage.RemovePrim(p_path)
+                _create_extruded_polygon_mesh(
+                    stage,
+                    p_path,
+                    poly_xy=poly_rm,
+                    holes_xy=cuts_rm or None,
+                    z_bottom=float(rm.elevation_z),
+                    z_top=float(rm.elevation_z) + float(st.depth_m),
+                    visual_mat=w_mat,
+                    collider=False,
+                )
             else:
-                grp = stage.GetPrimAtPath(p_path)
-                if not grp or not grp.IsValid():
-                    UsdGeom.Xform.Define(stage, p_path)
-                else:
-                    UsdGeom.Imageable(grp).MakeVisible()
-                for ti, ((x0, y0), (x1, y1)) in enumerate(rects):
+                rects = decompose_room_floor_rects(self.spec, rm, min_span=0.12) or [rm.bounds_xy]
+                if len(rects) == 1:
+                    (x0, y0), (x1, y1) = rects[0]
                     cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                    sx, sy = max(0.12, x1 - x0 - 0.04), max(0.12, y1 - y0 - 0.04)
-                    tp = f"{p_path}/Tile_{ti}"
-                    _upsert_water_box(tp, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
+                    sx, sy = max(0.2, x1 - x0 - 0.14), max(0.2, y1 - y0 - 0.14)
+                    _upsert_water_box(p_path, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
+                else:
+                    grp = stage.GetPrimAtPath(p_path)
+                    if not grp or not grp.IsValid():
+                        UsdGeom.Xform.Define(stage, p_path)
+                    else:
+                        UsdGeom.Imageable(grp).MakeVisible()
+                    for ti, ((x0, y0), (x1, y1)) in enumerate(rects):
+                        cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+                        sx, sy = max(0.12, x1 - x0 - 0.04), max(0.12, y1 - y0 - 0.04)
+                        tp = f"{p_path}/Tile_{ti}"
+                        _upsert_water_box(tp, cx, cy, rm.elevation_z, sx, sy, st.depth_m)
             active += 1
         return active
 

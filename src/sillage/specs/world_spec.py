@@ -226,6 +226,7 @@ class SpatialFieldSpec(BaseModel):
     floor_index: int = 0
     host_unit_id: str  # room_id, opening_id, or elevator/stair shaft id
     bounds_xyz: tuple[tuple[float, float, float], tuple[float, float, float]]
+    polygon_xy: list[tuple[float, float]] | None = None
     gate_opening_ids: list[str] = Field(default_factory=list)
     active_window_s: tuple[float, float] | None = None
     params: dict[str, Any] = Field(default_factory=dict)

@@ -75,29 +75,51 @@ def _compute_prop_pose(
         return (px, py, z, yaw)
 
     if prop.placement == "against_wall":
+        from sillage.specs.structure import contains as _poly_contains, edges as _poly_edges, is_axis_aligned as _is_aa
+        from .geometry import outline as _room_outline
+
         wall_pad = WALL_THICKNESS + 0.12
         candidates: list[tuple[float, float, float]] = []
-        for frac in (0.25, 0.50, 0.75):
-            if (x1 - x0) > sx + 0.6:
-                candidates.append(
-                    (x0 + (x1 - x0) * frac, y1 - sy * 0.5 - wall_pad, -math.pi / 2.0)
-                )
-                candidates.append(
-                    (x0 + (x1 - x0) * frac, y0 + sy * 0.5 + wall_pad, math.pi / 2.0)
-                )
-        for frac in (0.25, 0.50, 0.75):
-            if (y1 - y0) > sx + 0.6:
-                candidates.append(
-                    (x1 - sy * 0.5 - wall_pad, y0 + (y1 - y0) * frac, math.pi)
-                )
-                candidates.append(
-                    (x0 + sy * 0.5 + wall_pad, y0 + (y1 - y0) * frac, 0.0)
-                )
+        rm_poly = _room_outline(room)
+        if room.polygon is not None and not _is_aa(rm_poly):
+            for (ax, ay), (bx, by) in _poly_edges(rm_poly):
+                elen = math.hypot(bx - ax, by - ay)
+                if elen <= sx + 0.45:
+                    continue
+                tx, ty = (bx - ax) / elen, (by - ay) / elen
+                nx, ny = -ty, tx
+                mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+                if not _poly_contains(rm_poly, mx + nx * 0.22, my + ny * 0.22):
+                    nx, ny = -nx, -ny
+                in_yaw = math.atan2(ny, nx)
+                off_n = sy * 0.5 + wall_pad
+                for frac in (0.25, 0.50, 0.75):
+                    px_c = ax + (bx - ax) * frac + nx * off_n
+                    py_c = ay + (by - ay) * frac + ny * off_n
+                    if _poly_contains(rm_poly, px_c, py_c):
+                        candidates.append((px_c, py_c, in_yaw))
+        else:
+            for frac in (0.25, 0.50, 0.75):
+                if (x1 - x0) > sx + 0.6:
+                    candidates.append(
+                        (x0 + (x1 - x0) * frac, y1 - sy * 0.5 - wall_pad, -math.pi / 2.0)
+                    )
+                    candidates.append(
+                        (x0 + (x1 - x0) * frac, y0 + sy * 0.5 + wall_pad, math.pi / 2.0)
+                    )
+            for frac in (0.25, 0.50, 0.75):
+                if (y1 - y0) > sx + 0.6:
+                    candidates.append(
+                        (x1 - sy * 0.5 - wall_pad, y0 + (y1 - y0) * frac, math.pi)
+                    )
+                    candidates.append(
+                        (x0 + sy * 0.5 + wall_pad, y0 + (y1 - y0) * frac, 0.0)
+                    )
         rng.shuffle(candidates)
         for px, py, yaw in candidates:
             if (
-                (x0 + 0.25 <= px <= x1 - 0.25)
-                and (y0 + 0.25 <= py <= y1 - 0.25)
+                (x0 + 0.15 <= px <= x1 - 0.15)
+                and (y0 + 0.15 <= py <= y1 - 0.15)
                 and _is_clear(px, py)
             ):
                 return (px, py, z, yaw)
@@ -290,6 +312,8 @@ def _build_props_layer(
         )
     for key, color, rough, metal, opacity in [
         ("steel", (0.10, 0.15, 0.18), 0.35, 0.58, 1),
+        ("steel_red", (0.62, 0.16, 0.12), 0.45, 0.55, 1),
+        ("concrete_pillar", (0.50, 0.56, 0.64), 0.68, 0.05, 1),
         ("rebar_steel", (0.24, 0.17, 0.13), 0.58, 0.72, 1),
         ("dangling_cable", (0.06, 0.06, 0.07), 0.72, 0.12, 1),
         ("charred_soot", (0.04, 0.035, 0.032), 0.96, 0.0, 1),
@@ -488,10 +512,19 @@ def _build_props_layer(
                         stage, out_path.parent, prop, (sx, sy, sz)
                     )
                 tilt = prop.attributes.get("tilt_deg")
-                z_center = pz + sz / 2.0 + 0.002
-                if tilt:
-                    z_center = pz + max(sx, sy, sz) * 0.5 + 0.02
+                if prop.attributes.get("exact_center_z"):
+                    z_center = pz
+                else:
+                    z_center = pz + sz / 2.0 + 0.002
+                    if tilt:
+                        z_center = pz + max(sx, sy, sz) * 0.5 + 0.02
                 voronoi_poly = prop.attributes.get("voronoi_poly_xy")
+                if prop.attributes.get("shape") == "cylinder" and not voronoi_poly:
+                    r_cyl = 0.5 * min(sx, sy)
+                    voronoi_poly = [
+                        (r_cyl * math.cos(2.0 * math.pi * k / 16), r_cyl * math.sin(2.0 * math.pi * k / 16))
+                        for k in range(16)
+                    ]
                 if voronoi_poly and len(voronoi_poly) >= 3:
                     from sillage.worldgen.damage.fracture_mesh import create_extruded_polygon_mesh
 
@@ -520,7 +553,10 @@ def _build_props_layer(
                         collider=not prop.attributes.get("visual_only", False),
                         dynamic_mass_kg=mass,
                     )
-                mesh.GetPrim().SetCustomDataByKey("origin_z_offset", float(sz / 2.0 + 0.002))
+                mesh.GetPrim().SetCustomDataByKey(
+                    "origin_z_offset",
+                    0.0 if prop.attributes.get("exact_center_z") else float(sz / 2.0 + 0.002),
+                )
                 mesh.GetPrim().SetCustomDataByKey("procedural_box", True)
                 if tilt:
                     xf_m = UsdGeom.Xformable(mesh)
@@ -766,7 +802,11 @@ def _build_props_layer(
                 compiled_support_z[prop.prop_id] = float(aabb_max[2])
         half_yaw = yaw / 2.0
         gt_attrs = dict(prop.attributes)
-        if gt_attrs.get("tilt_deg") and not gt_attrs.get("baked_matrix"):
+        needs_obb_meta = bool(
+            (gt_attrs.get("tilt_deg") or gt_attrs.get("exact_center_z") or abs(yaw) > 1e-3)
+            and not gt_attrs.get("baked_matrix")
+        )
+        if needs_obb_meta:
             compiled_prim = stage.GetPrimAtPath(prim_path)
             if compiled_prim and compiled_prim.IsValid():
                 c_mat = UsdGeom.Xformable(compiled_prim).ComputeLocalToWorldTransform(
@@ -776,6 +816,7 @@ def _build_props_layer(
                 gt_attrs["compiled_matrix"] = flat
                 if use_box_primitive:
                     hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+                    gt_attrs.setdefault("local_bounds", [[-hx, -hy, -hz], [hx, hy, hz]])
                     wc = [
                         c_mat.Transform(Gf.Vec3d(lx, ly, lz))
                         for lx in (-hx, hx)

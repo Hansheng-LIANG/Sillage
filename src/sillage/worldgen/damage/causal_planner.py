@@ -21,8 +21,18 @@ from sillage.specs.world_spec import (
     SpatialFieldSpec,
     WorldSpec,
 )
-from sillage.specs.structure import contains, rectangles
-from sillage.worldgen.compiler.geometry import outline, spans, wall_segments
+from sillage.specs.structure import (
+    contains,
+    edges,
+    is_axis_aligned,
+    polygon_interior_point,
+    rectangles,
+)
+from sillage.worldgen.compiler.geometry import (
+    canonical_line_2d,
+    oriented_wall_segments,
+    outline,
+)
 from sillage.worldgen.compiler.primitives import WALL_THICKNESS
 from sillage.worldgen.damage.operator_base import (
     DisasterContext,
@@ -40,6 +50,7 @@ __all__ = [
     "list_disaster_operators",
     "plan_causal_disaster",
     "register_disaster_operator",
+    "sample_random_collapse_plan",
 ]
 
 DisasterKind = Literal[
@@ -48,6 +59,7 @@ DisasterKind = Literal[
     "ceiling_collapse",
     "wall_breach",
     "slanted_slab",
+    "fallen_beam",
     "mixed_disaster",
     "secondary_drop",
     "floor_slab_breach",
@@ -85,12 +97,13 @@ def _room_center_xyz(room: RoomSpec) -> tuple[float, float, float]:
     poly = outline(room)
     if contains(poly, cx, cy):
         return (cx, cy, room.elevation_z)
-    # Non-convex room whose bbox midpoint lies outside its polygon: use center of largest interior sub-rect.
-    sub = list(rectangles(poly))
-    if sub:
-        best = max(sub, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1]))
-        return (0.5 * (best[0][0] + best[1][0]), 0.5 * (best[0][1] + best[1][1]), room.elevation_z)
-    return (cx, cy, room.elevation_z)
+    if is_axis_aligned(poly):
+        sub = list(rectangles(poly))
+        if sub:
+            best = max(sub, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1]))
+            return (0.5 * (best[0][0] + best[1][0]), 0.5 * (best[0][1] + best[1][1]), room.elevation_z)
+    ix, iy = polygon_interior_point(poly)
+    return (ix, iy, room.elevation_z)
 
 
 def _wall_material_debris(wall_mat: str) -> tuple[str, str]:
@@ -124,56 +137,74 @@ def _pick_wall_for_breach(
     structure: Any,
     gz0: float,
     gz1: float,
-) -> tuple[int, float, float, float, float, str | None, float] | None:
-    """Find a solid wall breach window on `room` with exact polygon-verified inward normal.
+) -> dict[str, Any] | None:
+    """Find a solid wall breach window on `room` (horizontal, vertical, or arbitrary oblique edge).
 
-    Returns `(k, fixed, g0, g1, inward_sign, neighbor_room_id, actual_solid_area_m2)`.
     Strictly avoids overlapping existing doors/windows whenever a solid wall run exists,
-    computes `inward` by sampling `outline(room)` directly (never bbox midpoint), and
+    computes inward normal `(in_nx, in_ny)` by sampling `outline(room)` directly, and
     identifies the true opposite-side room for horizontal smoke/airflow breach coupling.
     """
     room_poly = outline(room)
     same_floor = [r for r in structure.rooms if r.floor_index == room.floor_index and r.room_id != room.room_id]
     nb_polys = [(nb.room_id, outline(nb)) for nb in same_floor]
 
-    # Collect compiled solid wall segments on this floor indexed by plane `(k, round(f, 4))`
-    segs_by_plane: dict[tuple[int, float], list[tuple[float, float, float, float]]] = {}
-    for _owner, sk, sf, sx, su, sz, sh in wall_segments(structure):
-        if sz < gz1 - 1e-4 and sh > gz0 + 1e-4:
-            segs_by_plane.setdefault((int(sk), round(float(sf), 4)), []).append(
-                (float(sx), float(su), float(sz), float(sh))
-            )
+    # Collect compiled solid wall segments indexed by canonical line key `(tx, ty, d, floor_index)`
+    segs_by_line: dict[tuple[float, float, float, int], list[tuple[float, float, float, float]]] = {}
+    line_geom: dict[tuple[float, float, float, int], tuple[float, float, float, float, float]] = {}
+    for _owner, p0, p1, _yaw, sz, sh in oriented_wall_segments(structure):
+        if sz >= gz1 - 1e-4 or sh <= gz0 + 1e-4:
+            continue
+        canon = canonical_line_2d(p0[0], p0[1], p1[0], p1[1])
+        if canon is None:
+            continue
+        tx, ty, nx, ny, d, sa, sb = canon
+        lkey = (round(tx, 4), round(ty, 4), round(d, 4), int(room.floor_index))
+        if lkey not in line_geom:
+            line_geom[lkey] = (tx, ty, nx, ny, d)
+        else:
+            tx, ty, nx, ny, d = line_geom[lkey]
+            pa = tx * p0[0] + ty * p0[1]
+            pb = tx * p1[0] + ty * p1[1]
+            sa, sb = min(pa, pb), max(pa, pb)
+        segs_by_line.setdefault(lkey, []).append((float(sa), float(sb), float(sz), float(sh)))
 
     req_h = max(0.1, gz1 - gz0)
-    # Candidate tuple: (score, k, fixed, g0, g1, inward, neighbor_room_id, solid_area_m2)
-    candidates: list[tuple[float, int, float, float, float, float, str | None, float]] = []
+    candidates: list[tuple[float, dict[str, Any]]] = []
 
-    def _probe_sides(k: int, fixed: float, mid: float) -> tuple[float, str | None, bool] | None:
+    def _probe_sides(
+        mx: float, my: float, nx: float, ny: float
+    ) -> tuple[tuple[float, float], str | None, bool] | None:
         for eps in (0.22, 0.14):
-            p_pos = (mid, fixed + eps) if k == 0 else (fixed + eps, mid)
-            p_neg = (mid, fixed - eps) if k == 0 else (fixed - eps, mid)
+            p_pos = (mx + nx * eps, my + ny * eps)
+            p_neg = (mx - nx * eps, my - ny * eps)
             in_pos = contains(room_poly, p_pos[0], p_pos[1])
             in_neg = contains(room_poly, p_neg[0], p_neg[1])
             if in_pos != in_neg:
-                inward = 1.0 if in_pos else -1.0
+                in_vec = (nx, ny) if in_pos else (-nx, -ny)
                 p_out = p_neg if in_pos else p_pos
                 nb_id = next((nid for nid, npoly in nb_polys if contains(npoly, p_out[0], p_out[1])), None)
-                p_deep = (
-                    (mid, fixed + inward * 0.70) if k == 0 else (fixed + inward * 0.70, mid)
-                )
-                has_deep = contains(room_poly, p_deep[0], p_deep[1])
-                return inward, nb_id, has_deep
+                has_deep = contains(room_poly, mx + in_vec[0] * 0.70, my + in_vec[1] * 0.70)
+                return in_vec, nb_id, has_deep
         return None
 
-    for k, fixed, a, b in spans(room):
+    for (ax, ay), (bx, by) in edges(room_poly):
+        canon = canonical_line_2d(ax, ay, bx, by)
+        if canon is None:
+            continue
+        tx, ty, nx, ny, d, a, b = canon
+        lkey = (round(tx, 4), round(ty, 4), round(d, 4), int(room.floor_index))
+        if lkey in line_geom:
+            tx, ty, nx, ny, d = line_geom[lkey]
+            pa = tx * ax + ty * ay
+            pb = tx * bx + ty * by
+            a, b = min(pa, pb), max(pa, pb)
         span_len = b - a
         if span_len < 0.85:
             continue
-        plane_segs = segs_by_plane.get((int(k), round(float(fixed), 4)), [])
+        plane_segs = segs_by_line.get(lkey, [])
         if not plane_segs:
             continue
 
-        # Decompose span `[a, b]` into elementary strips and merge full-height solid runs
         bps = {float(a), float(b)}
         for sx, su, _sz, _sh in plane_segs:
             if su > a + 1e-4 and sx < b - 1e-4:
@@ -199,21 +230,22 @@ def _pick_wall_for_breach(
         if run_s is not None and run_e is not None:
             solid_runs.append((run_s, run_e))
 
+        ox, oy = d * nx, d * ny
         for r0, r1 in solid_runs:
             rlen = r1 - r0
             if rlen < 0.65:
                 continue
             gap_w = round(min(1.65, max(0.65, min(rlen - 0.04 if rlen > 0.75 else rlen, max(0.95, rlen * 0.65)))), 3)
             g_mid = 0.5 * (r0 + r1)
-            g0, g1 = round(g_mid - gap_w * 0.5, 3), round(g_mid + gap_w * 0.5, 3)
-            probed = _probe_sides(k, fixed, g_mid)
+            g0, g1 = round(g_mid - gap_w * 0.5, 4), round(g_mid + gap_w * 0.5, 4)
+            mid_x, mid_y = ox + tx * g_mid, oy + ty * g_mid
+            probed = _probe_sides(mid_x, mid_y, nx, ny)
             if probed is None:
                 continue
-            inward, nb_id, has_deep = probed
+            in_vec, nb_id, has_deep = probed
             solid_area = _wall_solid_area_in_rect(plane_segs, g0, g1, gz0, gz1)
             if solid_area < 0.25:
                 continue
-            # Strictly prefer solid interior partition walls with deep interior landing space
             score = (
                 (1000.0 if nb_id is not None else 0.0)
                 + (150.0 if has_deep else 0.0)
@@ -221,13 +253,40 @@ def _pick_wall_for_breach(
                 + min(rlen, 5.0) * 10.0
                 + solid_area
             )
-            candidates.append((score, k, fixed, g0, g1, inward, nb_id, solid_area))
+            p0_gap = (round(ox + tx * g0, 4), round(oy + ty * g0, 4))
+            p1_gap = (round(ox + tx * g1, 4), round(oy + ty * g1, 4))
+            is_horiz = abs(ty) < 1e-4
+            is_vert = abs(tx) < 1e-4
+            candidates.append(
+                (
+                    score,
+                    {
+                        "tx": tx,
+                        "ty": ty,
+                        "nx": nx,
+                        "ny": ny,
+                        "d": d,
+                        "g0": g0,
+                        "g1": g1,
+                        "p0": p0_gap,
+                        "p1": p1_gap,
+                        "inward_xy": in_vec,
+                        "neighbor_room_id": nb_id,
+                        "solid_area_m2": solid_area,
+                        "axis_k": 0 if is_horiz else (1 if is_vert else None),
+                        "axis_fixed": (
+                            round(0.5 * (p0_gap[1] + p1_gap[1]), 4)
+                            if is_horiz
+                            else (round(0.5 * (p0_gap[0] + p1_gap[0]), 4) if is_vert else None)
+                        ),
+                    },
+                )
+            )
 
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
-    _, k, fixed, g0, g1, inward, nb_id, solid_area = candidates[0]
-    return (k, fixed, g0, g1, inward, nb_id, solid_area)
+    return candidates[0][1]
 
 
 def _build_support_children(props: list[PropSpec]) -> dict[str, list[str]]:
@@ -272,21 +331,53 @@ def _clamp_in_room(room: RoomSpec, px: float, py: float, pad: float = 0.35) -> t
     ):
         return (px, py)
 
-    sub = list(rectangles(poly))
-    if sub:
-        best_pt: tuple[float, float] | None = None
-        best_d2 = float("inf")
-        for (x0, y0), (x1, y1) in sub:
-            px_pad = min(pad, max(0.05, 0.45 * (x1 - x0)))
-            py_pad = min(pad, max(0.05, 0.45 * (y1 - y0)))
-            cx = max(x0 + px_pad, min(x1 - px_pad, px))
-            cy = max(y0 + py_pad, min(y1 - py_pad, py))
-            d2 = (cx - px) ** 2 + (cy - py) ** 2
-            if d2 < best_d2:
-                best_d2 = d2
-                best_pt = (cx, cy)
-        if best_pt is not None:
-            return best_pt
+    if is_axis_aligned(poly):
+        sub = list(rectangles(poly))
+        if sub:
+            best_pt: tuple[float, float] | None = None
+            best_d2 = float("inf")
+            for (x0, y0), (x1, y1) in sub:
+                px_pad = min(pad, max(0.05, 0.45 * (x1 - x0)))
+                py_pad = min(pad, max(0.05, 0.45 * (y1 - y0)))
+                cx = max(x0 + px_pad, min(x1 - px_pad, px))
+                cy = max(y0 + py_pad, min(y1 - py_pad, py))
+                d2 = (cx - px) ** 2 + (cy - py) ** 2
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_pt = (cx, cy)
+            if best_pt is not None:
+                return best_pt
+    else:
+        ix, iy = polygon_interior_point(poly)
+        # Pull toward guaranteed interior point until strictly inside with margin `pad`
+        def _pt_ok(qx: float, qy: float, m: float) -> bool:
+            if not contains(poly, qx, qy):
+                return False
+            for (ax, ay), (bx, by) in edges(poly):
+                dx, dy = bx - ax, by - ay
+                den = dx * dx + dy * dy
+                t = 0.0 if den <= 1e-12 else max(0.0, min(1.0, ((qx - ax) * dx + (qy - ay) * dy) / den))
+                if math.hypot(qx - (ax + t * dx), qy - (ay + t * dy)) < m:
+                    return False
+            return True
+
+        for margin in (pad, pad * 0.5, 0.05):
+            if _pt_ok(px, py, margin):
+                return (px, py)
+            lo, hi = 0.0, 1.0
+            for _ in range(14):
+                mid = 0.5 * (lo + hi)
+                qx = px + (ix - px) * mid
+                qy = py + (iy - py) * mid
+                if _pt_ok(qx, qy, margin):
+                    hi = mid
+                else:
+                    lo = mid
+            qx = px + (ix - px) * hi
+            qy = py + (iy - py) * hi
+            if _pt_ok(qx, qy, margin):
+                return (qx, qy)
+        return (ix, iy)
 
     (x0, y0), (x1, y1) = room.bounds_xy
     lo_x, hi_x = min(x0 + pad, 0.5 * (x0 + x1)), max(x1 - pad, 0.5 * (x0 + x1))
@@ -542,7 +633,7 @@ def _op_wall_breach(
     epicenter: tuple[float, float, float],
     shock_dir: tuple[float, float],
 ) -> None:
-    """D3: Wall breach on verified solid wall, exact USD-volume rubble blocks, breach coupling & glass."""
+    """D3: Wall breach on verified solid wall (orthogonal or oblique), exact USD-volume rubble & coupling."""
     rcx, rcy, _ = _room_center_xyz(room)
     room_poly = outline(room)
     gz0 = round(room.elevation_z + 0.15, 3)
@@ -550,8 +641,23 @@ def _op_wall_breach(
     picked = _pick_wall_for_breach(room, ctx.out.structure, gz0, gz1)
     if picked is None:
         return
-    wk, wf, g0, g1, inward, neighbor_room_id, actual_solid_area_m2 = picked
-    wall_gap = [wk, wf, g0, g1, gz0, gz1]
+    p0_gap = picked["p0"]
+    p1_gap = picked["p1"]
+    in_nx, in_ny = picked["inward_xy"]
+    neighbor_room_id = picked["neighbor_room_id"]
+    actual_solid_area_m2 = float(picked["solid_area_m2"])
+    wk = picked["axis_k"]
+    wf = picked["axis_fixed"]
+    if wk is not None and wf is not None:
+        a_lo, a_hi = sorted((p0_gap[wk], p1_gap[wk]))
+        wall_gap: Any = [wk, wf, round(a_lo, 3), round(a_hi, 3), gz0, gz1]
+    else:
+        wall_gap = {
+            "p0": [round(p0_gap[0], 4), round(p0_gap[1], 4)],
+            "p1": [round(p1_gap[0], 4), round(p1_gap[1], 4)],
+            "z0": gz0,
+            "z1": gz1,
+        }
     dmg = dict(room.attributes.get("damage", {}))
     gaps = list(dmg.get("wall_gaps", []))
     gaps.append(wall_gap)
@@ -593,6 +699,7 @@ def _op_wall_breach(
     acc_vol = 0.0
     idx_b = 0
     placed_rubble_aabbs: list[tuple[float, float, float, float, float, float]] = []
+    gap_len = max(0.25, math.hypot(p1_gap[0] - p0_gap[0], p1_gap[1] - p0_gap[1]))
     while acc_vol < target_vol and idx_b < 14:
         bsx = round(rng.uniform(0.22, 0.44), 3)
         bsy = round(rng.uniform(0.18, 0.36), 3)
@@ -602,9 +709,10 @@ def _op_wall_breach(
         hx, hy = 0.5 * max(bsx, bsy) + 0.04, 0.5 * max(bsx, bsy) + 0.04
         bx, by, bz = rcx, rcy, room.elevation_z + 0.14
         for attempt in range(24):
-            along = rng.uniform(g0 + 0.12, g1 - 0.12)
-            in_off = rng.uniform(0.36, 1.30) * inward
-            raw_x, raw_y = (along, wf + in_off) if wk == 0 else (wf + in_off, along)
+            frac = rng.uniform(0.12 / gap_len, max(0.15 / gap_len, 1.0 - 0.12 / gap_len))
+            in_off = rng.uniform(0.36, 1.30)
+            raw_x = p0_gap[0] + frac * (p1_gap[0] - p0_gap[0]) + in_nx * in_off
+            raw_y = p0_gap[1] + frac * (p1_gap[1] - p0_gap[1]) + in_ny * in_off
             cand_x, cand_y = _clamp_in_room(room, raw_x, raw_y, pad=max(0.26, hx))
             if not contains(room_poly, cand_x, cand_y):
                 continue
@@ -621,7 +729,7 @@ def _op_wall_breach(
         placed_rubble_aabbs.append((bx - hx, by - hy, bz, bx + hx, by + hy, bz + bsz + 0.04))
         bid = ctx.unique_id(f"wall_rubble_{ev.event_id}_{idx_b}")
         mass = round(max(1.5, bsx * bsy * bsz * 1650.0 * 0.35), 2)
-        imp_in = mass * rng.uniform(1.0, 2.4) * inward
+        imp_mag = mass * rng.uniform(1.0, 2.4)
         prov = {
             "source_world_id": ctx.intact_spec.meta.world_id,
             "source_structure": f"Room_{room.room_id}/Wall",
@@ -645,8 +753,8 @@ def _op_wall_breach(
                     "allow_overlap": True,
                     "tilt_deg": [round(rng.uniform(-18, 18), 1), round(rng.uniform(-18, 18), 1)],
                     "bake_impulse_Ns": [
-                        round(0.0 if wk == 0 else imp_in, 3),
-                        round(imp_in if wk == 0 else 0.0, 3),
+                        round(imp_mag * in_nx, 3),
+                        round(imp_mag * in_ny, 3),
                         -1.2,
                     ],
                     "provenance": prov,
@@ -1390,6 +1498,122 @@ def _op_vertical_core_blocked(
             )
 
 
+def _op_fallen_beam(
+    ctx: DisasterContext,
+    ev: DisasterEventSpec,
+    room: RoomSpec,
+    rng: Any,
+    epicenter: tuple[float, float, float],
+    shock_dir: tuple[float, float],
+) -> None:
+    """Fallen/bridging tilted steel or concrete structural beam with exact OBB clearance underneath."""
+    poly = outline(room)
+    fz = float(room.elevation_z)
+    p = ev.params or {}
+    beam_w = float(p.get("width_m", 0.28))
+    beam_h = float(p.get("height_m", 0.22))
+    mat_hint = str(p.get("material_hint", "steel_red"))
+    is_dynamic = bool(p.get("dynamic", False))
+
+    if p.get("start_xyz") and p.get("end_xyz"):
+        s_xyz = tuple(float(v) for v in p["start_xyz"])
+        e_xyz = tuple(float(v) for v in p["end_xyz"])
+    else:
+        # Auto-pick two opposing wall anchor points spanning across the room interior
+        rcx, rcy, _ = _room_center_xyz(room)
+        wall_mids: list[tuple[float, float]] = []
+        for (ax, ay), (bx, by) in edges(poly):
+            if math.hypot(bx - ax, by - ay) >= 1.2:
+                wall_mids.append((0.5 * (ax + bx), 0.5 * (ay + by)))
+        if len(wall_mids) >= 2:
+            # Choose an oblique/non-short pair whose midpoint lies inside room
+            best_pair = None
+            best_score = -1.0
+            for i in range(len(wall_mids)):
+                for j in range(i + 1, len(wall_mids)):
+                    p0, p1 = wall_mids[i], wall_mids[j]
+                    d_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+                    if not (1.6 <= d_len <= 6.5):
+                        continue
+                    mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+                    if not contains(poly, mx, my):
+                        continue
+                    sc = d_len + rng.uniform(0.0, 1.5)
+                    if sc > best_score:
+                        best_score = sc
+                        best_pair = (p0, p1)
+            if best_pair is None:
+                best_pair = (wall_mids[0], wall_mids[1])
+            (ax, ay), (bx, by) = best_pair
+            # Inset slightly so endpoints rest cleanly against walls without poking outside
+            dx_ab, dy_ab = bx - ax, by - ay
+            d_ab = max(1e-4, math.hypot(dx_ab, dy_ab))
+            inset = min(0.18, d_ab * 0.08)
+            s_xyz = (ax + dx_ab / d_ab * inset, ay + dy_ab / d_ab * inset, fz + rng.uniform(1.05, 1.45))
+            e_xyz = (bx - dx_ab / d_ab * inset, by - dy_ab / d_ab * inset, fz + rng.uniform(0.18, 0.85))
+        else:
+            s_xyz = (rcx - 1.2, rcy - 0.6, fz + 1.25)
+            e_xyz = (rcx + 1.2, rcy + 0.6, fz + 0.25)
+
+    dx = e_xyz[0] - s_xyz[0]
+    dy = e_xyz[1] - s_xyz[1]
+    dz = e_xyz[2] - s_xyz[2]
+    horiz_len = max(1e-4, math.hypot(dx, dy))
+    span_len = max(0.5, math.hypot(horiz_len, dz))
+    cx = 0.5 * (s_xyz[0] + e_xyz[0])
+    cy = 0.5 * (s_xyz[1] + e_xyz[1])
+    cz = 0.5 * (s_xyz[2] + e_xyz[2])
+    yaw_rad = math.atan2(dy, dx)
+    # In Z-up right-handed USD, RotateY(+theta) maps (+X) -> (+cos*X, 0, -sin*Z)
+    pitch_deg = -math.degrees(math.atan2(dz, horiz_len))
+
+    bid = ctx.unique_id(f"fallen_beam_{ev.event_id}")
+    prov = {
+        "source_world_id": ctx.intact_spec.meta.world_id,
+        "source_structure": f"Room_{room.room_id}/StructuralBeam",
+        "event_id": ev.event_id,
+        "mechanism": "fallen_structural_beam",
+    }
+    ctx.out.props.append(
+        PropSpec(
+            prop_id=bid,
+            room_id=room.room_id,
+            category="structural_beam",
+            placement="explicit",
+            pose_xyz_yaw=(round(cx, 4), round(cy, 4), round(cz, 4), round(yaw_rad, 5)),
+            physics_mode="dynamic_pushable" if is_dynamic else "static",
+            mass_kg=round(span_len * beam_w * beam_h * 950.0, 1) if is_dynamic else None,
+            attributes={
+                "procedural": True,
+                "material_hint": mat_hint,
+                "size_xyz": [round(span_len, 4), round(beam_w, 4), round(beam_h, 4)],
+                "tilt_deg": [0.0, round(pitch_deg, 3)],
+                "exact_center_z": True,
+                "allow_overlap": True,
+                "slanted_beam": True,
+                "start_xyz": [round(v, 4) for v in s_xyz],
+                "end_xyz": [round(v, 4) for v in e_xyz],
+                "provenance": prov,
+            },
+        )
+    )
+    if is_dynamic:
+        ctx.baked_body_ids.add(bid)
+    ctx.provenance_ledger[bid] = prov
+    ctx.structural_changes.append(
+        {
+            "event_id": ev.event_id,
+            "room_id": room.room_id,
+            "kind": "fallen_beam",
+            "beam_id": bid,
+            "start_xyz": [round(v, 4) for v in s_xyz],
+            "end_xyz": [round(v, 4) for v in e_xyz],
+            "span_m": round(span_len, 4),
+            "pitch_deg": round(pitch_deg, 2),
+        }
+    )
+
+
 def _op_impact_or_blast(ctx, ev, room, rng, epicenter, shock_dir):
     _op_furniture_topple(ctx, ev, room, rng, epicenter, shock_dir)
     _op_wall_breach(ctx, ev, room, rng, epicenter, shock_dir)
@@ -1409,10 +1633,118 @@ register_disaster_operator("impact_or_blast", _op_impact_or_blast)
 register_disaster_operator("ceiling_collapse", _op_ceiling_collapse)
 register_disaster_operator("wall_breach", _op_wall_breach)
 register_disaster_operator("slanted_slab", _op_slanted_slab)
+register_disaster_operator("fallen_beam", _op_fallen_beam)
 register_disaster_operator("mixed_disaster", _op_mixed_disaster)
 register_disaster_operator("secondary_drop", _op_secondary_drop)
 register_disaster_operator("floor_slab_breach", _op_floor_slab_breach)
 register_disaster_operator("vertical_core_blocked", _op_vertical_core_blocked)
+
+
+def sample_random_collapse_plan(
+    intact_spec: WorldSpec,
+    *,
+    seed: int = 42,
+    severity: float = 0.75,
+    num_events: int | None = None,
+    include_flood: bool = False,
+    include_fallen_beam: bool = True,
+) -> tuple[list[DisasterEventSpec], dict[str, Any]]:
+    """Deterministically sample a diverse multi-room random post-disaster collapse plan."""
+    sev = max(0.15, min(1.0, float(severity)))
+    rng = entity_rng(seed, "random_collapse_sampler", intact_spec.meta.world_id)
+    rooms = list(intact_spec.structure.rooms)
+    if not rooms:
+        raise ValueError("Cannot sample random collapse on a building with no rooms")
+
+    non_stair = [r for r in rooms if r.room_type != "stairwell"] or rooms
+    upper_rooms = [r for r in non_stair if r.floor_index >= 1]
+    ground_rooms = [r for r in non_stair if r.floor_index == 0] or non_stair
+
+    target_count = int(num_events) if num_events is not None else max(3, min(len(non_stair) + 1, int(round(3 + 4 * sev))))
+    pool_kinds: list[str] = ["wall_breach", "ceiling_collapse", "slanted_slab", "earthquake_irregular"]
+    if include_fallen_beam:
+        pool_kinds.append("fallen_beam")
+
+    events: list[DisasterEventSpec] = []
+    used_pairs: set[tuple[str, str]] = set()
+
+    # Anchor with at least one wall breach and one fallen beam / slab collapse on varied rooms
+    shuffled_rooms = list(non_stair)
+    rng.shuffle(shuffled_rooms)
+
+    if upper_rooms and sev >= 0.65 and len(events) < target_count:
+        ur = rng.choice(upper_rooms)
+        events.append(
+            DisasterEventSpec(
+                event_id=f"rand_floor_breach_{seed}",
+                kind="floor_slab_breach",
+                target_room_id=ur.room_id,
+                intensity=round(max(0.5, min(1.0, sev + rng.uniform(-0.08, 0.08))), 3),
+                seed=seed + 101,
+                fracture_style="voronoi",
+                natural_in_place=True,
+                select_loaded_slab_zone=True,
+                batched_release=True,
+            )
+        )
+        used_pairs.add((ur.room_id, "floor_slab_breach"))
+
+    if include_fallen_beam and len(events) < target_count:
+        br = shuffled_rooms[0]
+        events.append(
+            DisasterEventSpec(
+                event_id=f"rand_fallen_beam_{seed}",
+                kind="fallen_beam",
+                target_room_id=br.room_id,
+                intensity=round(sev, 3),
+                seed=seed + 202,
+            )
+        )
+        used_pairs.add((br.room_id, "fallen_beam"))
+
+    idx = 0
+    guard = target_count * 6
+    while len(events) < target_count and guard > 0:
+        guard -= 1
+        rm = shuffled_rooms[idx % len(shuffled_rooms)]
+        kind = pool_kinds[(idx + rng.randint(0, len(pool_kinds) - 1)) % len(pool_kinds)]
+        idx += 1
+        if (rm.room_id, kind) in used_pairs and len(used_pairs) < len(shuffled_rooms) * len(pool_kinds):
+            continue
+        used_pairs.add((rm.room_id, kind))
+        ang = rng.uniform(-math.pi, math.pi)
+        events.append(
+            DisasterEventSpec(
+                event_id=f"rand_{kind}_{len(events)}_{seed}",
+                kind=kind,
+                target_room_id=rm.room_id,
+                shock_dir_xy=(round(math.cos(ang), 4), round(math.sin(ang), 4)),
+                intensity=round(max(0.25, min(1.0, sev + rng.uniform(-0.15, 0.12))), 3),
+                seed=seed + 300 + len(events) * 17,
+                fracture_style="voronoi",
+            )
+        )
+
+    if include_flood:
+        fr = rng.choice(ground_rooms)
+        events.append(
+            DisasterEventSpec(
+                event_id=f"rand_flood_{seed}",
+                kind="flood_water",
+                target_room_id=fr.room_id,
+                intensity=round(max(0.35, min(1.0, sev)), 3),
+                seed=seed + 909,
+            )
+        )
+
+    summary = {
+        "seed": int(seed),
+        "severity": sev,
+        "event_count": len(events),
+        "kinds": [str(e.kind) for e in events],
+        "affected_rooms": sorted({e.target_room_id for e in events}),
+    }
+    return events, summary
 
 
 def plan_causal_disaster(

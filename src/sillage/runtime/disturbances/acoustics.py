@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sillage.runtime.disturbances.spatial_fields import door_conductance
-from sillage.specs.structure import contains, rectangles
+from sillage.specs.structure import contains, rect_polygon_overlap_area
 from sillage.specs.world_spec import WorldSpec
 from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
@@ -27,13 +27,7 @@ def _rect_poly_overlap_area(
     rect_xy: tuple[tuple[float, float], tuple[float, float]],
     poly: list[tuple[float, float]],
 ) -> float:
-    (qx0, qy0), (qx1, qy1) = rect_xy
-    total = 0.0
-    for (rx0, ry0), (rx1, ry1) in rectangles(poly):
-        ox = max(0.0, min(qx1, rx1) - max(qx0, rx0))
-        oy = max(0.0, min(qy1, ry1) - max(qy0, ry0))
-        total += ox * oy
-    return total
+    return rect_polygon_overlap_area(rect_xy, poly)
 
 
 @dataclass

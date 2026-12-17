@@ -525,12 +525,30 @@ def _can_cross_rooms(
         if dmg.get("wall_gap"):
             gaps.append(dmg["wall_gap"])
         for g in gaps:
-            wk, wf, ga, gb, gz0, gz1 = g
-            if gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
-                if wk == 0 and abs(wy - wf) < 0.35 and ga <= wx <= gb:
-                    return True
-                if wk == 1 and abs(wx - wf) < 0.35 and ga <= wy <= gb:
-                    return True
+            if isinstance(g, dict):
+                gp0 = g.get("p0")
+                gp1 = g.get("p1")
+                if not (gp0 and gp1):
+                    continue
+                gz0, gz1 = float(g.get("z0", 0.0)), float(g.get("z1", 0.0))
+                if gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
+                    ax, ay = float(gp0[0]), float(gp0[1])
+                    bx, by = float(gp1[0]), float(gp1[1])
+                    dx_g, dy_g = bx - ax, by - ay
+                    glen = math.hypot(dx_g, dy_g)
+                    if glen > 1e-4:
+                        tx, ty = dx_g / glen, dy_g / glen
+                        proj = (wx - ax) * tx + (wy - ay) * ty
+                        perp = abs((wx - ax) * (-ty) + (wy - ay) * tx)
+                        if perp < 0.35 and -0.10 <= proj <= glen + 0.10:
+                            return True
+            elif len(g) == 6:
+                wk, wf, ga, gb, gz0, gz1 = g
+                if gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
+                    if wk == 0 and abs(wy - wf) < 0.35 and ga <= wx <= gb:
+                        return True
+                    if wk == 1 and abs(wx - wf) < 0.35 and ga <= wy <= gb:
+                        return True
     return False
 
 
@@ -911,14 +929,23 @@ def compute_safe_spawns_for_room(
             supported_rects.append(((run_s, ya), (run_e, yb)))
 
     if not supported_rects:
-        # Fallback to raw polygon cells only if no cutouts cover them
-        supported_rects = [
-            rc
-            for rc in rectangles(poly)
-            if (rc[1][0] - rc[0][0]) >= 0.30
-            and (rc[1][1] - rc[0][1]) >= 0.30
-            and not _in_any_excluded(0.5 * (rc[0][0] + rc[1][0]), 0.5 * (rc[0][1] + rc[1][1]), 0.05)
-        ]
+        from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+
+        if is_axis_aligned(poly):
+            # Fallback to raw polygon cells only if no cutouts cover them
+            supported_rects = [
+                rc
+                for rc in rectangles(poly)
+                if (rc[1][0] - rc[0][0]) >= 0.30
+                and (rc[1][1] - rc[0][1]) >= 0.30
+                and not _in_any_excluded(0.5 * (rc[0][0] + rc[1][0]), 0.5 * (rc[0][1] + rc[1][1]), 0.05)
+            ]
+        else:
+            # Oblique / triangular room fallback: sample interior point + grid inside polygon bounds
+            ix, iy = polygon_interior_point(poly)
+            (bx0, by0), (bx1, by1) = room.bounds_xy
+            if contains(poly, ix, iy) and not _in_any_excluded(ix, iy, 0.05):
+                supported_rects = [((bx0, by0), (bx1, by1))]
     if not supported_rects:
         return []
 

@@ -344,6 +344,104 @@ def _create_box_mesh(
     return mesh
 
 
+def _create_extruded_polygon_mesh(
+    stage: Usd.Stage,
+    path: str,
+    poly_xy: list[tuple[float, float]],
+    *,
+    holes_xy: list[list[tuple[float, float]]] | None = None,
+    z_bottom: float = -FLOOR_THICKNESS,
+    z_top: float = 0.0,
+    visual_mat: UsdShade.Material | None = None,
+    phys_mat: UsdShade.Material | None = None,
+    collider: bool = True,
+    uv_tile_m: float = 2.0,
+) -> UsdGeom.Mesh:
+    """Create a closed extruded UsdGeom.Mesh from an arbitrary simple 2D polygon (+ optional holes)."""
+    from sillage.specs.structure import (
+        contains,
+        ensure_ccw,
+        polygon_area,
+        polygon_signed_area,
+        triangulate_polygon,
+    )
+
+    outer = ensure_ccw(poly_xy)
+    valid_holes: list[list[tuple[float, float]]] = []
+    for h in holes_xy or []:
+        hp = [(float(p[0]), float(p[1])) for p in h]
+        if len(hp) >= 3 and polygon_area(hp) >= 1e-5 and all(contains(outer, hx, hy) for hx, hy in hp):
+            if polygon_signed_area(hp) > 0.0:
+                hp.reverse()  # CW hole
+            valid_holes.append(hp)
+
+    verts2d, tris = triangulate_polygon(outer, holes=valid_holes or None)
+    points: list[tuple[float, float, float]] = []
+    uvs: list[tuple[float, float]] = []
+    face_counts: list[int] = []
+    face_indices: list[int] = []
+
+    def _add_face(pts3: list[tuple[float, float, float]], uv2: list[tuple[float, float]]) -> None:
+        base = len(points)
+        points.extend(pts3)
+        uvs.extend(uv2)
+        face_counts.append(len(pts3))
+        face_indices.extend(range(base, base + len(pts3)))
+
+    inv_tile = 1.0 / max(1e-4, float(uv_tile_m))
+    # Top face (+Z, CCW) & bottom face (-Z, CW)
+    for i0, i1, i2 in tris:
+        a, b, c = verts2d[i0], verts2d[i1], verts2d[i2]
+        _add_face(
+            [(a[0], a[1], z_top), (b[0], b[1], z_top), (c[0], c[1], z_top)],
+            [(a[0] * inv_tile, a[1] * inv_tile), (b[0] * inv_tile, b[1] * inv_tile), (c[0] * inv_tile, c[1] * inv_tile)],
+        )
+        _add_face(
+            [(a[0], a[1], z_bottom), (c[0], c[1], z_bottom), (b[0], b[1], z_bottom)],
+            [(a[0] * inv_tile, a[1] * inv_tile), (c[0] * inv_tile, c[1] * inv_tile), (b[0] * inv_tile, b[1] * inv_tile)],
+        )
+
+    # Outer & hole side walls
+    dz = max(1e-4, z_top - z_bottom)
+    for ring in [outer, *valid_holes]:
+        n = len(ring)
+        for i in range(n):
+            a = ring[i]
+            b = ring[(i + 1) % n]
+            elen = math.hypot(b[0] - a[0], b[1] - a[1])
+            if elen < 1e-6:
+                continue
+            _add_face(
+                [(a[0], a[1], z_bottom), (b[0], b[1], z_bottom), (b[0], b[1], z_top), (a[0], a[1], z_top)],
+                [(0.0, 0.0), (elen * inv_tile, 0.0), (elen * inv_tile, dz * inv_tile), (0.0, dz * inv_tile)],
+            )
+
+    mesh = UsdGeom.Mesh.Define(stage, path)
+    mesh.CreatePointsAttr([Gf.Vec3f(*p) for p in points])
+    mesh.CreateFaceVertexCountsAttr(face_counts)
+    mesh.CreateFaceVertexIndicesAttr(face_indices)
+    if points:
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        zs = [p[2] for p in points]
+        mesh.CreateExtentAttr([Gf.Vec3f(min(xs), min(ys), min(zs)), Gf.Vec3f(max(xs), max(ys), max(zs))])
+
+    primvars = UsdGeom.PrimvarsAPI(mesh)
+    st = primvars.CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
+    st.Set([Gf.Vec2f(*uv) for uv in uvs])
+
+    prim = mesh.GetPrim()
+    if visual_mat is not None:
+        UsdShade.MaterialBindingAPI.Apply(prim).Bind(visual_mat)
+    if collider:
+        UsdPhysics.CollisionAPI.Apply(prim)
+        mesh_col = UsdPhysics.MeshCollisionAPI.Apply(prim)
+        mesh_col.CreateApproximationAttr("none")
+        if phys_mat is not None:
+            _bind_physics_material(prim, phys_mat)
+    return mesh
+
+
 @functools.lru_cache(maxsize=2048)
 def _inspect_referenced_usd(
     usd_path: str,

@@ -25,7 +25,7 @@ from sillage.runtime.stage_paths import (
     is_floor_loaded,
     normalize_world_root,
 )
-from sillage.specs.structure import contains, rectangles
+from sillage.specs.structure import contains, is_axis_aligned, polygon_interior_point, rectangles
 from sillage.specs.world_spec import RoomSpec, WorldSpec
 from sillage.worldgen.compiler.geometry import outline
 from sillage.worldgen.damage.operators.flood_water import _room_area_m2
@@ -36,12 +36,13 @@ _MAX_SUBSTEP_S = 0.25
 
 
 def _room_interior_xy(room: RoomSpec) -> tuple[float, float]:
-    rects = list(rectangles(outline(room)))
-    if rects:
-        (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
-        return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
-    (x0, y0), (x1, y1) = room.bounds_xy
-    return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    poly = outline(room)
+    if is_axis_aligned(poly):
+        rects = list(rectangles(poly))
+        if rects:
+            (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
+            return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    return polygon_interior_point(poly)
 
 
 def _point_in_poly_tol(poly: list[tuple[float, float]], x: float, y: float, eps: float = 1e-4) -> bool:

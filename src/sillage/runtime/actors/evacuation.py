@@ -73,21 +73,22 @@ class EvacuationEngine:
         self._safe_room_points: dict[str, tuple[float, float, float]] = {}
 
         def _safe_room_xyz(r: RoomSpec) -> tuple[float, float, float]:
+            from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+
             spawns = compute_safe_spawns_for_room(spec, r, max_spawns=1)
             if spawns:
                 sx, sy, sz = spawns[0]
                 return (float(sx), float(sy), float(sz))
-            rects = list(rectangles(outline(r)))
-            if rects:
-                (x0, y0), (x1, y1) = max(
-                    rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
-                )
-                return (0.5 * (x0 + x1), 0.5 * (y0 + y1), float(r.elevation_z))
-            return (
-                0.5 * (r.bounds_xy[0][0] + r.bounds_xy[1][0]),
-                0.5 * (r.bounds_xy[0][1] + r.bounds_xy[1][1]),
-                float(r.elevation_z),
-            )
+            poly_r = outline(r)
+            if is_axis_aligned(poly_r):
+                rects = list(rectangles(poly_r))
+                if rects:
+                    (x0, y0), (x1, y1) = max(
+                        rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
+                    )
+                    return (0.5 * (x0 + x1), 0.5 * (y0 + y1), float(r.elevation_z))
+            ix, iy = polygon_interior_point(poly_r)
+            return (float(ix), float(iy), float(r.elevation_z))
 
         for r in spec.structure.rooms:
             self._safe_room_points[r.room_id] = _safe_room_xyz(r)

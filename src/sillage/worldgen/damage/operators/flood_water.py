@@ -14,7 +14,11 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from sillage.specs.structure import contains
+from sillage.specs.structure import (
+    contains,
+    is_axis_aligned,
+    rect_polygon_overlap_area,
+)
 from sillage.specs.world_spec import (
     PhysicsForceSpec,
     RoomSpec,
@@ -87,6 +91,14 @@ def decompose_room_floor_rects(
 def _room_area_m2(room: RoomSpec, spec: WorldSpec | None = None) -> float:
     """Compute true floor area from the room polygon minus explicit floor cutouts (never bbox overestimate)."""
     poly = outline(room)
+    if not is_axis_aligned(poly):
+        area = _polygon_area_m2(poly)
+        if spec is not None:
+            from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
+
+            for cut in room_floor_cutouts(spec, room):
+                area -= rect_polygon_overlap_area(cut, poly)
+        return max(0.25, area)
     if spec is not None:
         rects = decompose_room_floor_rects(spec, room, min_span=0.01)
         if rects:

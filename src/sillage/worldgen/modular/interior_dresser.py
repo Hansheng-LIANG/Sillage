@@ -399,7 +399,13 @@ def dress_room_4tier(
                         room.attributes["glass_partitions"] = gp_list
                     break
 
-    parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
+    from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+
+    parts = (
+        list(rectangles(room.polygon))
+        if (room.polygon and is_axis_aligned(poly))
+        else ([] if room.polygon else [room.bounds_xy])
+    )
     # Pre-generate wall-aligned candidate poses along all polygon edges
     wall_cands: list[tuple[float, float, float]] = []
     corner_cands: list[tuple[float, float, float]] = []
@@ -448,12 +454,19 @@ def dress_room_4tier(
     # =========================================================================
     # TIER 2 — Soft Furnishings (rugs, window curtains, corner plants, pillows)
     # =========================================================================
-    # 2A. Area Rug beneath largest sub-rectangle / primary seating or bed anchor
-    if role in _RUG_PALETTE_BY_ROLE and parts:
-        (rx0, ry0), (rx1, ry1) = max(parts, key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]))
-        rw = round(min(2.6, max(1.4, (rx1 - rx0) * 0.48)), 2)
-        rd = round(min(1.9, max(1.1, (ry1 - ry0) * 0.44)), 2)
-        rcx, rcy = round(0.5 * (rx0 + rx1), 3), round(0.5 * (ry0 + ry1), 3)
+    # 2A. Area Rug beneath largest sub-rectangle or oblique polygon interior center
+    if role in _RUG_PALETTE_BY_ROLE:
+        if parts:
+            (rx0, ry0), (rx1, ry1) = max(parts, key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]))
+            rw = round(min(2.6, max(1.4, (rx1 - rx0) * 0.48)), 2)
+            rd = round(min(1.9, max(1.1, (ry1 - ry0) * 0.44)), 2)
+            rcx, rcy = round(0.5 * (rx0 + rx1), 3), round(0.5 * (ry0 + ry1), 3)
+        else:
+            (bx0, by0), (bx1, by1) = room.bounds_xy
+            rw = round(min(2.2, max(1.2, (bx1 - bx0) * 0.35)), 2)
+            rd = round(min(1.6, max(1.0, (by1 - by0) * 0.32)), 2)
+            ix, iy = polygon_interior_point(poly)
+            rcx, rcy = round(ix, 3), round(iy, 3)
         if _point_inside_room_with_margin(poly, rcx, rcy, rw * 0.48, rd * 0.48):
             spec.props.append(
                 PropSpec(

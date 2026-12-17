@@ -1,6 +1,13 @@
-"""Build walls once from the union of adjacent room faces minus portal apertures."""
+"""Build walls once from the union of adjacent room faces minus portal apertures.
 
+Supports both rectilinear (axis-aligned) and arbitrary oblique 2D polygonal rooms.
+"""
+
+from __future__ import annotations
+
+import math
 from collections import defaultdict
+from typing import Any
 
 from sillage.specs.structure import edges
 
@@ -11,9 +18,65 @@ def outline(room):
 
 
 def spans(room):
+    """Yield `(k, f, a, b)` for axis-aligned edges of `room` (`k=0` horizontal, `k=1` vertical)."""
     for a, b in edges(outline(room)):
-        k = int(a[0] == b[0])
-        yield k, a[1 - k], min(a[k], b[k]), max(a[k], b[k])
+        if abs(a[0] - b[0]) < 1e-6:
+            yield 1, a[0], min(a[1], b[1]), max(a[1], b[1])
+        elif abs(a[1] - b[1]) < 1e-6:
+            yield 0, a[1], min(a[0], b[0]), max(a[0], b[0])
+
+
+def canonical_line_2d(
+    ax: float, ay: float, bx: float, by: float
+) -> tuple[float, float, float, float, float, float, float] | None:
+    """Canonicalize segment `(ax, ay) -> (bx, by)` onto a unique oriented infinite line.
+
+    Returns `(tx, ty, nx, ny, d, s0, s1)` where:
+      - `(tx, ty)` is the canonical unit tangent (`tx > 1e-6`, or `|tx| <= 1e-6 and ty > 0`),
+      - `(nx, ny) = (-ty, tx)` is the unit normal,
+      - `d = nx * ax + ny * ay` is the signed perpendicular offset from origin,
+      - `s0 <= s1` are the segment's projected endpoints along `(tx, ty)`.
+    """
+    dx = float(bx) - float(ax)
+    dy = float(by) - float(ay)
+    length = math.hypot(dx, dy)
+    if length < 1e-7:
+        return None
+    tx, ty = dx / length, dy / length
+    if tx < -1e-6 or (abs(tx) <= 1e-6 and ty < 0.0):
+        tx, ty = -tx, -ty
+    nx, ny = -ty, tx
+    d = nx * float(ax) + ny * float(ay)
+    sa = tx * float(ax) + ty * float(ay)
+    sb = tx * float(bx) + ty * float(by)
+    return (tx, ty, nx, ny, d, min(sa, sb), max(sa, sb))
+
+
+def opening_wall_yaw(
+    room: Any,
+    center_xy: tuple[float, float],
+    *,
+    tol: float = 0.08,
+) -> float:
+    """Return canonical wall tangent yaw (rad in `(-pi/2, pi/2]`) for the wall edge containing `center_xy`."""
+    if room is None:
+        return 0.0
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    best_yaw = 0.0
+    best_err = float("inf")
+    for (ax, ay), (bx, by) in edges(outline(room)):
+        canon = canonical_line_2d(ax, ay, bx, by)
+        if canon is None:
+            continue
+        tx, ty, nx, ny, d, s0, s1 = canon
+        perp = abs(nx * cx + ny * cy - d)
+        proj = tx * cx + ty * cy
+        along_err = max(0.0, s0 - proj, proj - s1)
+        err = math.hypot(perp, along_err)
+        if err < best_err:
+            best_err = err
+            best_yaw = math.atan2(ty, tx)
+    return best_yaw if best_err <= tol else 0.0
 
 
 def subtract_cutouts_xy(
@@ -63,105 +126,183 @@ def subtract_cutouts_xy(
     return rects
 
 
-def wall_segments(structure):
-    faces = defaultdict(list)
-    holes = defaultdict(list)
+def oriented_wall_segments(structure):
+    """Yield deduplicated wall segments `(owner_room_id, p0_xy, p1_xy, yaw_rad, z0, z1)` for any 2D polygon."""
+    faces: dict[tuple[float, float, float, int], list[tuple[float, float, float, float, str]]] = defaultdict(list)
+    holes: dict[tuple[float, float, float, int], list[tuple[float, float, float, float]]] = defaultdict(list)
+    line_geom: dict[tuple[float, float, float, int], tuple[float, float, float, float, float]] = {}
+
     for room in structure.rooms:
-        z = room.elevation_z
-        for k, f, a, b in spans(room):
-            key = k, round(f, 4), room.floor_index
-            faces[key].append((a, b, z, z + room.ceiling_height, room.room_id))
-            dmg = room.attributes.get("damage", {})
-            raw_gaps = list(dmg.get("wall_gaps", []))
-            if dmg.get("wall_gap"):
-                raw_gaps.append(dmg["wall_gap"])
+        z = float(room.elevation_z)
+        z_top = z + float(room.ceiling_height)
+        dmg = room.attributes.get("damage", {})
+        raw_gaps = list(dmg.get("wall_gaps", []))
+        if dmg.get("wall_gap"):
+            raw_gaps.append(dmg["wall_gap"])
+
+        for (ax, ay), (bx, by) in edges(outline(room)):
+            canon = canonical_line_2d(ax, ay, bx, by)
+            if canon is None:
+                continue
+            tx, ty, nx, ny, d, s0, s1 = canon
+            key = (round(tx, 4), round(ty, 4), round(d, 4), int(room.floor_index))
+            if key not in line_geom:
+                line_geom[key] = (tx, ty, nx, ny, d)
+            else:
+                tx, ty, nx, ny, d = line_geom[key]
+                sa = tx * ax + ty * ay
+                sb = tx * bx + ty * by
+                s0, s1 = min(sa, sb), max(sa, sb)
+            faces[key].append((s0, s1, z, z_top, room.room_id))
+
+            # 1. Causal wall breach gaps (legacy 6-tuple [k, f, g0, g1, gz0, gz1] OR oriented dict)
             for gap in raw_gaps:
-                if gap and gap[0] == k and abs(gap[1] - f) < 0.005:
-                    holes[key].append(tuple(gap[2:]))
+                if not gap:
+                    continue
+                if isinstance(gap, dict):
+                    gp0 = gap.get("p0")
+                    gp1 = gap.get("p1")
+                    if gp0 and gp1:
+                        gx0, gy0 = float(gp0[0]), float(gp0[1])
+                        gx1, gy1 = float(gp1[0]), float(gp1[1])
+                        if abs(nx * gx0 + ny * gy0 - d) < 0.015 and abs(nx * gx1 + ny * gy1 - d) < 0.015:
+                            gs0 = tx * gx0 + ty * gy0
+                            gs1 = tx * gx1 + ty * gy1
+                            lo_g, hi_g = min(gs0, gs1), max(gs0, gs1)
+                            if hi_g > s0 - 1e-3 and lo_g < s1 + 1e-3:
+                                holes[key].append((lo_g, hi_g, float(gap["z0"]), float(gap["z1"])))
+                elif len(gap) == 6:
+                    gk, gf, ga, gb, gz0, gz1 = gap
+                    if gk == 0 and abs(ty) < 1e-4 and abs(abs(ny) - 1.0) < 1e-4:
+                        # Horizontal line y = d / ny
+                        if abs(ny * float(gf) - d) < 0.008:
+                            sa_g, sb_g = tx * float(ga), tx * float(gb)
+                            holes[key].append((min(sa_g, sb_g), max(sa_g, sb_g), float(gz0), float(gz1)))
+                    elif gk == 1 and abs(tx) < 1e-4 and abs(abs(nx) - 1.0) < 1e-4:
+                        if abs(nx * float(gf) - d) < 0.008:
+                            sa_g, sb_g = ty * float(ga), ty * float(gb)
+                            holes[key].append((min(sa_g, sb_g), max(sa_g, sb_g), float(gz0), float(gz1)))
+
+            # 2. Interior glass partitions
             for gp in room.attributes.get("glass_partitions", []):
                 gxy = gp.get("center_xy")
-                gw = float(gp.get("width_m", 1.6))
-                gh = float(gp.get("height_m", 2.05))
-                z_sill = float(gp.get("sill_m", 0.35))
-                if gxy and abs(float(gxy[1 - k]) - f) < 0.015 and a <= float(gxy[k]) <= b:
-                    holes[key].append(
-                        (
-                            float(gxy[k]) - gw * 0.5,
-                            float(gxy[k]) + gw * 0.5,
-                            z + z_sill,
-                            min(z + room.ceiling_height - 0.12, z + z_sill + gh),
+                if not gxy:
+                    continue
+                gx, gy = float(gxy[0]), float(gxy[1])
+                if abs(nx * gx + ny * gy - d) < 0.02:
+                    gs = tx * gx + ty * gy
+                    if s0 - 1e-3 <= gs <= s1 + 1e-3:
+                        gw = float(gp.get("width_m", 1.6))
+                        gh = float(gp.get("height_m", 2.05))
+                        z_sill = float(gp.get("sill_m", 0.35))
+                        holes[key].append(
+                            (
+                                gs - gw * 0.5,
+                                gs + gw * 0.5,
+                                z + z_sill,
+                                min(z_top - 0.12, z + z_sill + gh),
+                            )
                         )
-                    )
+
+            # 3. Doors and windows (openings)
             for op in structure.openings:
                 if room.room_id not in op.connects:
                     continue
-                xy = op.center_xy
-                if abs(xy[1 - k] - f) < 0.001 and a <= xy[k] <= b:
-                    h = z + (0.85 if "exterior" in op.connects else 0)
-                    holes[key].append(
-                        (
-                            xy[k] - op.width_m / 2,
-                            xy[k] + op.width_m / 2,
-                            h,
-                            h + op.height_m,
+                ox, oy = float(op.center_xy[0]), float(op.center_xy[1])
+                if abs(nx * ox + ny * oy - d) < 0.008:
+                    os_p = tx * ox + ty * oy
+                    if s0 - 1e-3 <= os_p <= s1 + 1e-3:
+                        h = z + (0.85 if "exterior" in op.connects else 0.0)
+                        holes[key].append(
+                            (
+                                os_p - op.width_m * 0.5,
+                                os_p + op.width_m * 0.5,
+                                h,
+                                h + op.height_m,
+                            )
                         )
-                    )
+
+            # 4. Elevation transitions without floor cutouts
             for tr in structure.elevation_transitions:
                 if room.room_id not in (tr.from_room, tr.to_room) or tr.floor_cutout_xy:
                     continue
                 for xy in (tr.start_xy, tr.end_xy):
-                    if abs(xy[1 - k] - f) < 0.001 and a <= xy[k] <= b:
-                        holes[key].append(
-                            (
-                                xy[k] - tr.width_m / 2 - 0.1,
-                                xy[k] + tr.width_m / 2 + 0.1,
-                                z,
-                                z + 2.45,
+                    px, py = float(xy[0]), float(xy[1])
+                    if abs(nx * px + ny * py - d) < 0.008:
+                        ps = tx * px + ty * py
+                        if s0 - 1e-3 <= ps <= s1 + 1e-3:
+                            holes[key].append(
+                                (
+                                    ps - tr.width_m * 0.5 - 0.1,
+                                    ps + tr.width_m * 0.5 + 0.1,
+                                    z,
+                                    z + 2.45,
+                                )
                             )
-                        )
+
+            # 5. Elevator hall door openings
             for ev in getattr(structure, "elevators", ()):
                 if ev.room_ids_by_floor.get(room.floor_index) != room.room_id:
                     continue
                 (ex0, ey0), (ex1, ey1) = ev.shaft_bounds_xy
                 ecx, ecy = 0.5 * (ex0 + ex1), 0.5 * (ey0 + ey1)
                 if ev.door_side in ("S", "N"):
-                    wall_y = ey0 if ev.door_side == "S" else ey1
-                    if k == 0 and abs(wall_y - f) < 0.005 and a <= ecx <= b:
-                        holes[key].append(
-                            (
-                                ecx - ev.door_width_m / 2,
-                                ecx + ev.door_width_m / 2,
-                                z,
-                                z + ev.door_height_m,
+                    wx, wy = ecx, (ey0 if ev.door_side == "S" else ey1)
+                    if abs(ty) < 1e-4 and abs(nx * wx + ny * wy - d) < 0.008:
+                        es = tx * wx + ty * wy
+                        if s0 - 1e-3 <= es <= s1 + 1e-3:
+                            holes[key].append(
+                                (
+                                    es - ev.door_width_m * 0.5,
+                                    es + ev.door_width_m * 0.5,
+                                    z,
+                                    z + ev.door_height_m,
+                                )
                             )
-                        )
                 else:
-                    wall_x = ex0 if ev.door_side == "W" else ex1
-                    if k == 1 and abs(wall_x - f) < 0.005 and a <= ecy <= b:
-                        holes[key].append(
-                            (
-                                ecy - ev.door_width_m / 2,
-                                ecy + ev.door_width_m / 2,
-                                z,
-                                z + ev.door_height_m,
+                    wx, wy = (ex0 if ev.door_side == "W" else ex1), ecy
+                    if abs(tx) < 1e-4 and abs(nx * wx + ny * wy - d) < 0.008:
+                        es = tx * wx + ty * wy
+                        if s0 - 1e-3 <= es <= s1 + 1e-3:
+                            holes[key].append(
+                                (
+                                    es - ev.door_width_m * 0.5,
+                                    es + ev.door_width_m * 0.5,
+                                    z,
+                                    z + ev.door_height_m,
+                                )
                             )
-                        )
+
     for key, rects in faces.items():
+        tx, ty, nx, ny, d = line_geom[key]
+        ox, oy = d * nx, d * ny
+        yaw = math.atan2(ty, tx)
         cuts = holes[key]
-        xs = sorted({p for r in rects + cuts for p in r[:2]})
+        ss = sorted({p for r in rects + cuts for p in r[:2]})
         zs = sorted({p for r in rects + cuts for p in r[2:4]})
-        for x, u in zip(xs, xs[1:]):
-            for z, h in zip(zs, zs[1:]):
-                if min(u - x, h - z) < 1e-6:
+        for sa, sb in zip(ss, ss[1:]):
+            for za, zb in zip(zs, zs[1:]):
+                if min(sb - sa, zb - za) < 1e-6:
                     continue
 
                 def covers(r):
-                    return r[0] <= x and u <= r[1] and r[2] <= z and h <= r[3]
+                    return r[0] <= sa + 1e-7 and sb <= r[1] + 1e-7 and r[2] <= za + 1e-7 and zb <= r[3] + 1e-7
 
                 if not any(map(covers, cuts)):
                     owner = next((r[-1] for r in rects if covers(r)), None)
                     if owner:
-                        yield owner, key[0], key[1], x, u, z, h
+                        p0 = (ox + tx * sa, oy + ty * sa)
+                        p1 = (ox + tx * sb, oy + ty * sb)
+                        yield owner, p0, p1, yaw, za, zb
+
+
+def wall_segments(structure):
+    """Backward-compatible axis-aligned wall segments `(owner, k, f, a, b, z, h)`."""
+    for owner, p0, p1, yaw, za, zb in oriented_wall_segments(structure):
+        if abs(p0[1] - p1[1]) < 1e-5:
+            yield owner, 0, 0.5 * (p0[1] + p1[1]), min(p0[0], p1[0]), max(p0[0], p1[0]), za, zb
+        elif abs(p0[0] - p1[0]) < 1e-5:
+            yield owner, 1, 0.5 * (p0[0] + p1[0]), min(p0[1], p1[1]), max(p0[1], p1[1]), za, zb
 
 
 def components(rooms):
@@ -192,3 +333,4 @@ def l_flights(t):
     second = u - x - w
     n = min(t.num_steps - 1, max(1, round(t.num_steps * first / (first + second))))
     return x, y, u, v, w, first, second, n
+
