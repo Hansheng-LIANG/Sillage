@@ -126,6 +126,7 @@ def op_fire_smoke(
             bounds_xyz=((x0, y0, room.elevation_z), (x1, y1, room.elevation_z + room.ceiling_height)),
             params={
                 "source_density": source_density,
+                "diffusion_duration_s": round(duration_s, 3),
                 "event_id": ev.event_id,
                 "intensity": intensity,
             },

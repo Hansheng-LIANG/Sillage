@@ -256,12 +256,14 @@ class BranchManager:
         seed: int | None = None,
         compile_usd: bool = True,
         overwrite: bool = False,
+        force_clean: bool = False,
         extra_params: dict[str, dict[str, Any]] | None = None,
     ) -> tuple[WorldSpec, BranchRecord]:
         """Fork one counterfactual branch from the immutable L2 snapshot."""
         b_dir = _validate_branch_target(self.branches_root, branch_id, self.l2_dir)
         if b_dir.exists():
-            is_managed = (b_dir / _BRANCH_MANAGED_MARKER).is_file() or (b_dir / "branch_meta.json").is_file()
+            marker_path = b_dir / _BRANCH_MANAGED_MARKER
+            is_managed = marker_path.is_file() or (b_dir / "branch_meta.json").is_file()
             if not is_managed:
                 raise FileExistsError(
                     f"Refusing to modify unmanaged existing directory {b_dir} (missing {_BRANCH_MANAGED_MARKER})"
@@ -270,6 +272,19 @@ class BranchManager:
                 raise FileExistsError(
                     f"Branch directory {b_dir} already exists. Pass overwrite=True to replace a managed branch."
                 )
+            if not force_clean and marker_path.is_file():
+                try:
+                    marker_meta = json.loads(marker_path.read_text(encoding="utf-8"))
+                except Exception:
+                    marker_meta = {}
+                recorded_entries = set(marker_meta.get("managed_entries") or [])
+                if recorded_entries:
+                    extra_entries = sorted(p.name for p in b_dir.iterdir() if p.name not in recorded_entries)
+                    if extra_entries:
+                        raise RuntimeError(
+                            f"Refusing to overwrite managed branch {b_dir}: found unmanaged files "
+                            f"{extra_entries}. Move them outside the branch dir or pass force_clean=True."
+                        )
 
         iv_list = [
             iv if isinstance(iv, InterventionSpec) else InterventionSpec.model_validate(iv)
@@ -366,8 +381,12 @@ class BranchManager:
                 },
             )
             (staging_dir / "branch_meta.json").write_text(rec.model_dump_json(indent=2), encoding="utf-8")
+            managed_entries = sorted({p.name for p in staging_dir.iterdir()} | {_BRANCH_MANAGED_MARKER})
             (staging_dir / _BRANCH_MANAGED_MARKER).write_text(
-                json.dumps({"branch_id": branch_id, "compile_usd": bool(compile_usd)}, indent=2),
+                json.dumps(
+                    {"branch_id": branch_id, "compile_usd": bool(compile_usd), "managed_entries": managed_entries},
+                    indent=2,
+                ),
                 encoding="utf-8",
             )
 

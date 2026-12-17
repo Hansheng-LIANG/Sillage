@@ -1164,3 +1164,270 @@ def test_r6_r7_r10_atomic_backup_strict_usd_ref_and_exit_path(tmp_path: Path, mo
     with pytest.raises(SystemExit) as exc_gpu:
         mod_m11.main()
     assert exc_gpu.value.code == 1
+
+
+# ---------------------------------------------------------------------------
+# R3-01, R3-02, R3-03: Solid wall breach volume matches USD, polygon rubble & smoke edge, unobstructed camera
+# ---------------------------------------------------------------------------
+def test_r3_01_02_03_breach_usd_volume_polygon_rubble_smoke_coupling_and_camera(tmp_path: Path) -> None:
+    import importlib.util
+    from pxr import Usd, UsdGeom, UsdPhysics
+
+    def _usd_wall_volume(world_dir: Path) -> float:
+        st = Usd.Stage.Open(str(world_dir / "01_architecture.usd"))
+        total_v = 0.0
+        for prim in st.Traverse():
+            if not prim.IsA(UsdGeom.Mesh):
+                continue
+            pname = str(prim.GetPath()).lower()
+            if "wall" not in pname or not prim.HasAPI(UsdPhysics.CollisionAPI):
+                continue
+            pts = UsdGeom.Mesh(prim).GetPointsAttr().Get()
+            if not pts:
+                continue
+            xf = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            wpts = [xf.Transform(p) for p in pts]
+            xs = [float(p[0]) for p in wpts]
+            ys = [float(p[1]) for p in wpts]
+            zs = [float(p[2]) for p in wpts]
+            total_v += (max(xs) - min(xs)) * (max(ys) - min(ys)) * (max(zs) - min(zs))
+        return total_v
+
+    for theme, seed in (("hospital_clinic", 23001), ("office_lab", 23002)):
+        spec = _quick_building(theme, num_floors=2, seed=seed)
+        # Prefer a non-convex room if present on F0 (exercises concave inward normal & camera selection!)
+        f0_rooms = [r for r in spec.structure.rooms if r.floor_index == 0 and r.room_type not in ("corridor", "stairwell")]
+        target_rm = next((r for r in f0_rooms if len(outline(r)) > 4), f0_rooms[0])
+
+        bm = BranchManager(spec, tmp_path / f"r3_{theme}", registry=AssetRegistry([]))
+        _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=seed)
+        eq_spec, b_eq = bm.fork_branch("earthquake", disaster="earthquake", severity=0.78, target_room_id=target_rm.room_id, seed=seed)
+
+        # R3-02: Recorded wall breach removed_volume_m3 MUST match real USD wall volume delta!
+        cm = json.loads((Path(b_eq.branch_dir) / "causal_damage_manifest.json").read_text(encoding="utf-8"))
+        breaches = [sc for sc in cm.get("structural_changes", []) if sc.get("kind") == "wall_breach"]
+        assert len(breaches) >= 1
+        rec_vol = sum(float(b["removed_volume_m3"]) for b in breaches)
+        usd_delta_vol = _usd_wall_volume(Path(b_norm.branch_dir)) - _usd_wall_volume(Path(b_eq.branch_dir))
+        assert abs(rec_vol - usd_delta_vol) <= 0.015, (
+            f"{theme}: recorded breach vol {rec_vol:.4f} != USD wall vol delta {usd_delta_vol:.4f}"
+        )
+
+        # R3-03: Every wall_rubble prop MUST lie strictly inside target room's true 2D polygon!
+        t_rm_after = next(r for r in eq_spec.structure.rooms if r.room_id == target_rm.room_id)
+        t_poly = outline(t_rm_after)
+        rubble_props = [p for p in eq_spec.props if p.prop_id.startswith("wall_rubble_")]
+        assert len(rubble_props) >= 1
+        for rp in rubble_props:
+            assert rp.pose_xyz_yaw is not None
+            rx, ry = float(rp.pose_xyz_yaw[0]), float(rp.pose_xyz_yaw[1])
+            assert contains(t_poly, rx, ry), f"{theme}: {rp.prop_id} at ({rx},{ry}) landed OUTSIDE {target_rm.room_id}!"
+
+        # R3-03: Breached interior wall MUST wire a direct smoke diffusion edge in SpatialFieldEngine!
+        nb_id = breaches[0].get("neighbor_room_id")
+        if nb_id is not None:
+            sf = SpatialFieldEngine(eq_spec)
+            has_direct_edge = any(
+                {e["a"], e["b"]} == {target_rm.room_id, nb_id} and e["opening_id"] is None
+                for e in sf.room_edges
+            )
+            assert has_direct_edge, f"{theme}: wall breach between {target_rm.room_id} and {nb_id} missing from SpatialFieldEngine.room_edges"
+
+        # R3-01 (server script): Unobstructed camera selector MUST pass independent USD wall audit!
+        m11_script = Path(__file__).resolve().parents[1] / "scripts/server/run_m11_matrix.py"
+        if m11_script.is_file():
+            sp_m11 = importlib.util.spec_from_file_location("run_m11_cam_test", m11_script)
+            assert sp_m11 and sp_m11.loader
+            mod_m11 = importlib.util.module_from_spec(sp_m11)
+            sp_m11.loader.exec_module(mod_m11)
+            view, audit = mod_m11._select_unobstructed_room_camera(
+                target_rm, [Path(b_norm.branch_dir), Path(b_eq.branch_dir)]
+            )
+            assert audit["passed"] is True
+            assert audit["in_expected_room"] is True
+            assert audit["center_wall_hits"] == 0
+            assert audit["frustum_near_wall_hits"] == 0
+            assert audit["eye_wall_clearance_m"] >= 0.28
+            assert len(view) == 2
+
+
+# ---------------------------------------------------------------------------
+# R3-04: EQA verifier rejects deleted HDF5 datasets & tampered per-world frame lists
+# ---------------------------------------------------------------------------
+def test_r3_04_eqa_verifier_rejects_deleted_h5_fields_and_tampered_world_sources(tmp_path: Path) -> None:
+    import shutil
+    import h5py
+
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=23004)
+    l1_dir = tmp_path / "L1"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l1_dir)
+    l2_spec, _ = apply_life_traces(spec, level="lived_in", seed=23004, density_scale=0.6)
+    door_op = next(o for o in l2_spec.structure.openings if o.door_mode == "closed_pushable" and "exterior" not in o.connects)
+    src_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(l2_spec, tmp_path / "r3_04_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=23004)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=src_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=23004,
+    )
+
+    q_norm = OfflineWorldQuery(b_norm.branch_dir)
+    q_comp = OfflineWorldQuery(b_comp.branch_dir)
+    corr = q_norm.rooms_by_id["corridor_f0"]
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    eye = [round(x0 + 0.55, 3), round(y0 + 0.55, 3), round(corr.elevation_z + 1.45, 3)]
+    lookat = [round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), round(corr.elevation_z + 0.75, 3)]
+
+    frames = [
+        {
+            "timestamp_s": idx * 0.1,
+            "world_id": q_norm.spec.meta.world_id if idx < 3 else q_comp.spec.meta.world_id,
+            "branch_id": "normal" if idx < 3 else "composite",
+            "cam_pose_xyz": eye,
+            "lookat_xyz": lookat,
+            "clean_rgb": np.full((16, 16, 3), 120, dtype=np.uint8),
+            "degraded_rgb": np.full((16, 16, 3), 100, dtype=np.uint8),
+            "clean_depth": np.full((16, 16), 2.5, dtype=np.float32),
+            "degraded_depth": np.full((16, 16), 2.6, dtype=np.float32),
+            "room_id": "corridor_f0",
+            "field_sample": {},
+            "door_states": {},
+            "events": [],
+        }
+        for idx in range(6)
+    ]
+    h5_ok = tmp_path / "ok.h5"
+    export_trajectory_hdf5(frames, h5_ok)
+    eqa_path = tmp_path / "eqa.jsonl"
+    export_eqa_jsonl_dataset(
+        l1_dir=l1_dir,
+        l2_dir=b_norm.branch_dir,
+        branch_a_dir=b_norm.branch_dir,
+        branch_b_dir=b_comp.branch_dir,
+        out_jsonl=eqa_path,
+        hdf5_path=h5_ok,
+    )
+    worlds = [l1_dir, b_norm.branch_dir, b_comp.branch_dir]
+    assert verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_ok)["passed"] is True
+
+    # Tamper 1: Delete camera_lookat_xyz -> MUST FAIL
+    h5_no_look = tmp_path / "no_lookat.h5"
+    shutil.copy2(h5_ok, h5_no_look)
+    with h5py.File(h5_no_look, "r+") as hf:
+        del hf["camera_lookat_xyz"]
+    tr_no_look = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_no_look)
+    assert tr_no_look["passed"] is False and any(m.get("error") == "missing_frame_lookat_xyz" for m in tr_no_look["frame_mismatches"])
+
+    # Tamper 2: Delete world_states/branch_ids -> MUST FAIL
+    h5_no_bid = tmp_path / "no_bid.h5"
+    shutil.copy2(h5_ok, h5_no_bid)
+    with h5py.File(h5_no_bid, "r+") as hf:
+        del hf["world_states/branch_ids"]
+    tr_no_bid = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_no_bid)
+    assert tr_no_bid["passed"] is False and any(m.get("error") == "missing_frame_branch_id" for m in tr_no_bid["frame_mismatches"])
+
+    # Tamper 3: Delete entire observations group -> MUST FAIL
+    h5_no_obs = tmp_path / "no_obs.h5"
+    shutil.copy2(h5_ok, h5_no_obs)
+    with h5py.File(h5_no_obs, "r+") as hf:
+        del hf["observations"]
+    tr_no_obs = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_no_obs)
+    assert tr_no_obs["passed"] is False and tr_no_obs["frame_grounding_rate"] == 0.0
+
+    # Tamper 4: Swap normal & composite sublists inside eqa_04 evidence_sources_by_world -> MUST FAIL
+    rows = [json.loads(line) for line in eqa_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    swapped = [json.loads(json.dumps(r)) for r in rows]
+    for r in swapped:
+        if r["sample_id"] == "eqa_04_causal_attribution":
+            ev_s = r["evidence_sources_by_world"]
+            w0, w1 = q_norm.spec.meta.world_id, q_comp.spec.meta.world_id
+            ev_s[w0]["frame_indices"], ev_s[w1]["frame_indices"] = ev_s[w1]["frame_indices"], ev_s[w0]["frame_indices"]
+    swap_path = tmp_path / "eqa_swapped.jsonl"
+    swap_path.write_text("\n".join(json.dumps(r) for r in swapped) + "\n", encoding="utf-8")
+    tr_swap = verify_eqa_evidence_traceability(swap_path, worlds, hdf5_path=h5_ok)
+    assert tr_swap["passed"] is False and any(m.get("error") == "evidence_source_world_frame_mismatch" for m in tr_swap["frame_mismatches"])
+
+    # Tamper 5: Inject out-of-range frame index 9999 into evidence_sources_by_world -> MUST FAIL
+    oob_rows = [json.loads(json.dumps(r)) for r in rows]
+    for r in oob_rows:
+        if r["sample_id"] == "eqa_04_causal_attribution":
+            r["evidence_sources_by_world"][q_comp.spec.meta.world_id]["frame_indices"] = [9999]
+    oob_path = tmp_path / "eqa_oob_src.jsonl"
+    oob_path.write_text("\n".join(json.dumps(r) for r in oob_rows) + "\n", encoding="utf-8")
+    tr_oob = verify_eqa_evidence_traceability(oob_path, worlds, hdf5_path=h5_ok)
+    assert tr_oob["passed"] is False and any(m.get("error") == "evidence_source_invalid_frame_index" for m in tr_oob["frame_mismatches"])
+
+
+# ---------------------------------------------------------------------------
+# R3-05, R3-06, R3-08: Source-room 0 door edge, Adapter water parity, User-file overwrite guard
+# ---------------------------------------------------------------------------
+def test_r3_05_06_08_source_room_zero_door_edge_adapter_water_parity_and_user_file_guard(tmp_path: Path) -> None:
+    from sillage.runtime.isaac_adapter import IsaacLabWorldAdapter
+
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=23005)
+    door_op = next(
+        o for o in spec.structure.openings
+        if "corridor_f0" in o.connects and "exterior" not in o.connects and o.door_mode == "closed_pushable"
+    )
+    src_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(spec, tmp_path / "r3_05_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=23005)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=src_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=23005,
+    )
+
+    # R3-05: Fire source room (pinned by source floor) MUST NOT have a door_angle smoke edge,
+    #        while downstream corridor_f0 (whose smoke genuinely increases) MUST have one!
+    diff = diff_branches(b_norm.branch_dir, b_comp.branch_dir)
+    src_door_smoke = [
+        e for e in diff["causal_attribution_edges"]
+        if e["effect_type"] == "field:smoke_density" and e["target"] == src_rm and "door_angle" in e["cause"]
+    ]
+    corr_door_smoke = [
+        e for e in diff["causal_attribution_edges"]
+        if e["effect_type"] == "field:smoke_density" and e["target"] == "corridor_f0" and "door_angle" in e["cause"]
+    ]
+    assert src_door_smoke == [], f"Source room {src_rm} got spurious door_angle smoke edge: {src_door_smoke}"
+    assert len(corr_door_smoke) >= 1, "Downstream corridor_f0 missing real door_angle smoke edge"
+
+    # R3-06: IsaacLabWorldAdapter.get_observations() MUST report identical floor water_depth_m
+    #        in surface_and_water and rgbd_dual_channel even at standing camera height z=1.55m!
+    _, b_flood = bm.fork_branch("flood", disaster="flood", severity=0.85, target_room_id=src_rm, seed=23005)
+    adapter = IsaacLabWorldAdapter(b_flood.branch_dir, stage_only=True)
+    adapter.reset()
+    rm_obj = next(r for r in adapter.env.spec.structure.rooms if r.room_id == src_rm)
+    (fx0, fy0), (fx1, fy1) = rm_obj.bounds_xy
+    cx, cy = 0.5 * (fx0 + fx1), 0.5 * (fy0 + fy1)
+    rgb = np.full((32, 32, 3), 165, dtype=np.uint8)
+    depth = np.full((32, 32), 2.8, dtype=np.float32)
+
+    obs_stand = adapter.get_observations(query_xyz=(cx, cy, rm_obj.elevation_z + 1.55), rgb=rgb, depth=depth)
+    wd_surf = obs_stand["surface_and_water"]["water_depth_m"]
+    wd_rgbd = obs_stand["rgbd_dual_channel"]["water_depth_m"]
+    assert wd_surf >= 0.03 and wd_surf == wd_rgbd, f"Water depth mismatch: surface={wd_surf} vs rgbd={wd_rgbd}"
+    assert obs_stand["surface_and_water"]["camera_submerged"] is False
+
+    obs_low = adapter.get_observations(query_xyz=(cx, cy, rm_obj.elevation_z + 0.02), rgb=rgb, depth=depth)
+    assert obs_low["surface_and_water"]["water_depth_m"] == wd_surf
+    assert obs_low["surface_and_water"]["camera_submerged"] is True
+    adapter.close()
+
+    # R3-08: Managed branch with extra user file notes.txt MUST reject overwrite=True unless force_clean=True!
+    notes = Path(b_norm.branch_dir) / "notes.txt"
+    notes.write_text("user experiment notes", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="notes.txt"):
+        bm.fork_branch("normal", disaster="normal", severity=0.0, seed=23005, overwrite=True)
+    assert notes.is_file() and notes.read_text(encoding="utf-8") == "user experiment notes"
+    bm.fork_branch("normal", disaster="normal", severity=0.0, seed=23005, overwrite=True, force_clean=True)
+    assert not notes.exists()

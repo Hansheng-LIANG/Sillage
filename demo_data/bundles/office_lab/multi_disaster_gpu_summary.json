@@ -8,6 +8,16 @@
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
+      "camera_audit": {
+        "camera_room_id": "f0_s1_open_office",
+        "expected_room_id": "f0_s1_open_office",
+        "in_expected_room": true,
+        "eye_wall_clearance_m": 1.48,
+        "center_wall_hits": 0,
+        "frustum_near_wall_hits": 0,
+        "passed": true,
+        "rgb_std": 52.92
+      },
       "degradation_metrics": null,
       "void_count": null,
       "void_penetrations": null,
@@ -19,8 +29,18 @@
       "dynamic_bodies": 62,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
+      "camera_audit": {
+        "camera_room_id": "f0_s1_open_office",
+        "expected_room_id": "f0_s1_open_office",
+        "in_expected_room": true,
+        "eye_wall_clearance_m": 1.48,
+        "center_wall_hits": 0,
+        "frustum_near_wall_hits": 0,
+        "passed": true,
+        "rgb_std": 58.15
+      },
       "degradation_metrics": null,
-      "void_count": 14,
+      "void_count": 12,
       "void_penetrations": 0,
       "passed": true
     },
@@ -30,12 +50,23 @@
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
+      "camera_audit": {
+        "camera_room_id": "f0_s1_open_office",
+        "expected_room_id": "f0_s1_open_office",
+        "in_expected_room": true,
+        "eye_wall_clearance_m": 1.48,
+        "center_wall_hits": 0,
+        "frustum_near_wall_hits": 0,
+        "passed": true,
+        "rgb_std": 58.25
+      },
       "degradation_metrics": {
-        "smoke_density": 0.6676,
-        "light_factor": 1.0,
-        "mean_transmittance": 0.7468,
-        "depth_dropout_ratio": 0.0302,
-        "water_depth_m": 0.0
+        "smoke_density": 1.106,
+        "light_factor": 0.089,
+        "mean_transmittance": 0.2131,
+        "depth_dropout_ratio": 0.321,
+        "water_depth_m": 0.0,
+        "camera_room_id": "f0_s1_open_office"
       },
       "void_count": null,
       "void_penetrations": null,
@@ -47,13 +78,24 @@
       "dynamic_bodies": 29,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
+      "camera_audit": {
+        "camera_room_id": "f0_s1_open_office",
+        "expected_room_id": "f0_s1_open_office",
+        "in_expected_room": true,
+        "eye_wall_clearance_m": 1.48,
+        "center_wall_hits": 0,
+        "frustum_near_wall_hits": 0,
+        "passed": true,
+        "rgb_std": 69.11
+      },
       "degradation_metrics": {
         "smoke_density": 0.0,
         "light_factor": 1.0,
         "mean_transmittance": 1.0,
         "depth_dropout_ratio": 0.0,
-        "water_reflection_ratio": 0.0939,
-        "water_depth_m": 0.059
+        "water_reflection_ratio": 0.094,
+        "water_depth_m": 0.05896,
+        "camera_room_id": "f0_s1_open_office"
       },
       "void_count": null,
       "void_penetrations": null,
@@ -65,14 +107,25 @@
       "dynamic_bodies": 62,
       "settle_drift_mm": 0.0,
       "oob_count": 0,
-      "degradation_metrics": {
-        "smoke_density": 0.6573,
-        "light_factor": 1.0,
-        "mean_transmittance": 0.7498,
-        "depth_dropout_ratio": 0.0288,
-        "water_depth_m": 0.0
+      "camera_audit": {
+        "camera_room_id": "f0_s1_open_office",
+        "expected_room_id": "f0_s1_open_office",
+        "in_expected_room": true,
+        "eye_wall_clearance_m": 1.48,
+        "center_wall_hits": 0,
+        "frustum_near_wall_hits": 0,
+        "passed": true,
+        "rgb_std": 42.44
       },
-      "void_count": 14,
+      "degradation_metrics": {
+        "smoke_density": 1.09,
+        "light_factor": 0.092,
+        "mean_transmittance": 0.2176,
+        "depth_dropout_ratio": 0.3171,
+        "water_depth_m": 0.0,
+        "camera_room_id": "f0_s1_open_office"
+      },
+      "void_count": 12,
       "void_penetrations": 0,
       "passed": true
     }

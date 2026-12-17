@@ -946,30 +946,121 @@ def diff_loaded_branches(
                 field_event_ids[key].append(lbl)
 
     from sillage.runtime.disturbances.spatial_fields import door_conductance
+    from sillage.worldgen.damage.operators.fire_smoke import compute_room_smoke_propagation
+    from sillage.worldgen.damage.operators.flood_water import _room_area_m2, solve_flood_water_depths
 
     door_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "door_angle"]
-    # Filter door interventions to those that actually change physical airflow/water conductance
-    # (prevents no-op open 0° -> open 75° interventions from generating spurious field causal edges).
-    smoke_effective_door_ivs: list[dict[str, Any]] = []
-    flood_effective_door_ivs: list[tuple[dict[str, Any], int | None]] = []
+    # Filter door interventions to those that actually change physical airflow/water conductance AND
+    # compute per-room counterfactual marginal deltas via fast in-memory ODE/flood solves so rooms
+    # whose field value is unchanged by the door (e.g. pinned fire source rooms) get ZERO spurious door edges.
+    smoke_door_rooms_by_label: dict[str, set[str]] = {}
+    flood_door_rooms_by_label: dict[str, set[str]] = {}
+
+    def _spec_with_single_door(spec_src: Any, opening_id: str, door_mode: str, angle_deg: float) -> Any:
+        sp = spec_src.model_copy(deep=True)
+        for op in sp.structure.openings:
+            if op.opening_id == opening_id:
+                op.door_mode = door_mode
+                op.initial_angle_deg = float(angle_deg)
+                break
+        return sp
+
+    smoke_src_fields_ref = [f for f in q_b.spec.disturbances.spatial_fields if f.channel == "smoke_diffusion"]
+    smoke_ref_spec = q_b.spec
+    smoke_alt_doors = doors_a
+    if not smoke_src_fields_ref:
+        smoke_src_fields_ref = [f for f in q_a.spec.disturbances.spatial_fields if f.channel == "smoke_diffusion"]
+        smoke_ref_spec = q_a.spec
+        smoke_alt_doors = doors_b
+
+    flood_src_specs: list[tuple[str, float, float]] = []
+    flood_ref_spec = q_b.spec
+    flood_alt_doors = doors_a
+    seen_fsrc: set[str] = set()
+    for sp_cand, alt_d, cm_cand in (
+        (q_b.spec, doors_a, q_b.causal_manifest),
+        (q_a.spec, doors_b, q_a.causal_manifest),
+    ):
+        for f in sp_cand.disturbances.spatial_fields:
+            if f.channel == "flood_water":
+                srid = str(f.params.get("source_room_id") or "")
+                if srid and srid not in seen_fsrc and srid in {r.room_id for r in sp_cand.structure.rooms}:
+                    seen_fsrc.add(srid)
+                    vol = float(f.params.get("total_water_volume_m3", 0.0))
+                    thr = float(f.params.get("threshold_height_m", 0.035))
+                    if vol > 0.0:
+                        flood_src_specs.append((srid, vol, thr))
+        if not flood_src_specs and cm_cand:
+            for ev in cm_cand.get("events", []):
+                if ev.get("kind") == "flood_water":
+                    srid = str(ev.get("target_room_id") or "")
+                    rm_obj = next((r for r in sp_cand.structure.rooms if r.room_id == srid), None)
+                    if rm_obj is not None and srid not in seen_fsrc:
+                        seen_fsrc.add(srid)
+                        inten = max(0.1, min(1.0, float(ev.get("intensity", 0.75))))
+                        vol = float((ev.get("params") or {}).get("water_volume_m3", round(_room_area_m2(rm_obj, sp_cand) * (0.09 + 0.34 * inten), 3)))
+                        thr = float((ev.get("params") or {}).get("threshold_height_m", 0.035))
+                        flood_src_specs.append((srid, vol, thr))
+        if flood_src_specs:
+            flood_ref_spec = sp_cand
+            flood_alt_doors = alt_d
+            break
+
     for iv in door_ivs:
         oid = str(iv.get("opening_id") or "")
         da = doors_a.get(oid)
         db = doors_b.get(oid)
         if not da or not db:
             continue
+        lbl = _iv_label(iv)
         cond_a = door_conductance(da[1], da[0])
         cond_b = door_conductance(db[1], db[0])
         if abs(cond_b - cond_a) > 1e-4:
-            smoke_effective_door_ivs.append(iv)
+            if smoke_src_fields_ref:
+                alt_d = smoke_alt_doors.get(oid)
+                if alt_d is not None:
+                    alt_spec = _spec_with_single_door(smoke_ref_spec, oid, alt_d[0], alt_d[1])
+                    changed_rids: set[str] = set()
+                    for sf in smoke_src_fields_ref:
+                        srid = sf.host_unit_id
+                        sdens = float(sf.params.get("source_density", 0.90))
+                        inten = float(sf.params.get("intensity", 0.75))
+                        dur = float(sf.params.get("diffusion_duration_s", 35.0 + 35.0 * inten))
+                        s_ref = compute_room_smoke_propagation(smoke_ref_spec, srid, source_density=sdens, duration_s=dur)
+                        s_alt = compute_room_smoke_propagation(alt_spec, srid, source_density=sdens, duration_s=dur)
+                        for rid in set(s_ref) | set(s_alt):
+                            if abs(float(s_ref.get(rid, 0.0)) - float(s_alt.get(rid, 0.0))) > 1e-3:
+                                changed_rids.add(rid)
+                    if changed_rids:
+                        smoke_door_rooms_by_label.setdefault(lbl, set()).update(changed_rids)
+            else:
+                smoke_door_rooms_by_label.setdefault(lbl, set()).update(all_rooms)
+
         open_a = da[0] in ("none", "open") or abs(float(da[1])) > 12.0
         open_b = db[0] in ("none", "open") or abs(float(db[1])) > 12.0
         if open_a != open_b:
-            d_floor = next(
-                (q_b.rooms_by_id[cid].floor_index for cid in db[2] if cid in q_b.rooms_by_id),
-                None,
-            )
-            flood_effective_door_ivs.append((iv, d_floor))
+            if flood_src_specs:
+                alt_d = flood_alt_doors.get(oid)
+                if alt_d is not None:
+                    alt_spec = _spec_with_single_door(flood_ref_spec, oid, alt_d[0], alt_d[1])
+                    changed_frids: set[str] = set()
+                    for srid, vol, thr in flood_src_specs:
+                        d_ref = solve_flood_water_depths(flood_ref_spec, srid, total_water_volume_m3=vol, threshold_height_m=thr)["room_depths_m"]
+                        d_alt = solve_flood_water_depths(alt_spec, srid, total_water_volume_m3=vol, threshold_height_m=thr)["room_depths_m"]
+                        for rid in set(d_ref) | set(d_alt):
+                            if abs(float(d_ref.get(rid, 0.0)) - float(d_alt.get(rid, 0.0))) > 1e-4:
+                                changed_frids.add(rid)
+                    if changed_frids:
+                        flood_door_rooms_by_label.setdefault(lbl, set()).update(changed_frids)
+            else:
+                d_floor = next(
+                    (q_b.rooms_by_id[cid].floor_index for cid in db[2] if cid in q_b.rooms_by_id),
+                    None,
+                )
+                for rid in all_rooms:
+                    rm_fl = q_b.rooms_by_id[rid].floor_index if rid in q_b.rooms_by_id else None
+                    if d_floor is None or rm_fl is None or d_floor == rm_fl:
+                        flood_door_rooms_by_label.setdefault(lbl, set()).add(rid)
 
     outage_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "power_elevator_outage"]
     time_ivs = [iv for iv in diff_ivs_b + diff_ivs_a if iv.get("kind") == "trigger_time"]
@@ -999,14 +1090,15 @@ def diff_loaded_branches(
                 {"cause": cause, "effect_type": "door_state", "target": dd["opening_id"], "delta": dd}
             )
 
-    # 2. Room spatial field deltas (attributed strictly by physical channel & effective conductance!)
+    # 2. Room spatial field deltas (attributed strictly by physical channel & per-room marginal effect!)
     for rid, fd in sorted(field_deltas.items()):
-        rm_fl = q_b.rooms_by_id[rid].floor_index if rid in q_b.rooms_by_id else None
         for ch, vals in fd.items():
             causes_for_ch: list[str] = []
             if ch == "smoke_density":
                 causes_for_ch.extend(field_event_ids.get((rid, "smoke_diffusion"), []) or fire_labels)
-                causes_for_ch.extend(_iv_label(iv) for iv in smoke_effective_door_ivs)
+                for lbl, eff_rids in smoke_door_rooms_by_label.items():
+                    if rid in eff_rids:
+                        causes_for_ch.append(lbl)
                 causes_for_ch.extend(_iv_label(iv) for iv in time_ivs)
             elif ch in ("power_outage", "light_factor", "flicker"):
                 causes_for_ch.extend(outage_labels)
@@ -1019,9 +1111,9 @@ def diff_loaded_branches(
                     or field_event_ids.get((rid, "surface_friction"), [])
                     or flood_labels
                 )
-                for iv, d_fl in flood_effective_door_ivs:
-                    if d_fl is None or rm_fl is None or d_fl == rm_fl:
-                        causes_for_ch.append(_iv_label(iv))
+                for lbl, eff_rids in flood_door_rooms_by_label.items():
+                    if rid in eff_rids:
+                        causes_for_ch.append(lbl)
             else:
                 causes_for_ch.extend(custom_labels)
             dedup = list(dict.fromkeys(causes_for_ch)) or ["unattributed_branch_diff"]

@@ -803,8 +803,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.345,
-        9.866,
+        4.245,
+        6.912,
         0.3275
       ],
       "provenance": {
@@ -821,8 +821,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.103,
-        9.628,
+        5.025,
+        7.142,
         0.7175
       ],
       "provenance": {
@@ -839,8 +839,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.17,
-        9.532,
+        4.065,
+        7.235,
         1.0515
       ],
       "provenance": {
@@ -857,8 +857,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.334,
-        9.236,
+        5.263,
+        7.522,
         1.451
       ],
       "provenance": {
@@ -875,8 +875,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.282,
-        9.077,
+        5.209,
+        7.677,
         0.305
       ],
       "provenance": {
@@ -893,8 +893,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.497,
-        9.21,
+        4.401,
+        7.548,
         0.6915
       ],
       "provenance": {
@@ -911,8 +911,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.239,
-        9.241,
+        5.165,
+        7.517,
         1.12
       ],
       "provenance": {
@@ -929,8 +929,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.091,
-        9.932,
+        5.013,
+        6.848,
         1.4795
       ],
       "provenance": {
@@ -947,8 +947,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.561,
-        8.988,
+        4.467,
+        7.763,
         0.3735
       ],
       "provenance": {
@@ -965,8 +965,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.944,
-        9.218,
+        4.861,
+        7.54,
         0.667
       ],
       "provenance": {
@@ -983,8 +983,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.648,
-        9.822,
+        4.556,
+        6.954,
         1.068
       ],
       "provenance": {
@@ -1001,8 +1001,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.686,
-        9.23,
+        4.595,
+        7.528,
         1.473
       ],
       "provenance": {
@@ -1019,8 +1019,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.826,
-        9.758,
+        4.74,
+        7.016,
         0.347
       ],
       "provenance": {
@@ -1037,8 +1037,8 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.491,
-        9.681,
+        4.395,
+        7.091,
         0.693
       ],
       "provenance": {
@@ -1799,8 +1799,8 @@
   "void_deltas_by_floor": {
     "floor_0": {
       "a": 0,
-      "b": 19,
-      "delta": 19
+      "b": 17,
+      "delta": 17
     },
     "floor_1": {
       "a": 0,
@@ -1818,16 +1818,16 @@
         "blocked": 786
       },
       "after_tiers": {
-        "clear": 6821,
-        "step_over": 731,
-        "low_clearance": 23,
-        "pushable_block": 647,
+        "clear": 6806,
+        "step_over": 728,
+        "low_clearance": 19,
+        "pushable_block": 669,
         "blocked": 798
       },
-      "delta_clear_cells": -55,
-      "new_step_over_cells": 5,
-      "new_low_clearance_cells": 23,
-      "new_pushable_block_cells": 15,
+      "delta_clear_cells": -70,
+      "new_step_over_cells": 2,
+      "new_low_clearance_cells": 19,
+      "new_pushable_block_cells": 37,
       "new_blocked_cells": 12
     },
     "floor_1": {

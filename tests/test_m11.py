@@ -321,7 +321,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     )
     _, b_quake_high = bm.fork_branch(
         "b_quake_high", disaster="normal", severity=0.0, seed=11601,
-        interventions=[InterventionSpec(kind="disaster_kind_severity", room_id=src_f0, params={"preset_or_ops": "earthquake", "severity": 0.90})],
+        interventions=[InterventionSpec(kind="disaster_kind_severity", room_id=src_f0, params={"preset_or_ops": "earthquake", "severity": 0.85})],
     )
 
     # 5) trigger_time pairs (same open door; t=86s vs t=76s -> 4s vs 14s diffusion, keeping closed F1 rooms untouched)
@@ -489,7 +489,8 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     assert d_qlh["changed_object_count"] >= 1
     pairs_passed += 1
 
-    # Pair 14: disaster_kind_severity (single-variable disaster-kind switch: earthquake vs flood, BOTH closed door at 0°)
+    # Pair 14: disaster_kind_severity (strict single-variable disaster-kind switch: earthquake 0.85 vs flood 0.85, BOTH closed door at 0°)
+    assert b_quake_high.severity == b_flood_door_closed.severity == 0.85
     iso_qf = verify_counterfactual_isolation(
         b_quake_high.branch_dir,
         b_flood_door_closed.branch_dir,
@@ -498,7 +499,7 @@ def test_m11_sixteen_counterfactual_pairs_and_strict_isolation(tmp_path: Path):
     d_qf = iso_qf["diff"]
     assert iso_qf["isolation_passed"] and iso_qf["has_negative_control_rooms"], f"Quake vs flood leaked: {iso_qf}"
     assert f1_iso_room in d_qf["unaffected_rooms"]
-    assert d_qf["door_deltas"] == []  # Single-variable guarantee: door state held identical!
+    assert d_qf["door_deltas"] == []  # Single-variable guarantee: door state & severity held identical!
     assert d_qf["field_deltas_by_room"][src_f0]["water_depth_m"]["delta"] > 0.05
     pairs_passed += 1
 

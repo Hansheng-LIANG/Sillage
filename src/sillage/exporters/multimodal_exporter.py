@@ -142,6 +142,7 @@ def _load_frame_records(
     *,
     frames: list[dict[str, Any]] | None = None,
     hdf5_path: str | Path | None = None,
+    validate_schema: bool = False,
 ) -> list[dict[str, Any]]:
     """Extract lightweight per-frame world/branch/room/camera metadata from memory or HDF5."""
     if frames is not None:
@@ -164,14 +165,33 @@ def _load_frame_records(
         if not h5p.is_file():
             raise FileNotFoundError(f"Trajectory HDF5 not found: {h5p}")
         with h5py.File(h5p, "r") as hf:
+            if "timestamps_s" not in hf or "camera_poses_xyz" not in hf or "world_states" not in hf:
+                raise ValueError(f"Trajectory HDF5 missing core datasets/groups: {h5p}")
             n = int(hf.attrs.get("num_frames", len(hf["timestamps_s"])))
             poses = hf["camera_poses_xyz"][:]
-            lookats = hf["camera_lookat_xyz"][:] if "camera_lookat_xyz" in hf else None
             ts = hf["timestamps_s"][:]
+            if len(poses) != n or len(ts) != n:
+                raise ValueError(f"Trajectory HDF5 length mismatch: num_frames={n}, poses={len(poses)}, ts={len(ts)}")
+            if validate_schema:
+                if "observations" not in hf:
+                    raise ValueError(f"Trajectory HDF5 missing 'observations' group: {h5p}")
+                obs_g = hf["observations"]
+                for req_ds in ("clean_rgb", "clean_depth"):
+                    if req_ds not in obs_g:
+                        raise ValueError(f"Trajectory HDF5 missing 'observations/{req_ds}': {h5p}")
+                    if len(obs_g[req_ds]) != n:
+                        raise ValueError(
+                            f"Trajectory HDF5 'observations/{req_ds}' length {len(obs_g[req_ds])} != num_frames {n}"
+                        )
+            lookats = hf["camera_lookat_xyz"][:] if "camera_lookat_xyz" in hf else None
+            if lookats is not None and len(lookats) != n:
+                raise ValueError(f"Trajectory HDF5 camera_lookat_xyz length {len(lookats)} != num_frames {n}")
             ws = hf["world_states"]
             wids = ws["world_ids"].asstr()[:] if "world_ids" in ws else [""] * n
             bids = ws["branch_ids"].asstr()[:] if "branch_ids" in ws else [""] * n
             rids = ws["room_ids"].asstr()[:] if "room_ids" in ws else [""] * n
+            if len(wids) != n or len(bids) != n or len(rids) != n:
+                raise ValueError(f"Trajectory HDF5 world_states length mismatch vs num_frames={n}")
             return [
                 {
                     "index": idx,
@@ -503,8 +523,8 @@ def verify_eqa_evidence_traceability(
     trajectory_load_failed = False
     if frames is not None or hdf5_path is not None:
         try:
-            frame_records = _load_frame_records(frames=frames, hdf5_path=hdf5_path)
-        except FileNotFoundError as exc:
+            frame_records = _load_frame_records(frames=frames, hdf5_path=hdf5_path, validate_schema=True)
+        except (FileNotFoundError, ValueError, KeyError, OSError) as exc:
             trajectory_load_failed = True
             frame_mismatches.append({"sample_id": "__trajectory__", "error": str(exc)})
     has_trajectory_input = (frames is not None or hdf5_path is not None) and not trajectory_load_failed
@@ -588,11 +608,17 @@ def verify_eqa_evidence_traceability(
                             )
                             sample_frame_ok = False
                         exp_bid = branch_by_world.get(fwid)
-                        if exp_bid and fr["branch_id"] and fr["branch_id"] != exp_bid:
-                            frame_mismatches.append(
-                                {"sample_id": sid, "frame_index": fi_i, "frame_branch_id": fr["branch_id"], "expected_branch_id": exp_bid}
-                            )
-                            sample_frame_ok = False
+                        if exp_bid:
+                            if not fr["branch_id"]:
+                                frame_mismatches.append(
+                                    {"sample_id": sid, "frame_index": fi_i, "error": "missing_frame_branch_id", "expected_branch_id": exp_bid}
+                                )
+                                sample_frame_ok = False
+                            elif fr["branch_id"] != exp_bid:
+                                frame_mismatches.append(
+                                    {"sample_id": sid, "frame_index": fi_i, "frame_branch_id": fr["branch_id"], "expected_branch_id": exp_bid}
+                                )
+                                sample_frame_ok = False
                     if vis_cam is not None:
                         d_cam = math.dist(fr["cam_pose_xyz"], [float(v) for v in vis_cam])
                         if d_cam > viewpoint_tol_m:
@@ -600,28 +626,111 @@ def verify_eqa_evidence_traceability(
                                 {"sample_id": sid, "frame_index": fi_i, "viewpoint_error_m": round(d_cam, 4), "frame_pose": fr["cam_pose_xyz"], "question_pose": vis_cam}
                             )
                             sample_frame_ok = False
-                        if vis_lookat is not None and fr["lookat_xyz"] is not None:
-                            ang_deg = _view_angle_deg(
-                                fr["cam_pose_xyz"],
-                                fr["lookat_xyz"],
-                                [float(v) for v in vis_cam],
-                                [float(v) for v in vis_lookat],
-                            )
-                            if ang_deg > view_angle_tol_deg:
+                        if vis_lookat is not None:
+                            if fr["lookat_xyz"] is None:
                                 frame_mismatches.append(
-                                    {"sample_id": sid, "frame_index": fi_i, "view_angle_error_deg": ang_deg, "frame_lookat": fr["lookat_xyz"], "question_lookat": vis_lookat}
+                                    {"sample_id": sid, "frame_index": fi_i, "error": "missing_frame_lookat_xyz"}
                                 )
                                 sample_frame_ok = False
+                            else:
+                                ang_deg = _view_angle_deg(
+                                    fr["cam_pose_xyz"],
+                                    fr["lookat_xyz"],
+                                    [float(v) for v in vis_cam],
+                                    [float(v) for v in vis_lookat],
+                                )
+                                if ang_deg > view_angle_tol_deg:
+                                    frame_mismatches.append(
+                                        {"sample_id": sid, "frame_index": fi_i, "view_angle_error_deg": ang_deg, "frame_lookat": fr["lookat_xyz"], "question_lookat": vis_lookat}
+                                    )
+                                    sample_frame_ok = False
 
             ev_sources = row.get("evidence_sources_by_world")
             if has_trajectory_input and isinstance(ev_sources, dict):
+                declared_union: set[int] = set()
+                top_set = {int(x) for x in fidxs}
                 for swid, sinfo in ev_sources.items():
-                    if isinstance(sinfo, dict) and sinfo.get("mode") == "trajectory_frames":
-                        if swid not in covered_frame_worlds:
+                    if str(swid) not in row_wids:
+                        frame_mismatches.append(
+                            {"sample_id": sid, "error": "evidence_source_unknown_world_id", "world_id": swid}
+                        )
+                        sample_frame_ok = False
+                        continue
+                    if not isinstance(sinfo, dict):
+                        frame_mismatches.append(
+                            {"sample_id": sid, "error": "invalid_evidence_source_entry", "world_id": swid}
+                        )
+                        sample_frame_ok = False
+                        continue
+                    smode = sinfo.get("mode")
+                    sub_fidxs = sinfo.get("frame_indices")
+                    if not isinstance(sub_fidxs, list):
+                        frame_mismatches.append(
+                            {"sample_id": sid, "error": "invalid_evidence_source_frame_indices", "world_id": swid}
+                        )
+                        sample_frame_ok = False
+                        continue
+                    if smode == "trajectory_frames":
+                        if not sub_fidxs:
                             frame_mismatches.append(
-                                {"sample_id": sid, "error": "declared_trajectory_world_uncovered", "world_id": swid}
+                                {"sample_id": sid, "error": "declared_trajectory_world_empty_frames", "world_id": swid}
                             )
                             sample_frame_ok = False
+                        for sfi_raw in sub_fidxs:
+                            sfi = int(sfi_raw)
+                            declared_union.add(sfi)
+                            if not (0 <= sfi < len(frame_records)):
+                                frame_mismatches.append(
+                                    {"sample_id": sid, "error": "evidence_source_invalid_frame_index", "world_id": swid, "frame_index": sfi}
+                                )
+                                sample_frame_ok = False
+                                continue
+                            sfr = frame_records[sfi]
+                            if sfr["world_id"] != str(swid):
+                                frame_mismatches.append(
+                                    {
+                                        "sample_id": sid,
+                                        "error": "evidence_source_world_frame_mismatch",
+                                        "declared_world_id": swid,
+                                        "frame_index": sfi,
+                                        "actual_frame_world_id": sfr["world_id"],
+                                    }
+                                )
+                                sample_frame_ok = False
+                            exp_sbid = branch_by_world.get(str(swid))
+                            if exp_sbid and sfr["branch_id"] != exp_sbid:
+                                frame_mismatches.append(
+                                    {
+                                        "sample_id": sid,
+                                        "error": "evidence_source_branch_mismatch",
+                                        "declared_world_id": swid,
+                                        "frame_index": sfi,
+                                        "frame_branch_id": sfr["branch_id"],
+                                        "expected_branch_id": exp_sbid,
+                                    }
+                                )
+                                sample_frame_ok = False
+                    elif smode == "world_snapshot":
+                        if sub_fidxs:
+                            frame_mismatches.append(
+                                {"sample_id": sid, "error": "world_snapshot_has_frame_indices", "world_id": swid, "frame_indices": sub_fidxs}
+                            )
+                            sample_frame_ok = False
+                    else:
+                        frame_mismatches.append(
+                            {"sample_id": sid, "error": "unknown_evidence_source_mode", "world_id": swid, "mode": smode}
+                        )
+                        sample_frame_ok = False
+                if declared_union != top_set:
+                    frame_mismatches.append(
+                        {
+                            "sample_id": sid,
+                            "error": "evidence_source_frame_union_mismatch",
+                            "declared_union": sorted(declared_union),
+                            "top_level_frame_indices": sorted(top_set),
+                        }
+                    )
+                    sample_frame_ok = False
 
             if has_trajectory_input and ev_mode == "trajectory_grounded" and len(row_wids) > 1:
                 uncovered = [w for w in row_wids if w not in covered_frame_worlds]
@@ -633,6 +742,19 @@ def verify_eqa_evidence_traceability(
 
             if sample_frame_ok:
                 frame_matched_samples += 1
+        else:
+            ev_sources = row.get("evidence_sources_by_world")
+            if isinstance(ev_sources, dict):
+                for swid, sinfo in ev_sources.items():
+                    if isinstance(sinfo, dict) and (sinfo.get("mode") != "world_snapshot" or sinfo.get("frame_indices")):
+                        frame_mismatches.append(
+                            {
+                                "sample_id": sid,
+                                "error": "snapshot_row_has_nonempty_evidence_source_frames",
+                                "world_id": swid,
+                                "entry": sinfo,
+                            }
+                        )
 
     missing_task_types = sorted(set(EQA_TASK_TYPES) - seen_task_types)
     bad_entity_sids = {m["sample_id"] for m in missing_refs}

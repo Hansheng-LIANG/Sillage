@@ -21,7 +21,9 @@ from sillage.specs.world_spec import (
     SpatialFieldSpec,
     WorldSpec,
 )
-from sillage.worldgen.compiler.geometry import spans
+from sillage.specs.structure import contains, rectangles
+from sillage.worldgen.compiler.geometry import outline, spans, wall_segments
+from sillage.worldgen.compiler.primitives import WALL_THICKNESS
 from sillage.worldgen.damage.operator_base import (
     DisasterContext,
     get_disaster_operator,
@@ -78,7 +80,16 @@ class DisasterEventSpec(BaseModel):
 
 def _room_center_xyz(room: RoomSpec) -> tuple[float, float, float]:
     (x0, y0), (x1, y1) = room.bounds_xy
-    return (0.5 * (x0 + x1), 0.5 * (y0 + y1), room.elevation_z)
+    cx, cy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+    poly = outline(room)
+    if contains(poly, cx, cy):
+        return (cx, cy, room.elevation_z)
+    # Non-convex room whose bbox midpoint lies outside its polygon: use center of largest interior sub-rect.
+    sub = list(rectangles(poly))
+    if sub:
+        best = max(sub, key=lambda r: (r[1][0] - r[0][0]) * (r[1][1] - r[0][1]))
+        return (0.5 * (best[0][0] + best[1][0]), 0.5 * (best[0][1] + best[1][1]), room.elevation_z)
+    return (cx, cy, room.elevation_z)
 
 
 def _wall_material_debris(wall_mat: str) -> tuple[str, str]:
@@ -90,31 +101,132 @@ def _wall_material_debris(wall_mat: str) -> tuple[str, str]:
     return ("rubble", "plaster_rubble")
 
 
-def _pick_wall_for_breach(room: RoomSpec, all_rooms: list[RoomSpec]) -> tuple[int, float, float, float, float] | None:
-    """Find a wall span of `room` suitable for a breach; returns `(k, fixed, a, b, inward_sign)`."""
-    (rx0, ry0), (rx1, ry1) = room.bounds_xy
-    rcx, rcy = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
-    same_floor = [r for r in all_rooms if r.floor_index == room.floor_index and r.room_id != room.room_id]
-    candidates: list[tuple[float, int, float, float, float, float]] = []
+def _wall_solid_area_in_rect(
+    segs_on_plane: list[tuple[float, float, float, float]],
+    g0: float,
+    g1: float,
+    gz0: float,
+    gz1: float,
+) -> float:
+    """Compute exact solid wall area inside `[g0, g1] x [gz0, gz1]` from non-overlapping `wall_segments`."""
+    total = 0.0
+    for sx, su, sz, sh in segs_on_plane:
+        ow = min(su, g1) - max(sx, g0)
+        oh = min(sh, gz1) - max(sz, gz0)
+        if ow > 1e-6 and oh > 1e-6:
+            total += ow * oh
+    return total
+
+
+def _pick_wall_for_breach(
+    room: RoomSpec,
+    structure: Any,
+    gz0: float,
+    gz1: float,
+) -> tuple[int, float, float, float, float, str | None, float] | None:
+    """Find a solid wall breach window on `room` with exact polygon-verified inward normal.
+
+    Returns `(k, fixed, g0, g1, inward_sign, neighbor_room_id, actual_solid_area_m2)`.
+    Strictly avoids overlapping existing doors/windows whenever a solid wall run exists,
+    computes `inward` by sampling `outline(room)` directly (never bbox midpoint), and
+    identifies the true opposite-side room for horizontal smoke/airflow breach coupling.
+    """
+    room_poly = outline(room)
+    same_floor = [r for r in structure.rooms if r.floor_index == room.floor_index and r.room_id != room.room_id]
+    nb_polys = [(nb.room_id, outline(nb)) for nb in same_floor]
+
+    # Collect compiled solid wall segments on this floor indexed by plane `(k, round(f, 4))`
+    segs_by_plane: dict[tuple[int, float], list[tuple[float, float, float, float]]] = {}
+    for _owner, sk, sf, sx, su, sz, sh in wall_segments(structure):
+        if sz < gz1 - 1e-4 and sh > gz0 + 1e-4:
+            segs_by_plane.setdefault((int(sk), round(float(sf), 4)), []).append(
+                (float(sx), float(su), float(sz), float(sh))
+            )
+
+    req_h = max(0.1, gz1 - gz0)
+    # Candidate tuple: (score, k, fixed, g0, g1, inward, neighbor_room_id, solid_area_m2)
+    candidates: list[tuple[float, int, float, float, float, float, str | None, float]] = []
+
+    def _probe_sides(k: int, fixed: float, mid: float) -> tuple[float, str | None, bool] | None:
+        for eps in (0.22, 0.14):
+            p_pos = (mid, fixed + eps) if k == 0 else (fixed + eps, mid)
+            p_neg = (mid, fixed - eps) if k == 0 else (fixed - eps, mid)
+            in_pos = contains(room_poly, p_pos[0], p_pos[1])
+            in_neg = contains(room_poly, p_neg[0], p_neg[1])
+            if in_pos != in_neg:
+                inward = 1.0 if in_pos else -1.0
+                p_out = p_neg if in_pos else p_pos
+                nb_id = next((nid for nid, npoly in nb_polys if contains(npoly, p_out[0], p_out[1])), None)
+                p_deep = (
+                    (mid, fixed + inward * 0.70) if k == 0 else (fixed + inward * 0.70, mid)
+                )
+                has_deep = contains(room_poly, p_deep[0], p_deep[1])
+                return inward, nb_id, has_deep
+        return None
+
     for k, fixed, a, b in spans(room):
-        length = b - a
-        if length < 1.8:
+        span_len = b - a
+        if span_len < 0.85:
             continue
-        is_internal = any(
-            ok == k and abs(of - fixed) < 0.02 and min(b, ob) - max(a, oa) > 1.2
-            for nb in same_floor
-            for ok, of, oa, ob in spans(nb)
-        )
-        inward = (1.0 if rcy > fixed else -1.0) if k == 0 else (1.0 if rcx > fixed else -1.0)
-        # Strictly prefer interior partition walls over exterior building-shell facades so dynamic
-        # breach rubble cannot be ejected outside the building envelope into empty space.
-        score = (1000.0 if is_internal else 0.0) + length
-        candidates.append((score, k, fixed, a, b, inward))
+        plane_segs = segs_by_plane.get((int(k), round(float(fixed), 4)), [])
+        if not plane_segs:
+            continue
+
+        # Decompose span `[a, b]` into elementary strips and merge full-height solid runs
+        bps = {float(a), float(b)}
+        for sx, su, _sz, _sh in plane_segs:
+            if su > a + 1e-4 and sx < b - 1e-4:
+                bps.add(max(float(a), sx))
+                bps.add(min(float(b), su))
+        xs = sorted(bps)
+
+        solid_runs: list[tuple[float, float]] = []
+        run_s: float | None = None
+        run_e: float | None = None
+        for x0, x1 in zip(xs, xs[1:]):
+            if x1 - x0 < 1e-4:
+                continue
+            covered_h = _wall_solid_area_in_rect(plane_segs, x0, x1, gz0, gz1) / (x1 - x0)
+            if covered_h >= req_h - 0.02:
+                if run_s is None:
+                    run_s = x0
+                run_e = x1
+            else:
+                if run_s is not None and run_e is not None:
+                    solid_runs.append((run_s, run_e))
+                run_s = run_e = None
+        if run_s is not None and run_e is not None:
+            solid_runs.append((run_s, run_e))
+
+        for r0, r1 in solid_runs:
+            rlen = r1 - r0
+            if rlen < 0.65:
+                continue
+            gap_w = round(min(1.65, max(0.65, min(rlen - 0.04 if rlen > 0.75 else rlen, max(0.95, rlen * 0.65)))), 3)
+            g_mid = 0.5 * (r0 + r1)
+            g0, g1 = round(g_mid - gap_w * 0.5, 3), round(g_mid + gap_w * 0.5, 3)
+            probed = _probe_sides(k, fixed, g_mid)
+            if probed is None:
+                continue
+            inward, nb_id, has_deep = probed
+            solid_area = _wall_solid_area_in_rect(plane_segs, g0, g1, gz0, gz1)
+            if solid_area < 0.25:
+                continue
+            # Strictly prefer solid interior partition walls with deep interior landing space
+            score = (
+                (1000.0 if nb_id is not None else 0.0)
+                + (150.0 if has_deep else 0.0)
+                + (50.0 if gap_w >= 0.95 else 0.0)
+                + min(rlen, 5.0) * 10.0
+                + solid_area
+            )
+            candidates.append((score, k, fixed, g0, g1, inward, nb_id, solid_area))
+
     if not candidates:
         return None
-    candidates.sort(reverse=True)
-    _, k, fixed, a, b, inward = candidates[0]
-    return (k, fixed, a, b, inward)
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    _, k, fixed, g0, g1, inward, nb_id, solid_area = candidates[0]
+    return (k, fixed, g0, g1, inward, nb_id, solid_area)
 
 
 def _build_support_children(props: list[PropSpec]) -> dict[str, list[str]]:
@@ -148,6 +260,33 @@ def _prop_size(prop: PropSpec) -> tuple[float, float, float]:
 
 
 def _clamp_in_room(room: RoomSpec, px: float, py: float, pad: float = 0.35) -> tuple[float, float]:
+    """Clamp `(px, py)` strictly inside the true 2D room polygon `outline(room)` with inward margin."""
+    poly = outline(room)
+    if (
+        contains(poly, px, py)
+        and contains(poly, px - pad, py - pad)
+        and contains(poly, px + pad, py - pad)
+        and contains(poly, px - pad, py + pad)
+        and contains(poly, px + pad, py + pad)
+    ):
+        return (px, py)
+
+    sub = list(rectangles(poly))
+    if sub:
+        best_pt: tuple[float, float] | None = None
+        best_d2 = float("inf")
+        for (x0, y0), (x1, y1) in sub:
+            px_pad = min(pad, max(0.05, 0.45 * (x1 - x0)))
+            py_pad = min(pad, max(0.05, 0.45 * (y1 - y0)))
+            cx = max(x0 + px_pad, min(x1 - px_pad, px))
+            cy = max(y0 + py_pad, min(y1 - py_pad, py))
+            d2 = (cx - px) ** 2 + (cy - py) ** 2
+            if d2 < best_d2:
+                best_d2 = d2
+                best_pt = (cx, cy)
+        if best_pt is not None:
+            return best_pt
+
     (x0, y0), (x1, y1) = room.bounds_xy
     lo_x, hi_x = min(x0 + pad, 0.5 * (x0 + x1)), max(x1 - pad, 0.5 * (x0 + x1))
     lo_y, hi_y = min(y0 + pad, 0.5 * (y0 + y1)), max(y1 - pad, 0.5 * (y0 + y1))
@@ -402,18 +541,15 @@ def _op_wall_breach(
     epicenter: tuple[float, float, float],
     shock_dir: tuple[float, float],
 ) -> None:
-    """D3: Wall breach, volume-proportional rubble blocks, and shattered window glass."""
+    """D3: Wall breach on verified solid wall, exact USD-volume rubble blocks, breach coupling & glass."""
     rcx, rcy, _ = _room_center_xyz(room)
-    picked = _pick_wall_for_breach(room, ctx.out.structure.rooms)
-    if picked is None:
-        return
-    wk, wf, wa, wb, inward = picked
-    span_len = wb - wa
-    gap_w = round(min(1.65, max(0.95, span_len * 0.34)), 3)
-    g_mid = 0.5 * (wa + wb)
-    g0, g1 = round(g_mid - gap_w * 0.5, 3), round(g_mid + gap_w * 0.5, 3)
+    room_poly = outline(room)
     gz0 = round(room.elevation_z + 0.15, 3)
     gz1 = round(min(room.elevation_z + room.ceiling_height - 0.35, room.elevation_z + 2.05), 3)
+    picked = _pick_wall_for_breach(room, ctx.out.structure, gz0, gz1)
+    if picked is None:
+        return
+    wk, wf, g0, g1, inward, neighbor_room_id, actual_solid_area_m2 = picked
     wall_gap = [wk, wf, g0, g1, gz0, gz1]
     dmg = dict(room.attributes.get("damage", {}))
     gaps = list(dmg.get("wall_gaps", []))
@@ -421,14 +557,33 @@ def _op_wall_breach(
     dmg["wall_gaps"] = gaps
     room.attributes["damage"] = dmg
 
-    removed_vol_m3 = gap_w * (gz1 - gz0) * 0.16
+    # Wire real horizontal airflow/smoke diffusion edge across breached interior wall!
+    if neighbor_room_id is not None and actual_solid_area_m2 > 0.05:
+        couplings = list(room.attributes.get("breach_couplings", []))
+        if not any(c.get("to_room") == neighbor_room_id and c.get("kind") == "wall_breach" for c in couplings):
+            couplings.append(
+                {
+                    "to_room": neighbor_room_id,
+                    "kind": "wall_breach",
+                    "event_id": ev.event_id,
+                    "area_m2": round(actual_solid_area_m2, 4),
+                    "area_scale": round(max(0.35, actual_solid_area_m2 / 2.2), 3),
+                }
+            )
+            room.attributes["breach_couplings"] = couplings
+
+    # Exact volume removed from USD architecture (`actual_solid_area_m2 * WALL_THICKNESS`)
+    removed_vol_m3 = actual_solid_area_m2 * WALL_THICKNESS
     deb_cat, deb_mat = _wall_material_debris(room.wall_material)
     ctx.structural_changes.append(
         {
             "event_id": ev.event_id,
             "room_id": room.room_id,
+            "neighbor_room_id": neighbor_room_id,
             "kind": "wall_breach",
             "wall_gap": wall_gap,
+            "removed_area_m2": round(actual_solid_area_m2, 4),
+            "wall_thickness_m": WALL_THICKNESS,
             "removed_volume_m3": round(removed_vol_m3, 4),
             "source_wall_material": room.wall_material,
         }
@@ -442,14 +597,16 @@ def _op_wall_breach(
         bsy = round(rng.uniform(0.18, 0.36), 3)
         bsz = round(rng.uniform(0.14, 0.30), 3)
         acc_vol += bsx * bsy * bsz
-        # Sample a non-overlapping 3D spawn pose (avoids PhysX depenetration ejections).
+        # Sample a non-overlapping 3D spawn pose strictly inside `outline(room)`.
         hx, hy = 0.5 * max(bsx, bsy) + 0.04, 0.5 * max(bsx, bsy) + 0.04
         bx, by, bz = rcx, rcy, room.elevation_z + 0.14
-        for attempt in range(18):
-            along = rng.uniform(g0 + 0.14, g1 - 0.14)
-            in_off = rng.uniform(0.38, 1.35) * inward
-            cand_x, cand_y = (along, wf + in_off) if wk == 0 else (wf + in_off, along)
-            cand_x, cand_y = _clamp_in_room(room, cand_x, cand_y, pad=max(0.26, hx))
+        for attempt in range(24):
+            along = rng.uniform(g0 + 0.12, g1 - 0.12)
+            in_off = rng.uniform(0.36, 1.30) * inward
+            raw_x, raw_y = (along, wf + in_off) if wk == 0 else (wf + in_off, along)
+            cand_x, cand_y = _clamp_in_room(room, raw_x, raw_y, pad=max(0.26, hx))
+            if not contains(room_poly, cand_x, cand_y):
+                continue
             tier = (idx_b + attempt // 6) % 4
             cand_z = room.elevation_z + 0.14 + tier * 0.38
             ca = (cand_x - hx, cand_y - hy, cand_z, cand_x + hx, cand_y + hy, cand_z + bsz + 0.04)

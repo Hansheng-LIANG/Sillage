@@ -900,6 +900,29 @@ class WorldEnv:
 
         return SpatialFieldEngine(self.spec).sample_water_and_drag(xyz, floor_index=floor_index)
 
+    def query_floor_surface_and_water(
+        self,
+        xyz: tuple[float, float, float],
+        *,
+        floor_index: int | None = None,
+    ) -> dict[str, Any]:
+        """Query standing floor water, friction & drag directly beneath `xyz` (consistent across camera heights).
+
+        Also returns `camera_submerged: bool` indicating whether `xyz[2]` itself lies below the water surface.
+        """
+        rid = self.query.room_at(*xyz) if self.query is not None else self._get_offline_query().room_at(*xyz)
+        rm = next((r for r in self.spec.structure.rooms if r.room_id == rid), None)
+        if rm is None and floor_index is not None:
+            rm = next((r for r in self.spec.structure.rooms if r.floor_index == floor_index), None)
+        eff_fl = rm.floor_index if rm is not None else floor_index
+        floor_z = float(rm.elevation_z) if rm is not None else 0.0
+        floor_xyz = (float(xyz[0]), float(xyz[1]), floor_z + 0.02)
+        info = dict(self.query_surface_friction_and_water(floor_xyz, floor_index=eff_fl))
+        info["camera_submerged"] = bool(
+            info.get("flooded", False) and float(xyz[2]) <= floor_z + float(info.get("water_depth_m", 0.0))
+        )
+        return info
+
     def query_door_and_elevator_states(self) -> dict[str, Any]:
         """Query live USD door angles & modes plus elevator operational/fault states."""
         doors: dict[str, dict[str, Any]] = {}
@@ -960,12 +983,7 @@ class WorldEnv:
         elif rm is not None:
             light_f = float(rm.attributes.get("l2_light_factor", 1.0))
 
-        floor_xyz = (
-            (float(xyz[0]), float(xyz[1]), float(rm.elevation_z) + 0.02)
-            if rm is not None
-            else (float(xyz[0]), float(xyz[1]), 0.02)
-        )
-        water_info = self.query_surface_friction_and_water(floor_xyz, floor_index=rm.floor_index if rm else None)
+        water_info = self.query_floor_surface_and_water(xyz, floor_index=rm.floor_index if rm else None)
         fire_glow = 0.35 if any(f.channel == "fire_glow" and f.host_unit_id == rid for f in self.spec.disturbances.spatial_fields) else 0.0
 
         deg_rgb, deg_depth, metrics = apply_fire_sensor_degradation(
@@ -997,7 +1015,7 @@ class WorldEnv:
             "cam_pose_xyz": [round(float(v), 4) for v in xyz],
             "smoke_density": round(smoke_d, 4),
             "light_factor": round(light_f, 4),
-            "water_depth_m": round(float(water_info["water_depth_m"]), 4),
+            "water_depth_m": round(float(water_info["water_depth_m"]), 5),
             "degradation_metrics": metrics,
         }
 

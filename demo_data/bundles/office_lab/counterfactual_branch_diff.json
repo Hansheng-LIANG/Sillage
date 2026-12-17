@@ -4,9 +4,9 @@
   "changed_object_count": 97,
   "status_counts": {
     "intact": 254,
-    "buried": 5,
+    "buried": 4,
     "shifted": 11,
-    "support_changed": 12,
+    "support_changed": 13,
     "scattered_from_support": 9,
     "spawned_debris": 56,
     "metastable_drop": 4
@@ -754,7 +754,7 @@
       "room_id_before": "f0_s1_open_office",
       "room_id_after": "f0_s1_open_office",
       "category": "laptop",
-      "status": "buried",
+      "status": "support_changed",
       "historical_status": null,
       "before_center_xyz": [
         6.7713,
@@ -772,12 +772,8 @@
       "rotation_delta_deg": 0.0,
       "support_broken": true,
       "former_supported_by": "f0_s1_open_office_open_office_group_work_chair_b",
-      "covered_by": [
-        "wall_rubble_ev_0_earthquake_irregular_4"
-      ],
-      "newly_covered_by": [
-        "wall_rubble_ev_0_earthquake_irregular_4"
-      ],
+      "covered_by": [],
+      "newly_covered_by": [],
       "buoyant_displaced": false,
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
@@ -1375,14 +1371,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.432,
-        5.353,
+        9.286,
+        4.002,
         0.3195
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1393,14 +1389,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.999,
-        5.349,
+        9.282,
+        3.557,
         0.6915
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1411,14 +1407,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.093,
-        5.967,
+        9.881,
+        4.683,
         1.0985
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1429,14 +1425,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.987,
-        5.81,
+        9.728,
+        3.544,
         1.495
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1447,14 +1443,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.95,
-        5.311,
+        9.245,
+        3.507,
         0.336
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1465,14 +1461,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.883,
-        6.16,
+        10.068,
+        3.437,
         0.741
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1483,14 +1479,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.985,
-        5.746,
+        9.667,
+        3.542,
         1.0775
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1501,14 +1497,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.061,
-        5.471,
+        9.401,
+        4.65,
         1.4455
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1519,14 +1515,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.051,
-        6.107,
+        10.016,
+        4.64,
         0.2975
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1537,14 +1533,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.696,
-        5.586,
+        9.512,
+        4.274,
         0.682
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1555,14 +1551,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.512,
-        5.876,
+        9.793,
+        4.085,
         1.0885
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1573,14 +1569,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.012,
-        5.902,
+        9.818,
+        4.599,
         1.4535
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1591,14 +1587,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        7.458,
-        5.981,
+        9.894,
+        4.029,
         0.3075
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1609,14 +1605,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.154,
-        5.724,
+        9.645,
+        4.746,
         0.6755
       ],
       "provenance": {
         "source_world_id": "v2_office_lab_s12517_T1_midday",
         "source_structure": "Room_f0_s1_open_office/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -2291,8 +2287,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.7309,
-        "delta": 0.7309
+        "b": 0.7478,
+        "delta": 0.7478
       },
       "power_outage": {
         "a": false,
@@ -2302,36 +2298,36 @@
     "corridor_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3569,
-        "delta": 0.3569
+        "b": 0.3655,
+        "delta": 0.3655
       }
     },
     "corridor_wing_f0": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.6902,
-        "delta": 0.6902
+        "b": 0.7063,
+        "delta": 0.7063
       }
     },
     "corridor_wing_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3343,
-        "delta": 0.3343
+        "b": 0.3424,
+        "delta": 0.3424
       }
     },
     "f0_e0_meeting_room": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     "f0_e1_wet_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     "f0_n0_meeting_room": {
@@ -2342,8 +2338,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       },
       "power_outage": {
         "a": false,
@@ -2358,8 +2354,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       },
       "power_outage": {
         "a": false,
@@ -2374,8 +2370,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.6952,
-        "delta": 0.6952
+        "b": 0.7114,
+        "delta": 0.7114
       },
       "power_outage": {
         "a": false,
@@ -2410,8 +2406,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 1.0443,
+        "delta": 1.0443
       },
       "power_outage": {
         "a": false,
@@ -2421,72 +2417,72 @@
     "f1_e0_wet_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0667,
-        "delta": 0.0667
+        "b": 0.0683,
+        "delta": 0.0683
       }
     },
     "f1_e1_exec_office": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0642,
-        "delta": 0.0642
+        "b": 0.0659,
+        "delta": 0.0659
       }
     },
     "f1_n0_wet_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     "f1_n1_break_lounge": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     "f1_s0_open_office": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0757,
-        "delta": 0.0757
+        "b": 0.0776,
+        "delta": 0.0776
       }
     },
     "f1_s1_meeting_room": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     "f1_s2_exec_office": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0706,
-        "delta": 0.0706
+        "b": 0.0723,
+        "delta": 0.0723
       }
     },
     "stair_f0": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.6279,
-        "delta": 0.6279
+        "b": 0.6426,
+        "delta": 0.6426
       }
     },
     "stair_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.421,
-        "delta": 0.421
+        "b": 0.431,
+        "delta": 0.431
       }
     }
   },
   "void_deltas_by_floor": {
     "floor_0": {
       "a": 0,
-      "b": 20,
-      "delta": 20
+      "b": 16,
+      "delta": 16
     },
     "floor_1": {
       "a": 0,
@@ -2504,16 +2500,16 @@
         "blocked": 1022
       },
       "after_tiers": {
-        "clear": 5485,
-        "step_over": 1024,
-        "low_clearance": 21,
-        "pushable_block": 600,
+        "clear": 5481,
+        "step_over": 1027,
+        "low_clearance": 17,
+        "pushable_block": 605,
         "blocked": 1030
       },
-      "delta_clear_cells": -72,
-      "new_step_over_cells": 6,
-      "new_low_clearance_cells": 21,
-      "new_pushable_block_cells": 37,
+      "delta_clear_cells": -76,
+      "new_step_over_cells": 9,
+      "new_low_clearance_cells": 17,
+      "new_pushable_block_cells": 42,
       "new_blocked_cells": 8
     },
     "floor_1": {
@@ -2642,8 +2638,8 @@
       "target": "corridor_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.7309,
-        "delta": 0.7309
+        "b": 0.7478,
+        "delta": 0.7478
       }
     },
     {
@@ -2652,8 +2648,8 @@
       "target": "corridor_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.7309,
-        "delta": 0.7309
+        "b": 0.7478,
+        "delta": 0.7478
       }
     },
     {
@@ -2671,8 +2667,8 @@
       "target": "corridor_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3569,
-        "delta": 0.3569
+        "b": 0.3655,
+        "delta": 0.3655
       }
     },
     {
@@ -2681,8 +2677,8 @@
       "target": "corridor_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3569,
-        "delta": 0.3569
+        "b": 0.3655,
+        "delta": 0.3655
       }
     },
     {
@@ -2691,8 +2687,8 @@
       "target": "corridor_wing_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6902,
-        "delta": 0.6902
+        "b": 0.7063,
+        "delta": 0.7063
       }
     },
     {
@@ -2701,8 +2697,8 @@
       "target": "corridor_wing_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6902,
-        "delta": 0.6902
+        "b": 0.7063,
+        "delta": 0.7063
       }
     },
     {
@@ -2711,8 +2707,8 @@
       "target": "corridor_wing_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3343,
-        "delta": 0.3343
+        "b": 0.3424,
+        "delta": 0.3424
       }
     },
     {
@@ -2721,8 +2717,8 @@
       "target": "corridor_wing_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3343,
-        "delta": 0.3343
+        "b": 0.3424,
+        "delta": 0.3424
       }
     },
     {
@@ -2731,8 +2727,8 @@
       "target": "f0_e0_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     {
@@ -2741,8 +2737,8 @@
       "target": "f0_e0_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     {
@@ -2751,8 +2747,8 @@
       "target": "f0_e1_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     {
@@ -2761,8 +2757,8 @@
       "target": "f0_e1_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1694,
-        "delta": 0.1694
+        "b": 0.1734,
+        "delta": 0.1734
       }
     },
     {
@@ -2781,8 +2777,8 @@
       "target": "f0_n0_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       }
     },
     {
@@ -2791,8 +2787,8 @@
       "target": "f0_n0_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       }
     },
     {
@@ -2820,8 +2816,8 @@
       "target": "f0_n1_break_lounge",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       }
     },
     {
@@ -2830,8 +2826,8 @@
       "target": "f0_n1_break_lounge",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 0.1875,
+        "delta": 0.1875
       }
     },
     {
@@ -2859,8 +2855,8 @@
       "target": "f0_s0_lobby",
       "delta": {
         "a": 0.0,
-        "b": 0.6952,
-        "delta": 0.6952
+        "b": 0.7114,
+        "delta": 0.7114
       }
     },
     {
@@ -2869,8 +2865,8 @@
       "target": "f0_s0_lobby",
       "delta": {
         "a": 0.0,
-        "b": 0.6952,
-        "delta": 0.6952
+        "b": 0.7114,
+        "delta": 0.7114
       }
     },
     {
@@ -2894,16 +2890,6 @@
     },
     {
       "cause": "event:ev_1_fire_smoke(fire_smoke@f0_s1_open_office)",
-      "effect_type": "field:smoke_density",
-      "target": "f0_s1_open_office",
-      "delta": {
-        "a": 0.0,
-        "b": 1.09,
-        "delta": 1.09
-      }
-    },
-    {
-      "cause": "intervention:door_angle:door_f0_s1_open_office",
       "effect_type": "field:smoke_density",
       "target": "f0_s1_open_office",
       "delta": {
@@ -2946,8 +2932,8 @@
       "target": "f0_s2_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 1.0443,
+        "delta": 1.0443
       }
     },
     {
@@ -2956,8 +2942,8 @@
       "target": "f0_s2_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1831,
-        "delta": 0.1831
+        "b": 1.0443,
+        "delta": 1.0443
       }
     },
     {
@@ -2975,8 +2961,8 @@
       "target": "f1_e0_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.0667,
-        "delta": 0.0667
+        "b": 0.0683,
+        "delta": 0.0683
       }
     },
     {
@@ -2985,8 +2971,8 @@
       "target": "f1_e0_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.0667,
-        "delta": 0.0667
+        "b": 0.0683,
+        "delta": 0.0683
       }
     },
     {
@@ -2995,8 +2981,8 @@
       "target": "f1_e1_exec_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0642,
-        "delta": 0.0642
+        "b": 0.0659,
+        "delta": 0.0659
       }
     },
     {
@@ -3005,8 +2991,8 @@
       "target": "f1_e1_exec_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0642,
-        "delta": 0.0642
+        "b": 0.0659,
+        "delta": 0.0659
       }
     },
     {
@@ -3015,8 +3001,8 @@
       "target": "f1_n0_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3025,8 +3011,8 @@
       "target": "f1_n0_wet_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3035,8 +3021,8 @@
       "target": "f1_n1_break_lounge",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3045,8 +3031,8 @@
       "target": "f1_n1_break_lounge",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3055,8 +3041,8 @@
       "target": "f1_s0_open_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0757,
-        "delta": 0.0757
+        "b": 0.0776,
+        "delta": 0.0776
       }
     },
     {
@@ -3065,8 +3051,8 @@
       "target": "f1_s0_open_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0757,
-        "delta": 0.0757
+        "b": 0.0776,
+        "delta": 0.0776
       }
     },
     {
@@ -3075,8 +3061,8 @@
       "target": "f1_s1_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3085,8 +3071,8 @@
       "target": "f1_s1_meeting_room",
       "delta": {
         "a": 0.0,
-        "b": 0.0732,
-        "delta": 0.0732
+        "b": 0.075,
+        "delta": 0.075
       }
     },
     {
@@ -3095,8 +3081,8 @@
       "target": "f1_s2_exec_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0706,
-        "delta": 0.0706
+        "b": 0.0723,
+        "delta": 0.0723
       }
     },
     {
@@ -3105,8 +3091,8 @@
       "target": "f1_s2_exec_office",
       "delta": {
         "a": 0.0,
-        "b": 0.0706,
-        "delta": 0.0706
+        "b": 0.0723,
+        "delta": 0.0723
       }
     },
     {
@@ -3115,8 +3101,8 @@
       "target": "stair_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6279,
-        "delta": 0.6279
+        "b": 0.6426,
+        "delta": 0.6426
       }
     },
     {
@@ -3125,8 +3111,8 @@
       "target": "stair_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6279,
-        "delta": 0.6279
+        "b": 0.6426,
+        "delta": 0.6426
       }
     },
     {
@@ -3135,8 +3121,8 @@
       "target": "stair_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.421,
-        "delta": 0.421
+        "b": 0.431,
+        "delta": 0.431
       }
     },
     {
@@ -3145,8 +3131,8 @@
       "target": "stair_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.421,
-        "delta": 0.421
+        "b": 0.431,
+        "delta": 0.431
       }
     },
     {
@@ -3283,7 +3269,7 @@
     },
     {
       "cause": "event:ev_0_earthquake_irregular(earthquake_irregular@f0_s1_open_office)",
-      "effect_type": "object:buried",
+      "effect_type": "object:support_changed",
       "target": "lt_f0_s1_open_office_work_laptop_0",
       "room_id": "f0_s1_open_office"
     },

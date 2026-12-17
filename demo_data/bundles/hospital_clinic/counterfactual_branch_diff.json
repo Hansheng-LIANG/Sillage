@@ -982,7 +982,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        5.53,
+        5.998,
         2.767,
         3.3185
       ],
@@ -999,7 +999,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        5.841,
+        6.308,
         3.234,
         3.2115
       ],
@@ -1016,7 +1016,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.002,
+        6.469,
         2.458,
         3.037
       ],
@@ -1033,7 +1033,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.786,
+        7.253,
         2.305,
         2.907
       ],
@@ -1050,7 +1050,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        5.591,
+        6.058,
         2.966,
         2.7575
       ],
@@ -1067,7 +1067,7 @@
       "category": "ceiling_tile",
       "status": "spawned_debris",
       "after_center_xyz": [
-        5.986,
+        6.454,
         2.647,
         2.597
       ],
@@ -1084,7 +1084,7 @@
       "category": "task_light",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.306,
+        6.773,
         3.104,
         2.995
       ],
@@ -1101,7 +1101,7 @@
       "category": "panel",
       "status": "spawned_debris",
       "after_center_xyz": [
-        6.59,
+        7.058,
         3.131,
         3.095
       ],
@@ -1118,14 +1118,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        8.981,
-        3.048,
+        9.031,
+        3.052,
         0.3285
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1136,14 +1136,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.343,
-        3.479,
+        9.381,
+        3.495,
         0.741
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1154,14 +1154,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.288,
-        3.469,
+        9.328,
+        3.485,
         1.079
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1172,14 +1172,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.237,
-        3.383,
+        9.279,
+        3.398,
         1.429
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1190,14 +1190,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.623,
-        3.032,
+        9.653,
+        3.036,
         0.292
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1208,14 +1208,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.163,
-        2.701,
+        9.207,
+        2.695,
         0.681
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1226,14 +1226,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.475,
-        2.61,
+        9.509,
+        2.601,
         1.0955
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1244,14 +1244,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.914,
-        2.628,
+        9.935,
+        2.62,
         1.494
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1262,14 +1262,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.74,
-        2.512,
+        9.766,
+        2.501,
         0.2875
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1280,14 +1280,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.551,
-        2.416,
+        9.583,
+        2.402,
         0.6855
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1298,14 +1298,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.9,
-        3.342,
+        9.921,
+        3.355,
         1.1065
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1316,14 +1316,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.134,
-        2.913,
+        9.179,
+        2.914,
         1.4795
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1334,14 +1334,14 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.328,
-        2.323,
-        0.362
+        9.919,
+        3.473,
+        1.502
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
@@ -1352,54 +1352,20 @@
       "category": "rubble",
       "status": "spawned_debris",
       "after_center_xyz": [
-        9.097,
-        2.275,
-        1.4595
+        9.563,
+        3.026,
+        0.6675
       ],
       "provenance": {
         "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
         "source_structure": "Room_f0_s1_emergency_bay/Wall",
-        "source_material": "polyhaven/painted_plaster_wall",
+        "source_material": "polyhaven/white_plaster_02",
         "event_id": "ev_0_earthquake_irregular",
         "mechanism": "wall_breach_debris"
       }
     },
     {
       "object_id": "glass_shard_ev_0_earthquake_irregular_0",
-      "room_id_after": "f0_s1_emergency_bay",
-      "category": "glass_shard",
-      "status": "spawned_debris",
-      "after_center_xyz": [
-        6.631,
-        0.731,
-        0.069
-      ],
-      "provenance": {
-        "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
-        "source_structure": "Window_win_f0_01",
-        "event_id": "ev_0_earthquake_irregular",
-        "mechanism": "window_shatter"
-      }
-    },
-    {
-      "object_id": "glass_shard_ev_0_earthquake_irregular_1",
-      "room_id_after": "f0_s1_emergency_bay",
-      "category": "glass_shard",
-      "status": "spawned_debris",
-      "after_center_xyz": [
-        6.487,
-        1.149,
-        0.069
-      ],
-      "provenance": {
-        "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
-        "source_structure": "Window_win_f0_01",
-        "event_id": "ev_0_earthquake_irregular",
-        "mechanism": "window_shatter"
-      }
-    },
-    {
-      "object_id": "glass_shard_ev_0_earthquake_irregular_2",
       "room_id_after": "f0_s1_emergency_bay",
       "category": "glass_shard",
       "status": "spawned_debris",
@@ -1416,7 +1382,7 @@
       }
     },
     {
-      "object_id": "glass_shard_ev_0_earthquake_irregular_3",
+      "object_id": "glass_shard_ev_0_earthquake_irregular_1",
       "room_id_after": "f0_s1_emergency_bay",
       "category": "glass_shard",
       "status": "spawned_debris",
@@ -1433,7 +1399,7 @@
       }
     },
     {
-      "object_id": "glass_shard_ev_0_earthquake_irregular_4",
+      "object_id": "glass_shard_ev_0_earthquake_irregular_2",
       "room_id_after": "f0_s1_emergency_bay",
       "category": "glass_shard",
       "status": "spawned_debris",
@@ -1450,13 +1416,47 @@
       }
     },
     {
-      "object_id": "glass_shard_ev_0_earthquake_irregular_5",
+      "object_id": "glass_shard_ev_0_earthquake_irregular_3",
       "room_id_after": "f0_s1_emergency_bay",
       "category": "glass_shard",
       "status": "spawned_debris",
       "after_center_xyz": [
         6.432,
         1.371,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_4",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        5.931,
+        1.591,
+        0.069
+      ],
+      "provenance": {
+        "source_world_id": "v2_hospital_clinic_s12500_T1_midday",
+        "source_structure": "Window_win_f0_01",
+        "event_id": "ev_0_earthquake_irregular",
+        "mechanism": "window_shatter"
+      }
+    },
+    {
+      "object_id": "glass_shard_ev_0_earthquake_irregular_5",
+      "room_id_after": "f0_s1_emergency_bay",
+      "category": "glass_shard",
+      "status": "spawned_debris",
+      "after_center_xyz": [
+        6.905,
+        1.108,
         0.069
       ],
       "provenance": {
@@ -2131,29 +2131,29 @@
     "concourse_f0": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.5666,
-        "delta": 0.5666
+        "b": 0.5882,
+        "delta": 0.5882
       }
     },
     "concourse_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3137,
-        "delta": 0.3137
+        "b": 0.3223,
+        "delta": 0.3223
       }
     },
     "corridor_east_f0": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.4899,
-        "delta": 0.4899
+        "b": 0.5084,
+        "delta": 0.5084
       }
     },
     "corridor_east_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3106,
-        "delta": 0.3106
+        "b": 0.3198,
+        "delta": 0.3198
       }
     },
     "corridor_f0": {
@@ -2164,8 +2164,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.6724,
-        "delta": 0.6724
+        "b": 0.6852,
+        "delta": 0.6852
       },
       "power_outage": {
         "a": false,
@@ -2175,8 +2175,8 @@
     "corridor_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3354,
-        "delta": 0.3354
+        "b": 0.3438,
+        "delta": 0.3438
       }
     },
     "f0_n0_nurse_station": {
@@ -2187,8 +2187,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1729,
-        "delta": 0.1729
+        "b": 0.1761,
+        "delta": 0.1761
       },
       "power_outage": {
         "a": false,
@@ -2198,15 +2198,15 @@
     "f0_n1_clinic_exam": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1113,
-        "delta": 0.1113
+        "b": 0.1158,
+        "delta": 0.1158
       }
     },
     "f0_nc0_clinic_exam": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 0.14,
+        "delta": 0.14
       }
     },
     "f0_s0_triage_lobby": {
@@ -2217,8 +2217,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.6386,
-        "delta": 0.6386
+        "b": 0.6508,
+        "delta": 0.6508
       },
       "power_outage": {
         "a": false,
@@ -2248,92 +2248,92 @@
     "f0_sc0_pharmacy_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 1.0411,
+        "delta": 1.0411
       }
     },
     "f0_se0_emergency_bay": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     "f0_se1_pharmacy_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     "f1_n0_nurse_station": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0699,
-        "delta": 0.0699
+        "b": 0.0715,
+        "delta": 0.0715
       }
     },
     "f1_n1_inpatient_ward": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     "f1_nc0_inpatient_ward": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0655,
-        "delta": 0.0655
+        "b": 0.0673,
+        "delta": 0.0673
       }
     },
     "f1_s0_clinic_exam": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0675,
-        "delta": 0.0675
+        "b": 0.069,
+        "delta": 0.069
       }
     },
     "f1_s1_inpatient_ward": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0722,
-        "delta": 0.0722
+        "b": 0.0739,
+        "delta": 0.0739
       }
     },
     "f1_sc0_pharmacy_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.059,
-        "delta": 0.059
+        "b": 0.0606,
+        "delta": 0.0606
       }
     },
     "f1_se0_inpatient_ward": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     "f1_se1_pharmacy_lab": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.058,
-        "delta": 0.058
+        "b": 0.0598,
+        "delta": 0.0598
       }
     },
     "stair_f0": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.434,
-        "delta": 0.434
+        "b": 0.4499,
+        "delta": 0.4499
       }
     },
     "stair_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3347,
-        "delta": 0.3347
+        "b": 0.3455,
+        "delta": 0.3455
       }
     },
     "stair_west_f0": {
@@ -2344,8 +2344,8 @@
       },
       "smoke_density": {
         "a": 0.0,
-        "b": 0.5785,
-        "delta": 0.5785
+        "b": 0.5899,
+        "delta": 0.5899
       },
       "power_outage": {
         "a": false,
@@ -2355,16 +2355,16 @@
     "stair_west_f1": {
       "smoke_density": {
         "a": 0.0,
-        "b": 0.3919,
-        "delta": 0.3919
+        "b": 0.4009,
+        "delta": 0.4009
       }
     }
   },
   "void_deltas_by_floor": {
     "floor_0": {
       "a": 0,
-      "b": 25,
-      "delta": 25
+      "b": 27,
+      "delta": 27
     },
     "floor_1": {
       "a": 0,
@@ -2382,16 +2382,16 @@
         "blocked": 913
       },
       "after_tiers": {
-        "clear": 5991,
-        "step_over": 759,
-        "low_clearance": 23,
-        "pushable_block": 648,
+        "clear": 5999,
+        "step_over": 757,
+        "low_clearance": 26,
+        "pushable_block": 639,
         "blocked": 900
       },
-      "delta_clear_cells": -112,
-      "new_step_over_cells": 15,
-      "new_low_clearance_cells": 23,
-      "new_pushable_block_cells": 87,
+      "delta_clear_cells": -104,
+      "new_step_over_cells": 13,
+      "new_low_clearance_cells": 26,
+      "new_pushable_block_cells": 78,
       "new_blocked_cells": -13
     },
     "floor_1": {
@@ -2518,8 +2518,8 @@
       "target": "concourse_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.5666,
-        "delta": 0.5666
+        "b": 0.5882,
+        "delta": 0.5882
       }
     },
     {
@@ -2528,8 +2528,8 @@
       "target": "concourse_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.5666,
-        "delta": 0.5666
+        "b": 0.5882,
+        "delta": 0.5882
       }
     },
     {
@@ -2538,8 +2538,8 @@
       "target": "concourse_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3137,
-        "delta": 0.3137
+        "b": 0.3223,
+        "delta": 0.3223
       }
     },
     {
@@ -2548,8 +2548,8 @@
       "target": "concourse_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3137,
-        "delta": 0.3137
+        "b": 0.3223,
+        "delta": 0.3223
       }
     },
     {
@@ -2558,8 +2558,8 @@
       "target": "corridor_east_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.4899,
-        "delta": 0.4899
+        "b": 0.5084,
+        "delta": 0.5084
       }
     },
     {
@@ -2568,8 +2568,8 @@
       "target": "corridor_east_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.4899,
-        "delta": 0.4899
+        "b": 0.5084,
+        "delta": 0.5084
       }
     },
     {
@@ -2578,8 +2578,8 @@
       "target": "corridor_east_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3106,
-        "delta": 0.3106
+        "b": 0.3198,
+        "delta": 0.3198
       }
     },
     {
@@ -2588,8 +2588,8 @@
       "target": "corridor_east_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3106,
-        "delta": 0.3106
+        "b": 0.3198,
+        "delta": 0.3198
       }
     },
     {
@@ -2608,8 +2608,8 @@
       "target": "corridor_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6724,
-        "delta": 0.6724
+        "b": 0.6852,
+        "delta": 0.6852
       }
     },
     {
@@ -2618,8 +2618,8 @@
       "target": "corridor_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.6724,
-        "delta": 0.6724
+        "b": 0.6852,
+        "delta": 0.6852
       }
     },
     {
@@ -2637,8 +2637,8 @@
       "target": "corridor_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3354,
-        "delta": 0.3354
+        "b": 0.3438,
+        "delta": 0.3438
       }
     },
     {
@@ -2647,8 +2647,8 @@
       "target": "corridor_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3354,
-        "delta": 0.3354
+        "b": 0.3438,
+        "delta": 0.3438
       }
     },
     {
@@ -2667,8 +2667,8 @@
       "target": "f0_n0_nurse_station",
       "delta": {
         "a": 0.0,
-        "b": 0.1729,
-        "delta": 0.1729
+        "b": 0.1761,
+        "delta": 0.1761
       }
     },
     {
@@ -2677,8 +2677,8 @@
       "target": "f0_n0_nurse_station",
       "delta": {
         "a": 0.0,
-        "b": 0.1729,
-        "delta": 0.1729
+        "b": 0.1761,
+        "delta": 0.1761
       }
     },
     {
@@ -2696,8 +2696,8 @@
       "target": "f0_n1_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.1113,
-        "delta": 0.1113
+        "b": 0.1158,
+        "delta": 0.1158
       }
     },
     {
@@ -2706,8 +2706,8 @@
       "target": "f0_n1_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.1113,
-        "delta": 0.1113
+        "b": 0.1158,
+        "delta": 0.1158
       }
     },
     {
@@ -2716,8 +2716,8 @@
       "target": "f0_nc0_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 0.14,
+        "delta": 0.14
       }
     },
     {
@@ -2726,8 +2726,8 @@
       "target": "f0_nc0_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 0.14,
+        "delta": 0.14
       }
     },
     {
@@ -2746,8 +2746,8 @@
       "target": "f0_s0_triage_lobby",
       "delta": {
         "a": 0.0,
-        "b": 0.6386,
-        "delta": 0.6386
+        "b": 0.6508,
+        "delta": 0.6508
       }
     },
     {
@@ -2756,8 +2756,8 @@
       "target": "f0_s0_triage_lobby",
       "delta": {
         "a": 0.0,
-        "b": 0.6386,
-        "delta": 0.6386
+        "b": 0.6508,
+        "delta": 0.6508
       }
     },
     {
@@ -2781,16 +2781,6 @@
     },
     {
       "cause": "event:ev_1_fire_smoke(fire_smoke@f0_s1_emergency_bay)",
-      "effect_type": "field:smoke_density",
-      "target": "f0_s1_emergency_bay",
-      "delta": {
-        "a": 0.0,
-        "b": 1.09,
-        "delta": 1.09
-      }
-    },
-    {
-      "cause": "intervention:door_angle:door_f0_s1_emergency_bay",
       "effect_type": "field:smoke_density",
       "target": "f0_s1_emergency_bay",
       "delta": {
@@ -2823,8 +2813,8 @@
       "target": "f0_sc0_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 1.0411,
+        "delta": 1.0411
       }
     },
     {
@@ -2833,8 +2823,8 @@
       "target": "f0_sc0_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1346,
-        "delta": 0.1346
+        "b": 1.0411,
+        "delta": 1.0411
       }
     },
     {
@@ -2843,8 +2833,8 @@
       "target": "f0_se0_emergency_bay",
       "delta": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     {
@@ -2853,8 +2843,8 @@
       "target": "f0_se0_emergency_bay",
       "delta": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     {
@@ -2863,8 +2853,8 @@
       "target": "f0_se1_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     {
@@ -2873,8 +2863,8 @@
       "target": "f0_se1_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.1228,
-        "delta": 0.1228
+        "b": 0.1276,
+        "delta": 0.1276
       }
     },
     {
@@ -2883,8 +2873,8 @@
       "target": "f1_n0_nurse_station",
       "delta": {
         "a": 0.0,
-        "b": 0.0699,
-        "delta": 0.0699
+        "b": 0.0715,
+        "delta": 0.0715
       }
     },
     {
@@ -2893,8 +2883,8 @@
       "target": "f1_n0_nurse_station",
       "delta": {
         "a": 0.0,
-        "b": 0.0699,
-        "delta": 0.0699
+        "b": 0.0715,
+        "delta": 0.0715
       }
     },
     {
@@ -2903,8 +2893,8 @@
       "target": "f1_n1_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     {
@@ -2913,8 +2903,8 @@
       "target": "f1_n1_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     {
@@ -2923,8 +2913,8 @@
       "target": "f1_nc0_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0655,
-        "delta": 0.0655
+        "b": 0.0673,
+        "delta": 0.0673
       }
     },
     {
@@ -2933,8 +2923,8 @@
       "target": "f1_nc0_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0655,
-        "delta": 0.0655
+        "b": 0.0673,
+        "delta": 0.0673
       }
     },
     {
@@ -2943,8 +2933,8 @@
       "target": "f1_s0_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.0675,
-        "delta": 0.0675
+        "b": 0.069,
+        "delta": 0.069
       }
     },
     {
@@ -2953,8 +2943,8 @@
       "target": "f1_s0_clinic_exam",
       "delta": {
         "a": 0.0,
-        "b": 0.0675,
-        "delta": 0.0675
+        "b": 0.069,
+        "delta": 0.069
       }
     },
     {
@@ -2963,8 +2953,8 @@
       "target": "f1_s1_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0722,
-        "delta": 0.0722
+        "b": 0.0739,
+        "delta": 0.0739
       }
     },
     {
@@ -2973,8 +2963,8 @@
       "target": "f1_s1_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0722,
-        "delta": 0.0722
+        "b": 0.0739,
+        "delta": 0.0739
       }
     },
     {
@@ -2983,8 +2973,8 @@
       "target": "f1_sc0_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.059,
-        "delta": 0.059
+        "b": 0.0606,
+        "delta": 0.0606
       }
     },
     {
@@ -2993,8 +2983,8 @@
       "target": "f1_sc0_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.059,
-        "delta": 0.059
+        "b": 0.0606,
+        "delta": 0.0606
       }
     },
     {
@@ -3003,8 +2993,8 @@
       "target": "f1_se0_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     {
@@ -3013,8 +3003,8 @@
       "target": "f1_se0_inpatient_ward",
       "delta": {
         "a": 0.0,
-        "b": 0.0645,
-        "delta": 0.0645
+        "b": 0.0664,
+        "delta": 0.0664
       }
     },
     {
@@ -3023,8 +3013,8 @@
       "target": "f1_se1_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.058,
-        "delta": 0.058
+        "b": 0.0598,
+        "delta": 0.0598
       }
     },
     {
@@ -3033,8 +3023,8 @@
       "target": "f1_se1_pharmacy_lab",
       "delta": {
         "a": 0.0,
-        "b": 0.058,
-        "delta": 0.058
+        "b": 0.0598,
+        "delta": 0.0598
       }
     },
     {
@@ -3043,8 +3033,8 @@
       "target": "stair_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.434,
-        "delta": 0.434
+        "b": 0.4499,
+        "delta": 0.4499
       }
     },
     {
@@ -3053,8 +3043,8 @@
       "target": "stair_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.434,
-        "delta": 0.434
+        "b": 0.4499,
+        "delta": 0.4499
       }
     },
     {
@@ -3063,8 +3053,8 @@
       "target": "stair_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3347,
-        "delta": 0.3347
+        "b": 0.3455,
+        "delta": 0.3455
       }
     },
     {
@@ -3073,8 +3063,8 @@
       "target": "stair_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3347,
-        "delta": 0.3347
+        "b": 0.3455,
+        "delta": 0.3455
       }
     },
     {
@@ -3093,8 +3083,8 @@
       "target": "stair_west_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.5785,
-        "delta": 0.5785
+        "b": 0.5899,
+        "delta": 0.5899
       }
     },
     {
@@ -3103,8 +3093,8 @@
       "target": "stair_west_f0",
       "delta": {
         "a": 0.0,
-        "b": 0.5785,
-        "delta": 0.5785
+        "b": 0.5899,
+        "delta": 0.5899
       }
     },
     {
@@ -3122,8 +3112,8 @@
       "target": "stair_west_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3919,
-        "delta": 0.3919
+        "b": 0.4009,
+        "delta": 0.4009
       }
     },
     {
@@ -3132,8 +3122,8 @@
       "target": "stair_west_f1",
       "delta": {
         "a": 0.0,
-        "b": 0.3919,
-        "delta": 0.3919
+        "b": 0.4009,
+        "delta": 0.4009
       }
     },
     {

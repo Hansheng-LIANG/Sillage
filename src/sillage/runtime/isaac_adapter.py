@@ -101,7 +101,7 @@ class IsaacLabWorldAdapter:
                 radius_m=self.slice_radius_m,
                 resolution_m=self.slice_resolution_m,
             ),
-            "surface_and_water": self.env.query_surface_friction_and_water(xyz, floor_index=fl),
+            "surface_and_water": self.env.query_floor_surface_and_water(xyz, floor_index=fl),
             "doors_and_elevators": self.env.query_door_and_elevator_states(),
             "contact_forces": self.env.query_contact_forces(),
         }
