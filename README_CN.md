@@ -59,7 +59,7 @@ Hansheng LIANG · 北京理工大学
 - [x] 无机器人跨层 `SimLife` 人群、生活熵演化（`T0 → T2`）与统一三维空间物理场 — [`examples/02`](examples/02_simlife_and_l2_snapshot.py)
 - [x] 级联多灾种 DAG（Voronoi 钢筋、火灾+烟雾+热红外+断电、积水浮力、疏散与三维声学）与 5 轴反事实 `BranchManager` — [`examples/03`](examples/03_snapshot_branch_and_lifecycle_diff.py) · [`07`](examples/07_custom_disaster_operator.py) · [`10`](examples/10_cascading_fire_flood_dag.py)
 - [x] 零泄漏 `WorldEnv` / `IsaacLabWorldAdapter`、无损回放、离线 SDK 与 HDF5/EQA 导出器 — [`examples/04`](examples/04_custom_embodiment_and_hdf5.py) · [`08`](examples/08_downstream_vla_eqa_exporter.py)
-- [x] 3 套多阶段多灾种预烘焙示例包（`3.1 MB`） — [`demo_data/`](demo_data/)
+- [x] 3 套多阶段多灾种预烘焙示例包（`3.3 MB`） — [`demo_data/`](demo_data/)
 - [ ] 多栋建筑街区与室内外连续过渡场景
 - [ ] 多机器人灾后搜救公开榜单与大规模预烘焙世界数据集发布
 
@@ -81,9 +81,9 @@ Hansheng LIANG · 北京理工大学
 
 ### 🌋 3. 物理耦合的多灾种因果链与单变量反事实分叉（`L3`）
 从任意不可变 `L2` 快照出发，`BranchManager` 通过写时复制与实体级确定性随机流（`BLAKE2b`）原位分叉平行世界（灾前零物体重定位）。不同于互不关联的特效堆叠，`CascadingHazardDAG` 与模块化 PhysX 算子沿显式物理因果链组织多灾种演化：
-- **不规则结构破损与可爬行空隙**：Voronoi 混凝土楼板/墙体破口及外露钢筋使上层家具与碎块在重力下直接坠落至完好的下层房间，形成经独立磁盘 USD 审计的三维 OBB 低净空爬行空隙（`0` 穿模）并打开跨层通道。
+- **不规则结构破损、余震调度与可爬行空隙**：Voronoi 混凝土楼板/墙体破口及外露钢筋使上层家具与碎块在重力下直接坠落至完好的下层房间，形成经独立磁盘 USD 审计的三维 OBB 低净空爬行空隙（`0` 穿模）、打开跨层通道，并在运行时调度主震与余震冲量事件。
 - **火灾、浮力烟羽、热红外与支路断电的强耦合**：双区室火灾放热率（HRR）同步驱动墙面/地面碳化烟熏、受门扇开角门控的浮力烟雾分层（`0°` 封堵 vs `75°` 走廊蔓延）、`68 °C` 自动喷淋启动（伴生湿滑积水）、支路隔离断电与耦合电梯停运，并提供与 RGB 像素对齐的**穿透浓烟长波热红外（LWIR `8–14 μm`）**及干净 vs 退化双通道 RGB-D 观测。
-- **楼层隔离水文与阿基米德浮力**：体积守恒的浅水漫延算子受房间门槛与结构破口控制（可跨层下泄），叠加湿滑摩擦并逐件计算阿基米德浮力与阻力（轻质椅具浮起，重型设施沉底）。
+- **楼层隔离水文、跨层下泄与阿基米德浮力**：基于真实房间多边形的体积守恒浅水漫延算子受房间门槛与结构破口/楼梯间控制（可跨层下泄），叠加湿滑摩擦并逐件计算阿基米德浮力与阻力（轻质椅具浮起，重型设施沉底）。
 - **主动疏散重规划与门控三维声场**：场内人员在火、水及封堵核条件下动态重规划撤离路径；被困人员自动转入就地避险并持续发出受门扇开角门控的三维求救声场（开门 vs 关门形成 `+15 dB` 声压衰减差）。
 - **5 轴单变量反事实干预**：支持沿门开角、支路/电梯断电、L2 移物、灾种/强度与触发时刻 5 个轴构造严格单变量对照实验，保证非受影响房间离散差严格为 `0`。
 
@@ -93,7 +93,7 @@ Hansheng LIANG · 北京理工大学
 
 ### 🤖 4. 面向规模化的下游实时接口与离线数据生产（`L4`）
 同一份经独立磁盘 USD 审计的世界可同时服务在线策略训练与离线多模态数据集批量生产：
-- **本体无关的实时控制接口**：`WorldEnv` 与 `IsaacLabWorldAdapter` 支持热切换多种本体（`Lynx S10` 四足、差速轮式、6-DoF 自由相机），提供零泄漏 `reset()`、`switch_branch()`、`set_curriculum()` 与无损逐帧 HDF5 回放，实时暴露局部高程/净空切片、摩擦与水深、门/电梯状态、接触力以及干净 vs 退化双通道 RGB-D 与热红外传感。
+- **本体无关的实时控制接口**：`WorldEnv` 与 `IsaacLabWorldAdapter` 支持热切换多种本体（`Lynx S10` 四足、差速轮式、6-DoF 自由相机），提供零泄漏 `reset()`、`switch_branch()`、`set_curriculum()` 与全精度无损逐帧回放，实时暴露局部高程/净空切片、统一地面摩擦与水深、门/电梯状态（含流式高层楼层子树）、接触力以及干净 vs 退化双通道 RGB-D 与热红外传感。
 - **零仿真离线查询与数据导出**：纯 Python `OfflineWorldQuery` 无需启动仿真器即可执行对象历史溯源、可达性/可见性查询及生命周期/反事实差分，配套同步双通道 RGB-D HDF5 轨迹导出、5 类 100% 证据可溯源 EQA JSONL 批量生成与冻结 JSON Schema 导出（`sillage schema export`）。
 
 ---
@@ -110,9 +110,11 @@ src/sillage/
   queries/        实时 Stage 查询与零仿真 OfflineWorldQuery / diff_branches
   exporters/      同步双通道 HDF5 轨迹与 5 类标准 EQA JSONL 导出器
   verification/   独立重开磁盘 USD 真值审计器
-demo_data/        随仓附带医院 L1/L2/L3 清单 + 3 套多灾种预烘焙示例包（3.1 MB）
+demo_data/        随仓附带医院 L1/L2/L3 清单 + 3 套多灾种预烘焙示例包（3.3 MB）
 examples/         10 个可运行示例脚本（01–04 生命周期/本体 · 05–08 插件/导出 · 09–10 摩天大楼/级联灾变）
+schemas/v1.0/     6 份冻结 v1.0 JSON Schema 契约（WorldSpec / WorldManifest / Structure / Disturbance / SpatialField / Actor）
 scripts/          资产下载器、统一索引构建与 Isaac Sim 六主题全量管线
+tests/            169 项 Tier 0/1 单元、契约与回归测试（pytest）
 docs/             架构文档、分级快速上手、资产依赖说明与全量基准评测报告
 ```
 
@@ -145,7 +147,7 @@ pip install -e ".[dev]"   # 纯 Python Tier 0 体验可仅运行 `pip install -e
 
 | 组成部分 | 适用场景 | 获取方式 |
 |---|---|---|
-| `demo_data/L1_intact..L3_natural_d7` 与 `demo_data/bundles/` | Tier 0/1 零仿真即时查询、反事实差分与 EQA 演示 | 随仓内置（`3.1 MB`） |
+| `demo_data/L1_intact..L3_natural_d7` 与 `demo_data/bundles/` | Tier 0/1 零仿真即时查询、反事实差分与 EQA 演示 | 随仓内置（`3.3 MB`） |
 | 内置程序化几何与 40-PBR 规范（`--procedural-only`） | Tier 1 OpenUSD/流式高层编译与 Tier 2 零外部资产物理运行 | 随仓内置（零下载） |
 | PolyHaven PBR / GRScenes-100 / NVIDIA Isaac 资产包 / OpenVDB | Tier 2 写实家具网格、MDL 材质、火烟体积资产与骨骼动画人物 | 可选 — 见[资产与依赖指南](docs/assets_and_dependencies.md) |
 | `LLMProvider`（内置 `Qwen4Provider` / 兼容 OpenAI 协议） | 自然语言建楼、多视角 VLM Critic 与照片场景图解析 | 可选插件（`providers/`） |
@@ -188,7 +190,7 @@ pytest -q
 
 完整环境配置、可选写实资产索引重建与逐主题验收阶段说明请见 [docs/quickstart.md](docs/quickstart.md) 与 [docs/assets_and_dependencies.md](docs/assets_and_dependencies.md)。
 
-**4. 世界产物结构与纯 Python 离线查询** — 每个编译完成的世界在磁盘上均遵循统一的无损五层 OpenUSD 契约（开启 `--streaming` 时自动按 `floors/floor_XX.usd` 分层组织 Payload）：
+**4. 世界产物结构与纯 Python 离线查询** — 每个编译完成的世界在磁盘上均遵循统一的无损五层 OpenUSD 契约（高层开启 `--streaming` 时自动生成 `00_tower_shell_proxy.usd`、`00_tower_vertical_cores.usd`、`tower_streaming_index.json` 与按层拆分的 `floors/floor_XX/floor_XX.usda` Payload，并通过文件级 `.sillage_managed.json` 保护覆盖安全）：
 
 ```text
 outputs/hosp_L1/
@@ -198,7 +200,7 @@ outputs/hosp_L1/
   03_dynamic_actors.usd       SimLife 人物资产与路径点元数据
   04_disturbance_env.usda     HDRI、照明支路、应急灯、碳化烟熏与烟雾体素
   05_physics_overrides.usda   低摩擦湿滑补丁、积水阻力与空间场元数据
-  source_spec.yaml            强类型 WorldSpec（纯 Python 可直接读取）
+  source_spec.yaml            强类型 WorldSpec（同步写出 world_spec.yaml，纯 Python 可直接读取）
   world_manifest.json         精确三维物体真值、拓扑指纹与审计哈希
 ```
 
@@ -226,7 +228,7 @@ print(diff["L1_to_L2_changed_count"], diff["L2_to_L3_changed_count"], diff["cros
 | **骨架多样性、4 层级室内与高层流式** | 6 骨架 × 36 角色 + 20 层退台塔楼 + `WorldEditor` | **6/6** 非同构拓扑图，室内密度提升 **2.1×–3.3×**（`≥ 14` 件/房），**20 层**（`73.5 m`，138 房）流式常驻 `≤ 3/20` 层显存恒定 **`6.06–6.73 GB`**，未改区域漂移 **`0.0 m`** |
 | **多模态建楼与物理入库门禁** | 20 套图纸 + 3 栋自然语言/多轮编辑 + 3 组照片重建 | **20/20** 图纸通过，**9/9** 轮编辑命中，**3/3** Image-to-3D 资产过物理门禁入库（`0.0 mm` PhysX 漂移） |
 | **级联多灾种与反事实隔离** | 15 条 GPU 灾变分支 + 16 对单变量反事实 + Voronoi/热/水/疏散/声学 | **15/15** GPU 分支通过，`0` USD 空隙穿模，`0` 越界，**16/16** 对非受影响房间离散差 **`= 0`**，门控声场对比 **`+15 dB`**，水量严格守恒 |
-| **运行时零泄漏与数据导出契约** | `WorldEnv`（CPU 50× / GPU 20×）+ GPU HDF5 & 5 类 EQA | **0** Prim/Stage 泄漏，**5/5** 类 EQA 证据溯源率 **100%**，**10/10** 示例与全量 `pytest` 通过 |
+| **运行时零泄漏与数据导出契约** | `WorldEnv`（CPU 50× / GPU 20×）+ GPU HDF5 & 5 类 EQA | **0** Prim/Stage 泄漏，**5/5** 类 EQA 证据溯源率 **100%**，**10/10** 示例、**6/6** 冻结 v1.0 Schema 与 **169/169** `pytest` 通过 |
 
 ---
 

@@ -59,7 +59,7 @@ Scaling embodied intelligence requires large volumes of physically consistent 3D
 - [x] Robot-free `SimLife` occupants, living entropy (`T0 → T2`) & 3D spatial physical fields — [`examples/02`](examples/02_simlife_and_l2_snapshot.py)
 - [x] Cascading multi-hazard DAG (Voronoi rebar, coupled fire/smoke/LWIR/outage, flood buoyancy, evacuation & 3D acoustics) + 5-axis `BranchManager` — [`examples/03`](examples/03_snapshot_branch_and_lifecycle_diff.py) · [`07`](examples/07_custom_disaster_operator.py) · [`10`](examples/10_cascading_fire_flood_dag.py)
 - [x] Zero-leak `WorldEnv` / `IsaacLabWorldAdapter`, lossless replay, offline SDK & HDF5/EQA exporters — [`examples/04`](examples/04_custom_embodiment_and_hdf5.py) · [`08`](examples/08_downstream_vla_eqa_exporter.py)
-- [x] Pre-baked multi-stage & multi-disaster demo bundles (`3.1 MB`) — [`demo_data/`](demo_data/)
+- [x] Pre-baked multi-stage & multi-disaster demo bundles (`3.3 MB`) — [`demo_data/`](demo_data/)
 - [ ] Multi-building urban districts & indoor-to-outdoor transitions
 - [ ] Public multi-robot search-and-rescue benchmark & large-scale pre-baked world corpus
 
@@ -81,9 +81,9 @@ Before any robot enters, `SimLife` occupants traverse stairs, hinged doors, and 
 
 ### 🌋 3. Coupled Multi-Hazard Causality & Counterfactual Branching (`L3`)
 From any immutable `L2` snapshot, `BranchManager` forks copy-on-write worlds with entity-isolated deterministic RNG (`BLAKE2b`) and zero pre-impact object relocation. Rather than stacking independent visual effects, `CascadingHazardDAG` and modular PhysX operators link hazards along explicit physical causal pathways:
-- **Structural Fracture & Crawl Voids**: Irregular Voronoi concrete slab/wall breaches with protruding steel rebar drop upper-story furniture and masonry under gravity into intact lower rooms, creating disk-USD audited 3D OBB crawl voids (`0` USD penetrations) and opening cross-floor pathways.
+- **Structural Fracture, Aftershocks & Crawl Voids**: Irregular Voronoi concrete slab/wall breaches with protruding steel rebar drop upper-story furniture and masonry under gravity into intact lower rooms, creating disk-USD audited 3D OBB crawl voids (`0` USD penetrations), opening cross-floor pathways, and scheduling seismic mainshock + aftershock runtime impulses.
 - **Coupled Fire, Buoyant Smoke, LWIR Thermal IR & Electrical Outage**: Two-zone compartment fire HRR simultaneously drives surface soot charring, door-angle-gated buoyant smoke stratification (`0°` sealed vs. `75°` corridor spill), overhead sprinkler actuation (`68 °C` with wet-floor side effects), circuit-isolated power outages and elevator stalls, and pixel-aligned **smoke-penetrating LWIR Thermal IR (`8–14 μm`)** alongside dual clean vs. degraded RGB-D streams.
-- **Floor-Isolated Hydrology & Buoyancy**: Volume-conserving shallow flood propagation respects room thresholds, drains downward through structural breaches, applies wet-floor slip friction, and computes per-prop Archimedes buoyancy and drag (lightweight furniture floats; heavy fixtures stay grounded).
+- **Floor-Isolated Hydrology, Drainage & Buoyancy**: Polygon-exact, volume-conserving shallow flood propagation respects room thresholds, drains downward through structural breaches and stairwells, applies wet-floor slip friction, and computes per-prop Archimedes buoyancy and drag (lightweight furniture floats; heavy fixtures stay grounded).
 - **Active Evacuation & Door-Gated 3D Acoustics**: Occupants dynamically reroute around fire, flood, and blocked cores; trapped survivors fall back to shelter-in-place and emit door-gated 3D distress acoustics (`+15 dB` attenuation delta across open vs. closed hinges).
 - **Single-Variable Counterfactuals**: Controlled A/B interventions along 5 axes (`door_angle`, `power_elevator_outage`, `l2_prop_move`, `disaster_kind_severity`, `trigger_time`) keep unaffected rooms strictly identical (`0` discrete drift).
 
@@ -93,7 +93,7 @@ From any immutable `L2` snapshot, `BranchManager` forks copy-on-write worlds wit
 
 ### 🤖 4. Embodied Scale-Up Runtime & Dataset Production (`L4`)
 One disk-USD audited world serves both online control and offline multimodal data generation:
-- **Embodiment-Agnostic Realtime Runtime**: `WorldEnv` and `IsaacLabWorldAdapter` support swappable embodiments (`Lynx S10` quadruped, differential-drive robot, 6-DoF free camera) with zero-leak `reset()`, `switch_branch()`, `set_curriculum()`, and lossless tick-aligned HDF5 replay—exposing local elevation/clearance slices, friction and water depth, door/elevator states, contact forces, and dual-channel clean vs. degraded RGB-D + Thermal IR.
+- **Embodiment-Agnostic Realtime Runtime**: `WorldEnv` and `IsaacLabWorldAdapter` support swappable embodiments (`Lynx S10` quadruped, differential-drive robot, 6-DoF free camera) with zero-leak `reset()`, `switch_branch()`, `set_curriculum()`, and full-precision lossless tick-aligned replay—exposing local elevation/clearance slices, unified floor friction and water depth, door/elevator states (including streamed high-rise floors), contact forces, and dual-channel clean vs. degraded RGB-D + Thermal IR.
 - **Zero-Simulator Offline Query & Export**: Pure-Python `OfflineWorldQuery` answers object provenance, reachability, visibility, lifecycle diffs, and counterfactual branch diffs without launching a simulator, paired with synchronized dual-channel HDF5 trajectory export, 5-family 100%-traceable EQA JSONL generation, and frozen JSON Schema export (`sillage schema export`).
 
 ---
@@ -110,9 +110,11 @@ src/sillage/
   queries/        live stage queries & zero-simulator OfflineWorldQuery / diff_branches
   exporters/      synchronized dual-channel HDF5 trajectories & 5-family EQA JSONL
   verification/   independent re-opened disk-USD truth auditor
-demo_data/        bundled hospital L1/L2/L3 manifests + 3 multi-disaster bundles (3.1 MB)
+demo_data/        bundled hospital L1/L2/L3 manifests + 3 multi-disaster bundles (3.3 MB)
 examples/         10 runnable scripts (01–04 lifecycle/env · 05–08 plugins/exporters · 09–10 skyscraper/hazard DAG)
+schemas/v1.0/     6 frozen v1.0 JSON Schema contracts (WorldSpec, WorldManifest, Structure, Disturbance, SpatialField, Actor)
 scripts/          asset downloader, registry builder & full 6-theme Isaac Sim pipeline
+tests/            169 Tier 0/1 unit, contract & regression tests (pytest)
 docs/             architecture, tiered quickstart, asset guide & full verification benchmarks
 ```
 
@@ -145,7 +147,7 @@ pip install -e ".[dev]"   # or `pip install -e .` for Tier 0 pure Python
 
 | Component | Used By | Source |
 |---|---|---|
-| `demo_data/L1_intact..L3_natural_d7` & `demo_data/bundles/` | Tier 0/1 instant inspection, counterfactual diffs & EQA demos | Bundled in repo (`3.1 MB`) |
+| `demo_data/L1_intact..L3_natural_d7` & `demo_data/bundles/` | Tier 0/1 instant inspection, counterfactual diffs & EQA demos | Bundled in repo (`3.3 MB`) |
 | Built-in procedural geometry & 40-PBR specs (`--procedural-only`) | Tier 1 OpenUSD/streaming compilation & Tier 2 asset-free PhysX runs | Bundled (zero downloads) |
 | PolyHaven PBR / GRScenes-100 / NVIDIA Isaac Assets / OpenVDB | Tier 2 photorealistic meshes, MDL materials, volumetric fire/smoke & skeletal crowds | Optional — [assets & dependencies](docs/assets_and_dependencies.md) |
 | `LLMProvider` (`Qwen4Provider` or any OpenAI-compatible API) | Natural-language authoring, VLM critic & photo scene-graph parsing | Optional plugin (`providers/`) |
@@ -188,7 +190,7 @@ For **Tier 2 GPU** (6-theme PhysX settling, `omni.anim.people`, and RTX renderin
 
 See [docs/quickstart.md](docs/quickstart.md) and [docs/assets_and_dependencies.md](docs/assets_and_dependencies.md) for Isaac Sim setup, optional asset indexing, and per-theme verification stages.
 
-**4. World Bundle Contract & Offline Python Query** — every compiled world follows one uniform 5-layer OpenUSD layout on disk (with `floors/floor_XX.usd` payload layers when `--streaming` is enabled):
+**4. World Bundle Contract & Offline Python Query** — every compiled world follows one uniform 5-layer OpenUSD layout on disk (when `--streaming` is enabled on skyscrapers, per-floor payloads live under `floors/floor_XX/floor_XX.usda` alongside `00_tower_shell_proxy.usd`, `00_tower_vertical_cores.usd`, and `tower_streaming_index.json`, with file-level `.sillage_managed.json` tracking for safe overwrites):
 
 ```text
 outputs/hosp_L1/
@@ -198,7 +200,7 @@ outputs/hosp_L1/
   03_dynamic_actors.usd       SimLife occupant rigs & waypoint metadata
   04_disturbance_env.usda     HDRI, circuits, emergency lights, char decals & smoke volumes
   05_physics_overrides.usda   low-friction spills, flood drag & spatial force metadata
-  source_spec.yaml            typed WorldSpec (readable with zero USD)
+  source_spec.yaml            typed WorldSpec (also mirrored to world_spec.yaml; zero-USD readable)
   world_manifest.json         exact 3D object ground truth, topology & audit hashes
 ```
 
@@ -226,7 +228,7 @@ Batch production quality is guarded by an independent re-opened disk-USD truth a
 | **Topology Diversity, 4-Tier Dressing & Skyscraper Streaming** | 6 skeletons × 36 roles + 20F setback tower + `WorldEditor` | **6/6** unique topology graphs, **2.1×–3.3×** rich prop density (`≥ 14` props/room), **20F** (`73.5 m`, 138 rooms) streaming `≤ 3/20` floors at **`6.06–6.73 GB`** flat VRAM, `0.0 m` untouched-room edit diff |
 | **Multimodal Authoring & Physics QA Gate** | 20 floorplans + 3 NL/edit worlds + 3 Photo Real-to-Sim worlds | **20/20** floorplans, **9/9** NL edit rounds, **3/3** Image-to-3D worlds (`0.0 mm` PhysX drift) |
 | **Coupled Multi-Hazard DAG & Counterfactual Isolation** | 15 GPU disaster branches + 16 counterfactual pairs + Voronoi/thermal/flood/evac/acoustics | **15/15** GPU branches pass, `0` USD void penetrations, `0` OOB, **16/16** pairs with `0` unaffected-room discrete diffs, `+15 dB` door-gated acoustic contrast, strict flood volume conservation |
-| **Runtime Stability & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, **10/10** examples & full `pytest` suite pass |
+| **Runtime Stability & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, **10/10** examples, **6/6** frozen v1.0 schemas & **169/169** `pytest` pass |
 
 ---
 

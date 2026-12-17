@@ -13,7 +13,7 @@ Sillage is engineered to run smoothly across **three hardware tiers**, from a la
 ## Tier 0: Pure Python (Zero GPU, Zero OpenUSD)
 
 ```bash
-git clone <your-repo-url> Sillage
+git clone https://github.com/Hansheng-LIANG/Sillage.git
 cd Sillage
 python3 -m venv .venv
 source .venv/bin/activate
@@ -61,7 +61,7 @@ Install `usd-core` (and dev tools if running the test suite):
 pip install -e ".[dev]"
 ```
 
-Run the exact same CLI commands with `--procedural-only` (removing `--spec-only`) to compile real 5-layer OpenUSD stages (`world.usda` + `01_architecture.usd` .. `05_physics_overrides.usda`):
+Run the exact same CLI commands with `--procedural-only` (removing `--spec-only`) to compile real 5-layer OpenUSD stages (`world.usda` + `01_architecture.usd` .. `05_physics_overrides.usda`; pass `--theme skyscraper_mixed --floors 20 --streaming` to emit per-floor `floors/floor_XX/floor_XX.usda` payloads + `00_tower_shell_proxy.usd` + `00_tower_vertical_cores.usd`):
 
 ```bash
 sillage build --theme retail_mall --procedural-only --out outputs/mall_L1

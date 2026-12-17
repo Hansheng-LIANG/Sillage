@@ -6,12 +6,12 @@ All **six building themes** in Sillage share the exact same unified pipeline (`b
 
 | Theme | Canonical Empty Shell | Vertical Cores & Features | 6 Domain Room Roles | Movable Contendable SimLife Resources |
 |---|---|---|---|---|
-| `hospital_clinic` | 21.0 × 13.6 m, 3F, 3.2 m ceil, 2.8 m corridor, 4-side daylight | U-stairwell + Hospital Elevator | `triage_lobby`, `emergency_bay`, `pharmacy_lab`, `nurse_station`, `clinic_exam`, `inpatient_ward` | `crash_cart`, `wheelchair` |
-| `office_lab` | 21.0 × 13.6 m, 3F, 3.2 m ceil, 2.4 m corridor, N/S daylight | U-stairwell + Passenger Elevator | `lobby`, `open_office`, `wet_lab`, `meeting_room`, `exec_office`, `break_lounge` | `reagent_cart`, `office_chair` |
+| `hospital_clinic` | 24.0 × 14.4 m, 3F, 3.2 m ceil, 2.8 m corridor, 4-side daylight | U-stairwell + Hospital Elevator | `triage_lobby`, `emergency_bay`, `pharmacy_lab`, `nurse_station`, `clinic_exam`, `inpatient_ward` | `crash_cart`, `wheelchair` |
+| `office_lab` | 22.0 × 15.6 m, 3F, 3.2 m ceil, 2.4 m corridor, N/S daylight | U-stairwell + Passenger Elevator | `lobby`, `open_office`, `wet_lab`, `meeting_room`, `exec_office`, `break_lounge` | `reagent_cart`, `office_chair` |
 | `dorm_apartment` | 18.0 × 11.8 m, 3F, 3.0 m ceil, 2.0 m corridor, 4-side daylight | Walk-up U-stairwell (no elevator) | `dorm_lobby`, `dorm_quad`, `dorm_double`, `apt_living`, `study_lounge`, `washroom` | `luggage_case`, `study_chair` |
-| `warehouse_factory` | 22.0 × 14.0 m, 2F, 4.2 m ceil, 2.6 m corridor, N/S daylight | U-stairwell + Freight Elevator | `loading_bay`, `high_rack_storage`, `packing_floor`, `assembly_line`, `qc_office`, `tool_locker` | `pallet_jack`, `safety_cone` |
-| `retail_mall` | 22.0 × 14.4 m, 3F, 3.5 m ceil, 2.8 m corridor, open atrium | U-stairwell + Passenger Elevator + 3F Atrium Lightwell | `atrium_plaza`, `fashion_boutique`, `convenience_mart`, `cafe_bistro`, `food_court`, `book_showroom` | `restock_cart`, `mall_chair` |
-| `hotel_residence` | 21.0 × 13.4 m, 3F, 3.15 m ceil, 2.2 m corridor, 4-side daylight | U-stairwell + Passenger Elevator | `hotel_lobby`, `all_day_dining`, `fitness_lounge`, `guest_king`, `exec_suite`, `linen_service` | `luggage_cart`, `luggage_rack` |
+| `warehouse_factory` | 24.0 × 15.6 m, 2F, 4.2 m ceil, 2.6 m corridor, N/S daylight | U-stairwell + Freight Elevator | `loading_bay`, `high_rack_storage`, `packing_floor`, `assembly_line`, `qc_office`, `tool_locker` | `pallet_jack`, `safety_cone` |
+| `retail_mall` | 24.0 × 16.8 m, 3F, 3.5 m ceil, 2.6 m corridor, open atrium | U-stairwell + Passenger Elevator + 3F Atrium Lightwell | `atrium_plaza`, `fashion_boutique`, `convenience_mart`, `cafe_bistro`, `food_court`, `book_showroom` | `restock_cart`, `mall_chair` |
+| `hotel_residence` | 22.0 × 16.8 m, 3F, 3.15 m ceil, 2.2 m corridor, 4-side daylight | U-stairwell + Passenger Elevator | `hotel_lobby`, `all_day_dining`, `fitness_lounge`, `guest_king`, `exec_suite`, `linen_service` | `luggage_cart`, `luggage_rack` |
 
 ## 2. Empty-Shell Reverse Inference & Irregular Wing Partitioning
 
