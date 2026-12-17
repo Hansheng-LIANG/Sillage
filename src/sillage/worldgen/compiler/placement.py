@@ -9,6 +9,52 @@ from sillage.specs.structure import contains
 from .geometry import outline
 
 
+def _obb_2d_info(obj) -> tuple[float, float, float, float, float, float, float, float] | None:
+    """Return `(cx, cy, ux, uy, vx, vy, hx, hy)` in world XY from compiled/baked matrix + local_bounds."""
+    mat = obj.attributes.get("baked_matrix") or obj.attributes.get("compiled_matrix")
+    lb = obj.attributes.get("local_bounds")
+    if not mat or len(mat) != 16 or not lb or len(lb) != 2:
+        return None
+    r0x, r0y = float(mat[0]), float(mat[1])
+    r1x, r1y = float(mat[4]), float(mat[5])
+    n0 = math.hypot(r0x, r0y)
+    n1 = math.hypot(r1x, r1y)
+    if n0 < 1e-6 or n1 < 1e-6:
+        return None
+    ux, uy = r0x / n0, r0y / n0
+    vx, vy = r1x / n1, r1y / n1
+    # Only use 2D OBB fast path when box is approximately upright (no large pitch/roll)
+    if abs(float(mat[10])) < 0.98:
+        return None
+    lmn, lmx = lb[0], lb[1]
+    lcx = 0.5 * (float(lmn[0]) + float(lmx[0]))
+    lcy = 0.5 * (float(lmn[1]) + float(lmx[1]))
+    hx = 0.5 * abs(float(lmx[0]) - float(lmn[0])) * n0
+    hy = 0.5 * abs(float(lmx[1]) - float(lmn[1])) * n1
+    tx, ty = float(mat[12]), float(mat[13])
+    cx = tx + lcx * r0x + lcy * r1x
+    cy = ty + lcx * r0y + lcy * r1y
+    return (cx, cy, ux, uy, vx, vy, hx, hy)
+
+
+def _obb_2d_overlap_depth(a_info, b_info) -> float:
+    """Return minimum 2D SAT penetration depth (> 0 if overlapping, <= 0 if separated)."""
+    acx, acy, aux, auy, avx, avy, ahx, ahy = a_info
+    bcx, bcy, bux, buy, bvx, bvy, bhx, bhy = b_info
+    dx, dy = bcx - acx, bcy - acy
+    min_pen = float("inf")
+    for ax, ay in ((aux, auy), (avx, avy), (bux, buy), (bvx, bvy)):
+        dist = abs(dx * ax + dy * ay)
+        ra = ahx * abs(aux * ax + auy * ay) + ahy * abs(avx * ax + avy * ay)
+        rb = bhx * abs(bux * ax + buy * ay) + bhy * abs(bvx * ax + bvy * ay)
+        pen = (ra + rb) - dist
+        if pen < min_pen:
+            min_pen = pen
+        if min_pen <= 0.0:
+            return min_pen
+    return min_pen
+
+
 def check_explicit_overlaps(objects, spec, tolerance_m=0.02):
     """Fail fast when two authored/explicit non-parent-child props interpenetrate in 3D."""
     by_id = {p.prop_id: p for p in spec.props}
@@ -23,6 +69,7 @@ def check_explicit_overlaps(objects, spec, tolerance_m=0.02):
     ]
     for i, a in enumerate(checked):
         pa = by_id[a.object_id]
+        oa = _obb_2d_info(a)
         for b in checked[i + 1 :]:
             pb = by_id[b.object_id]
             if pa.parent_prop_id == b.object_id or pb.parent_prop_id == a.object_id:
@@ -32,6 +79,21 @@ def check_explicit_overlaps(objects, spec, tolerance_m=0.02):
                 for k in range(3)
             ]
             if all(d > tolerance_m for d in ov):
+                # Narrow-phase 2D SAT for rotated boxes & cylinder circular footprint (P06)
+                ob = _obb_2d_info(b)
+                if oa is not None and ob is not None:
+                    pen_2d = _obb_2d_overlap_depth(oa, ob)
+                    if pen_2d <= tolerance_m:
+                        continue
+                elif a.attributes.get("shape") == "cylinder" and b.attributes.get("shape") == "cylinder":
+                    ra_c = 0.5 * max(a.aabb_max[0] - a.aabb_min[0], a.aabb_max[1] - a.aabb_min[1])
+                    rb_c = 0.5 * max(b.aabb_max[0] - b.aabb_min[0], b.aabb_max[1] - b.aabb_min[1])
+                    dc = math.hypot(
+                        0.5 * (a.aabb_min[0] + a.aabb_max[0]) - 0.5 * (b.aabb_min[0] + b.aabb_max[0]),
+                        0.5 * (a.aabb_min[1] + a.aabb_max[1]) - 0.5 * (b.aabb_min[1] + b.aabb_max[1]),
+                    )
+                    if (ra_c + rb_c) - dc <= tolerance_m:
+                        continue
                 raise ValueError(
                     f"Explicit prop overlap between {a.object_id} and {b.object_id}: "
                     f"overlap_xyz=({ov[0]:.3f}, {ov[1]:.3f}, {ov[2]:.3f}) m"
@@ -78,7 +140,17 @@ def separate(stage, objects, spec):
     movable = [o for o in objects if not o.attributes.get("supported_by")]
     partial = any(p.attributes.get("generated") for p in spec.props)
     pinned = {
-        p.prop_id for p in spec.props if partial and not p.attributes.get("generated")
+        p.prop_id
+        for p in spec.props
+        if (partial and not p.attributes.get("generated"))
+        or (
+            p.placement == "explicit"
+            and (
+                p.attributes.get("exact_center_z")
+                or p.category == "structural_beam"
+                or p.attributes.get("allow_overlap")
+            )
+        )
     }
     movable.sort(
         key=lambda o: (
@@ -130,11 +202,28 @@ def separate(stage, objects, spec):
                     continue
                 if dx or dy:
                     for member in [obj, *grouped[obj.object_id]]:
-                        attr = stage.GetPrimAtPath(member.prim_path).GetAttribute(
-                            "xformOp:translate"
-                        )
+                        m_prim = stage.GetPrimAtPath(member.prim_path)
+                        attr = m_prim.GetAttribute("xformOp:translate")
                         attr.Set(attr.Get() + Gf.Vec3d(dx, dy, 0))
                         member.attributes["placement_adjustment_xy"] = [dx, dy]
+                        # Keep manifest pose, AABB, and compiled_matrix synchronized with final USD transform (P03)
+                        m_mat = UsdGeom.Xformable(m_prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                        m_tr = m_mat.ExtractTranslation()
+                        member.pose_xyz = (float(m_tr[0]), float(m_tr[1]), float(m_tr[2]))
+                        member.aabb_min = (
+                            float(member.aabb_min[0]) + dx,
+                            float(member.aabb_min[1]) + dy,
+                            float(member.aabb_min[2]),
+                        )
+                        member.aabb_max = (
+                            float(member.aabb_max[0]) + dx,
+                            float(member.aabb_max[1]) + dy,
+                            float(member.aabb_max[2]),
+                        )
+                        if not member.attributes.get("baked_matrix"):
+                            member.attributes["compiled_matrix"] = [
+                                float(m_mat[r][c]) for r in range(4) for c in range(4)
+                            ]
                         sp = spec_by_id.get(member.object_id)
                         if sp is not None and sp.pose_xyz_yaw is not None:
                             px, py, pz, pyaw = sp.pose_xyz_yaw

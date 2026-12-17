@@ -11,7 +11,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from sillage.specs.structure import rectangles
+from sillage.specs.structure import (
+    is_axis_aligned,
+    polygon_interior_point,
+    polygon_safe_interior_point,
+    rectangles,
+)
 from sillage.specs.world_spec import (
     PhysicsForceSpec,
     RoomSpec,
@@ -23,12 +28,14 @@ from sillage.worldgen.compiler.geometry import outline
 
 
 def _room_interior_xy(room: RoomSpec) -> tuple[float, float]:
-    rects = list(rectangles(outline(room)))
-    if rects:
-        (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
-        return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
-    (x0, y0), (x1, y1) = room.bounds_xy
-    return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    poly = outline(room)
+    if is_axis_aligned(poly):
+        rects = list(rectangles(poly))
+        if rects:
+            (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
+            return (0.5 * (x0 + x1), 0.5 * (y0 + y1))
+    pt = polygon_safe_interior_point(poly, min_margin=0.15) or polygon_interior_point(poly)
+    return (float(pt[0]), float(pt[1]))
 
 
 HazardKind = Literal["earthquake", "fire", "flood", "power_outage", "aftershock"]

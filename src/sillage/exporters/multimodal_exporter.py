@@ -55,12 +55,20 @@ def _is_strict_int(v: Any) -> bool:
 
 
 def _room_interior_xy(room: Any) -> tuple[float, float]:
-    rects = list(rectangles(outline(room)))
-    if rects:
-        (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
-        return (round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3))
-    (x0, y0), (x1, y1) = room.bounds_xy
-    return (round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3))
+    from sillage.specs.structure import (
+        is_axis_aligned,
+        polygon_interior_point,
+        polygon_safe_interior_point,
+    )
+
+    poly = outline(room)
+    if is_axis_aligned(poly):
+        rects = list(rectangles(poly))
+        if rects:
+            (x0, y0), (x1, y1) = max(rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
+            return (round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3))
+    pt = polygon_safe_interior_point(poly, min_margin=0.15) or polygon_interior_point(poly)
+    return (round(float(pt[0]), 3), round(float(pt[1]), 3))
 
 
 def export_trajectory_hdf5(
@@ -455,15 +463,43 @@ def export_eqa_jsonl_dataset(
         ev_mode_3 = "trajectory_grounded"
         src_3 = {q_b.spec.meta.world_id: {"mode": "trajectory_frames", "frame_indices": fidxs_3}}
     else:
-        vis_room = f0_rooms[0]
-        rects_vis = list(rectangles(outline(vis_room)))
-        (vx0, vy0), (vx1, vy1) = (
-            max(rects_vis, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
-            if rects_vis
-            else vis_room.bounds_xy
+        from sillage.specs.structure import (
+            contains as _poly_contains,
+            is_axis_aligned,
+            polygon_interior_point,
+            polygon_safe_interior_point,
         )
-        cam_pose = (round(vx0 + min(0.5, 0.25 * (vx1 - vx0)), 3), round(vy0 + min(0.5, 0.25 * (vy1 - vy0)), 3), vis_room.elevation_z + 1.45)
-        lookat = (round(0.5 * (vx0 + vx1), 3), round(0.5 * (vy0 + vy1), 3), vis_room.elevation_z + 0.75)
+
+        vis_room = f0_rooms[0]
+        poly_vis = outline(vis_room)
+        if is_axis_aligned(poly_vis):
+            rects_vis = list(rectangles(poly_vis))
+            (vx0, vy0), (vx1, vy1) = (
+                max(rects_vis, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]))
+                if rects_vis
+                else vis_room.bounds_xy
+            )
+            cam_pose = (
+                round(vx0 + min(0.5, 0.25 * (vx1 - vx0)), 3),
+                round(vy0 + min(0.5, 0.25 * (vy1 - vy0)), 3),
+                vis_room.elevation_z + 1.45,
+            )
+            lookat = (round(0.5 * (vx0 + vx1), 3), round(0.5 * (vy0 + vy1), 3), vis_room.elevation_z + 0.75)
+        else:
+            icx, icy = polygon_safe_interior_point(poly_vis, min_margin=0.20) or polygon_interior_point(poly_vis)
+            far_v = max(poly_vis, key=lambda v: math.hypot(v[0] - icx, v[1] - icy))
+            ex, ey = icx, icy
+            for frac in (0.45, 0.30, 0.15):
+                tx = icx + (far_v[0] - icx) * frac
+                ty = icy + (far_v[1] - icy) * frac
+                if _poly_contains(poly_vis, tx, ty):
+                    ex, ey = tx, ty
+                    break
+            if math.hypot(ex - icx, ey - icy) < 0.05:
+                lookat = (round(icx + 0.5, 3), round(icy, 3), vis_room.elevation_z + 0.75)
+            else:
+                lookat = (round(icx, 3), round(icy, 3), vis_room.elevation_z + 0.75)
+            cam_pose = (round(ex, 3), round(ey, 3), vis_room.elevation_z + 1.45)
         vis_room_id = vis_room.room_id
         fidxs_3 = []
         ev_mode_3 = "snapshot_grounded"
@@ -584,11 +620,13 @@ def verify_eqa_evidence_traceability(
     """Independently verify per-world entity traceability and trajectory frame/branch/viewpoint grounding."""
     entities_by_world: dict[str, set[str]] = {}
     branch_by_world: dict[str, str] = {}
+    queries_by_world: dict[str, OfflineWorldQuery] = {}
 
     for wd in world_dirs:
         wd_p = Path(wd)
         q = OfflineWorldQuery(wd_p)
         wid = q.spec.meta.world_id
+        queries_by_world[wid] = q
         bm_path = wd_p / "branch_meta.json"
         if bm_path.is_file():
             try:
@@ -738,6 +776,51 @@ def verify_eqa_evidence_traceability(
             ):
                 frame_mismatches.append({"sample_id": sid, "error": "missing_visibility_ground_truth_viewpoint"})
                 bad_frame_rows.add(row_idx)
+            else:
+                # Verify camera viewpoint actually lies inside a valid room of the cited world and matches claimed room (N06)
+                vis_wid = row_wids[0] if row_wids else None
+                q_vis = queries_by_world.get(vis_wid) if vis_wid else None
+                if q_vis is not None:
+                    actual_cam_room = q_vis.room_at(float(vis_cam[0]), float(vis_cam[1]), float(vis_cam[2]))
+                    claimed_room = vis_payload.get("room_id")
+                    q_text = str(row.get("question", ""))
+                    if actual_cam_room is None:
+                        frame_mismatches.append(
+                            {
+                                "sample_id": sid,
+                                "error": "visibility_camera_outside_building",
+                                "cam_pose_xyz": vis_cam,
+                                "claimed_room_id": claimed_room,
+                            }
+                        )
+                        bad_frame_rows.add(row_idx)
+                        bad_entity_rows.add(row_idx)
+                    elif claimed_room and str(claimed_room) != str(actual_cam_room):
+                        frame_mismatches.append(
+                            {
+                                "sample_id": sid,
+                                "error": "visibility_camera_room_mismatch",
+                                "actual_room_id": actual_cam_room,
+                                "claimed_room_id": claimed_room,
+                            }
+                        )
+                        bad_frame_rows.add(row_idx)
+                        bad_entity_rows.add(row_idx)
+                    else:
+                        # Also check if question text explicitly names a different room ("in <room_id> (")
+                        for cand_rid in q_vis.rooms_by_id:
+                            if f" in {cand_rid} (" in q_text and cand_rid != actual_cam_room:
+                                frame_mismatches.append(
+                                    {
+                                        "sample_id": sid,
+                                        "error": "visibility_question_room_mismatch",
+                                        "question_room_id": cand_rid,
+                                        "actual_room_id": actual_cam_room,
+                                    }
+                                )
+                                bad_frame_rows.add(row_idx)
+                                bad_entity_rows.add(row_idx)
+                                break
 
         requires_frames = ev_mode in ("trajectory_grounded", "hybrid_trajectory_and_snapshot")
         if ev_mode == "trajectory_grounded" and not fidxs:

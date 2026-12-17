@@ -1,5 +1,6 @@
 """Inspect authored physics and composed visual bounds without launching Kit."""
 
+import math
 from pathlib import Path
 from pxr import Gf, Usd, UsdGeom, UsdPhysics
 from sillage.specs.manifest import WorldManifest
@@ -108,28 +109,20 @@ def architecture(stage, spec):
             if f"/Room_{room.room_id}/Floor" in str(p.GetPath())
         ]
         floors = [box(p) for p in floor_prims]
-        from sillage.specs.structure import is_axis_aligned, polygon_area, rectangles
-        from sillage.worldgen.compiler.geometry import subtract_cutouts_xy
+        from sillage.specs.structure import (
+            is_axis_aligned,
+            polygon_area,
+            polygon_boolean_area,
+            rect_to_polygon,
+        )
         from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
         poly_rm = outline(room)
-        area = polygon_area(poly_rm)
         cut_rects = list(room_floor_cutouts(spec, room))
         if cut_rects:
-            if is_axis_aligned(poly_rm):
-                parts = list(rectangles(room.polygon)) if room.polygon else [room.bounds_xy]
-                area = sum(
-                    (sx1 - sx0) * (sy1 - sy0)
-                    for part in parts
-                    for (sx0, sy0), (sx1, sy1) in subtract_cutouts_xy(part, cut_rects)
-                )
-            else:
-                # Subtract interior cutout areas cleanly for oblique rooms
-                cut_area = sum(
-                    max(0.0, c[1][0] - c[0][0]) * max(0.0, c[1][1] - c[0][1])
-                    for c in cut_rects
-                )
-                area = max(0.0, area - cut_area)
+            area = polygon_boolean_area([poly_rm], [rect_to_polygon(c) for c in cut_rects])
+        else:
+            area = polygon_area(poly_rm)
 
         def _mesh_top_area(mp) -> float:
             mesh = UsdGeom.Mesh(mp)
@@ -162,27 +155,86 @@ def architecture(stage, spec):
         else:
             actual = sum(_mesh_top_area(mp) for mp in floor_prims)
         if (
-            not floors
+            (area > 0.02 and not floors)
             or abs(area - actual) > 0.02
             or any(abs(b.GetMax()[2] - room.elevation_z) > 0.01 for b in floors)
         ):
             failures.append(room.room_id + "/floor")
 
-    def _point_in_wall_obb(wp, pt: tuple[float, float, float]) -> bool:
-        mesh = UsdGeom.Mesh(wp)
-        pts = mesh.GetPointsAttr().Get()
-        if not pts:
-            return bool(box(wp).Contains(Gf.Vec3d(*pt)))
-        xf = UsdGeom.Xformable(wp).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
-        lp = xf.GetInverse().Transform(Gf.Vec3d(*pt))
-        xs = [float(p[0]) for p in pts]
-        ys = [float(p[1]) for p in pts]
-        zs = [float(p[2]) for p in pts]
+        # Audit ceiling slab cutouts as well (G03/V01): claimed ceiling_cutouts & damage.ceiling_hole must be removed in USD
+        raw_c_cuts = list(room.attributes.get("ceiling_cutouts", []) or [])
+        dmg_c = room.attributes.get("damage", {}) or {}
+        if dmg_c.get("ceiling_hole"):
+            raw_c_cuts.append({"bounds_xy": dmg_c["ceiling_hole"]})
+        if raw_c_cuts:
+            c_cut_polys = []
+            for c in raw_c_cuts:
+                raw_c = c.get("bounds_xy") if isinstance(c, dict) else c
+                if isinstance(raw_c, (list, tuple)) and len(raw_c) == 2:
+                    c_cut_polys.append(
+                        rect_to_polygon(((float(raw_c[0][0]), float(raw_c[0][1])), (float(raw_c[1][0]), float(raw_c[1][1]))))
+                    )
+            if c_cut_polys:
+                exp_ceil_area = polygon_boolean_area([poly_rm], c_cut_polys)
+                ceil_prims = [
+                    p
+                    for p in Usd.PrimRange(prim)
+                    if p.IsA(UsdGeom.Mesh)
+                    and f"/Room_{room.room_id}/Ceiling" in str(p.GetPath())
+                    and not p.GetName().startswith("CeilingFixture")
+                    and not p.GetName().startswith("CeilingRib")
+                ]
+                act_ceil_area = sum(_mesh_top_area(mp) for mp in ceil_prims)
+                if abs(exp_ceil_area - act_ceil_area) > 0.02:
+                    failures.append(room.room_id + "/ceiling")
+
+    # Collect glass partition panes across loaded rooms to catch glass sealing doors/openings (V01)
+    glass_pane_prims = [
+        p
+        for p in stage.Traverse()
+        if p.IsA(UsdGeom.Gprim)
+        and p.GetName() == "Pane"
+        and "/GlassPartition_" in str(p.GetPath())
+    ]
+
+    # Precompute world AABB + inverse transform + local OBB bounds ONCE per wall/glass prim (1000x faster on towers!)
+    def _build_obb_cache(prims):
+        entries = []
+        for mp in prims:
+            wb = box(mp)
+            if wb.IsEmpty():
+                continue
+            pts = UsdGeom.Mesh(mp).GetPointsAttr().Get() if mp.IsA(UsdGeom.Mesh) else None
+            if pts:
+                xf = UsdGeom.Xformable(mp).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+                inv_xf = xf.GetInverse()
+                xs = [float(p[0]) for p in pts]
+                ys = [float(p[1]) for p in pts]
+                zs = [float(p[2]) for p in pts]
+                entries.append((wb, inv_xf, (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))))
+            else:
+                entries.append((wb, None, None, None))
+        return entries
+
+    wall_obbs = _build_obb_cache(wall_prims)
+    glass_obbs = _build_obb_cache(glass_pane_prims)
+
+    def _point_in_cached_obb(entry, pt: tuple[float, float, float], pad: float = 1e-4) -> bool:
+        wb, inv_xf, lmin, lmax = entry
+        pvec = Gf.Vec3d(pt[0], pt[1], pt[2])
+        if not wb.Contains(pvec):
+            return False
+        if inv_xf is None or lmin is None or lmax is None:
+            return True
+        lp = inv_xf.Transform(pvec)
         return (
-            min(xs) - 1e-4 <= lp[0] <= max(xs) + 1e-4
-            and min(ys) - 1e-4 <= lp[1] <= max(ys) + 1e-4
-            and min(zs) - 1e-4 <= lp[2] <= max(zs) + 1e-4
+            lmin[0] - pad <= lp[0] <= lmax[0] + pad
+            and lmin[1] - pad <= lp[1] <= lmax[1] + pad
+            and lmin[2] - pad <= lp[2] <= lmax[2] + pad
         )
+
+    from sillage.specs.structure import merged_room_wall_intervals
+    from sillage.worldgen.compiler.geometry import opening_wall_yaw
 
     for op in spec.structure.openings:
         op_rooms = [rooms_by_id[c] for c in op.connects if c in rooms_by_id]
@@ -190,13 +242,85 @@ def architecture(stage, spec):
             continue
         if is_streaming and not any(is_floor_loaded(stage, r.floor_index) for r in op_rooms):
             continue
-        z = op_rooms[0].elevation_z
-        if any(_point_in_wall_obb(wp, (*op.center_xy, z + 1.1)) for wp in wall_prims):
+        z = float(op_rooms[0].elevation_z)
+        sill = 0.85 if "exterior" in op.connects else 0.0
+        wyaw = opening_wall_yaw(op_rooms[0], op.center_xy)
+        tx, ty = math.cos(wyaw), math.sin(wyaw)
+        ox, oy = float(op.center_xy[0]), float(op.center_xy[1])
+        half_w = max(0.05, float(op.width_m) * 0.5)
+        h_op = max(0.3, float(op.height_m))
+        # Probe pass-through cross-section across width and height against both Wall_* and GlassPartition panes (V01)
+        probes = [
+            (ox + frac * half_w * tx, oy + frac * half_w * ty, z + sill + zf * h_op)
+            for frac in (-0.72, -0.36, 0.0, 0.36, 0.72)
+            for zf in (0.25, 0.55, 0.85)
+        ]
+        blocked_wall = any(
+            _point_in_cached_obb(wo, pt)
+            for pt in probes
+            for wo in wall_obbs
+        )
+        blocked_glass = any(
+            _point_in_cached_obb(go, pt)
+            for pt in probes
+            for go in glass_obbs
+        )
+        if blocked_wall or blocked_glass:
             failures.append(op.opening_id + "/blocked")
         if op.door_mode == "closed_pushable":
             _, hinge = find_door_prims(stage, op.opening_id, "/World", floor_index=op_rooms[0].floor_index)
             if not hinge:
                 failures.append(op.opening_id + "/hinge")
+
+    # Audit causal wall breaches: must align with a room wall AND be clear of solid Wall_* colliders in USD (V01)
+    for room in spec.structure.rooms:
+        if is_streaming and not is_floor_loaded(stage, room.floor_index):
+            continue
+        dmg = room.attributes.get("damage", {}) or {}
+        raw_gaps = list(dmg.get("wall_gaps", []) or [])
+        if dmg.get("wall_gap"):
+            raw_gaps.append(dmg["wall_gap"])
+        if not raw_gaps:
+            continue
+        spans = merged_room_wall_intervals(outline(room))
+        for bi, gap in enumerate(raw_gaps):
+            if not gap:
+                continue
+            probe_pts: list[tuple[float, float, float]] = []
+            aligned = False
+            if isinstance(gap, dict) and gap.get("p0") and gap.get("p1"):
+                gx0, gy0 = float(gap["p0"][0]), float(gap["p0"][1])
+                gx1, gy1 = float(gap["p1"][0]), float(gap["p1"][1])
+                gz0, gz1 = float(gap["z0"]), float(gap["z1"])
+                for tx, ty, nx, ny, d, s0, s1 in spans:
+                    if abs(nx * gx0 + ny * gy0 - d) < 0.02 and abs(nx * gx1 + ny * gy1 - d) < 0.02:
+                        gs0, gs1 = tx * gx0 + ty * gy0, tx * gx1 + ty * gy1
+                        if min(max(gs0, gs1), s1) - max(min(gs0, gs1), s0) > 0.02:
+                            aligned = True
+                            break
+                zm = 0.5 * (gz0 + gz1)
+                for fr in (0.25, 0.5, 0.75):
+                    probe_pts.append((gx0 + fr * (gx1 - gx0), gy0 + fr * (gy1 - gy0), zm))
+            elif isinstance(gap, (list, tuple)) and len(gap) == 6:
+                gk, gf, ga, gb, gz0, gz1 = gap
+                lo_g, hi_g = min(float(ga), float(gb)), max(float(ga), float(gb))
+                for tx, ty, nx, ny, d, s0, s1 in spans:
+                    if gk == 0 and abs(ty) < 1e-4 and abs(abs(ny) - 1.0) < 1e-4 and abs(ny * float(gf) - d) < 0.015:
+                        sa_g, sb_g = tx * lo_g, tx * hi_g
+                        if min(max(sa_g, sb_g), s1) - max(min(sa_g, sb_g), s0) > 0.02:
+                            aligned = True
+                            break
+                    elif gk == 1 and abs(tx) < 1e-4 and abs(abs(nx) - 1.0) < 1e-4 and abs(nx * float(gf) - d) < 0.015:
+                        sa_g, sb_g = ty * lo_g, ty * hi_g
+                        if min(max(sa_g, sb_g), s1) - max(min(sa_g, sb_g), s0) > 0.02:
+                            aligned = True
+                            break
+                zm = 0.5 * (float(gz0) + float(gz1))
+                for fr in (0.25, 0.5, 0.75):
+                    v = lo_g + fr * (hi_g - lo_g)
+                    probe_pts.append((v, float(gf), zm) if gk == 0 else (float(gf), v, zm))
+            if not aligned or any(_point_in_cached_obb(wo, pt) for pt in probe_pts for wo in wall_obbs):
+                failures.append(f"{room.room_id}/wall_breach_{bi}")
     for tr in spec.structure.elevation_transitions:
         from_rm = rooms_by_id.get(tr.from_room)
         if is_streaming and from_rm is not None and not is_floor_loaded(stage, from_rm.floor_index):

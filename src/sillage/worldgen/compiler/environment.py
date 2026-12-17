@@ -246,16 +246,34 @@ def _build_disturbance_env_layer(
             if depth_m <= 0.004:
                 continue
             (x0, y0, z0), (x1, y1, _z1) = wf.bounds_xyz
-            surf_z = float(wf.params.get("water_surface_z_m", z0 + depth_m))
             rm_env = rooms_by_id_env.get(str(wf.host_unit_id))
+            base_elev = float(rm_env.elevation_z) if rm_env is not None else float(z0)
+            raw_surf = wf.params.get("water_surface_z_m")
+            surf_z = float(raw_surf) if raw_surf is not None else (base_elev + depth_m)
             custom_poly = getattr(wf, "polygon_xy", None) or (
                 wf.params.get("polygon_xy") if (wf.params.get("freeform_puddle") or rm_env is None) else None
             )
             if custom_poly and len(custom_poly) >= 3:
+                from sillage.specs.structure import polygons_overlap, rect_to_polygon
+
+                poly_pts_f = [(float(p[0]), float(p[1])) for p in custom_poly]
+                # Subtract union of explicit cutouts AND all overlapping room cutouts on this floor (F04)
+                puddle_holes: list[list[tuple[float, float]]] = []
+                for c_raw in wf.params.get("floor_cutouts") or ():
+                    puddle_holes.append(
+                        rect_to_polygon(((float(c_raw[0][0]), float(c_raw[0][1])), (float(c_raw[1][0]), float(c_raw[1][1]))))
+                    )
+                for r_fl in spec.structure.rooms:
+                    if r_fl.floor_index != wf.floor_index:
+                        continue
+                    if polygons_overlap(poly_pts_f, _room_outline(r_fl), eps=1e-4):
+                        for c_r in room_floor_cutouts(spec, r_fl):
+                            puddle_holes.append(rect_to_polygon(c_r))
                 sheet = _create_extruded_polygon_mesh(
                     stage,
                     f"/World/Disturbances/WaterSurfaces/{wf.field_id}",
-                    poly_xy=[(float(p[0]), float(p[1])) for p in custom_poly],
+                    poly_xy=poly_pts_f,
+                    holes_xy=puddle_holes or None,
                     z_bottom=surf_z - 0.008,
                     z_top=surf_z,
                     visual_mat=water_mat,

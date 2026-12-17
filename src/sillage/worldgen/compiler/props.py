@@ -47,7 +47,46 @@ def _compute_prop_pose(
 
     z = room.elevation_z
 
-    def _is_clear(px: float, py: float) -> bool:
+    from sillage.specs.structure import (
+        contains as _poly_contains,
+        edges as _poly_edges,
+        is_axis_aligned as _is_aa,
+        merged_room_wall_intervals as _merged_walls,
+        point_min_distance_to_boundary as _min_dist_bdy,
+        polygon_safe_interior_point as _safe_interior,
+    )
+    from .geometry import outline as _room_outline
+
+    rm_poly = _room_outline(room)
+    rm_edges = _poly_edges(rm_poly)
+    wall_clear_m = WALL_THICKNESS * 0.5 + 0.04
+
+    def _footprint_fits(px: float, py: float, yaw_r: float) -> bool:
+        if not _poly_contains(rm_poly, px, py):
+            return False
+        cy_r, sy_r = math.cos(yaw_r), math.sin(yaw_r)
+        hx_f, hy_f = sx * 0.5, sy * 0.5
+        for lx in (-hx_f, 0.0, hx_f):
+            for ly in (-hy_f, 0.0, hy_f):
+                wx = px + lx * cy_r - ly * sy_r
+                wy = py + lx * sy_r + ly * cy_r
+                if not _poly_contains(rm_poly, wx, wy):
+                    return False
+                if _min_dist_bdy(wx, wy, rm_edges) < wall_clear_m - 1e-4:
+                    return False
+        # Also sample midpoints along long edges so narrow concave spikes cannot poke through
+        if sx > 0.6 or sy > 0.6:
+            for frac in (-0.5, 0.5):
+                for lx, ly in ((hx_f * frac, hy_f), (hx_f * frac, -hy_f), (hx_f, hy_f * frac), (-hx_f, hy_f * frac)):
+                    wx = px + lx * cy_r - ly * sy_r
+                    wy = py + lx * sy_r + ly * cy_r
+                    if not _poly_contains(rm_poly, wx, wy) or _min_dist_bdy(wx, wy, rm_edges) < wall_clear_m - 1e-4:
+                        return False
+        return True
+
+    def _is_clear(px: float, py: float, yaw_r: float = 0.0, *, check_footprint: bool = False) -> bool:
+        if check_footprint and not _footprint_fits(px, py, yaw_r):
+            return False
         if any(
             math.hypot(px - ox, py - oy) < (rad + orad) for ox, oy, orad in placed_xy
         ):
@@ -58,71 +97,134 @@ def _compute_prop_pose(
             return False
         return True
 
+    is_oblique_room = room.polygon is not None and not _is_aa(rm_poly)
+
     if prop.placement == "blocking_corridor_partial" or room.room_type == "corridor":
-        dx_span = x1 - x0
-        dy_span = y1 - y0
-        wall_pad = WALL_THICKNESS + 0.10
-        if dx_span >= dy_span:
-            px = x0 + dx_span * rng.uniform(0.35, 0.68)
-            py = rng.choice([y0 + sy * 0.5 + wall_pad, y1 - sy * 0.5 - wall_pad])
-            py = max(y0 + 0.25, min(y1 - 0.25, py))
-            yaw = 0.0 if py < (y0 + y1) * 0.5 else math.pi
+        if is_oblique_room:
+            cands_corr: list[tuple[float, float, float]] = []
+            wall_pad = WALL_THICKNESS * 0.5 + 0.12
+            for tx, ty, nx, ny, d_line, s0, s1 in _merged_walls(rm_poly):
+                elen = s1 - s0
+                if elen <= sx + 0.35:
+                    continue
+                ox_l, oy_l = d_line * nx, d_line * ny
+                sm = 0.5 * (s0 + s1)
+                mx, my = ox_l + tx * sm, oy_l + ty * sm
+                inx, iny = nx, ny
+                if not _poly_contains(rm_poly, mx + inx * 0.20, my + iny * 0.20):
+                    inx, iny = -inx, -iny
+                wall_yaw = math.atan2(ty, tx)
+                off_n = sy * 0.5 + wall_pad
+                for frac in (0.30, 0.42, 0.50, 0.58, 0.70):
+                    sc = s0 + elen * frac
+                    px_c = ox_l + tx * sc + inx * off_n
+                    py_c = oy_l + ty * sc + iny * off_n
+                    if _footprint_fits(px_c, py_c, wall_yaw):
+                        cands_corr.append((px_c, py_c, wall_yaw))
+            rng.shuffle(cands_corr)
+            for px_c, py_c, yaw_c in cands_corr:
+                if _is_clear(px_c, py_c, yaw_c):
+                    return (px_c, py_c, z, yaw_c)
+            # Fall through to oblique interior sampling below if wall-hugging fails
         else:
-            px = rng.choice([x0 + sx * 0.5 + wall_pad, x1 - sx * 0.5 - wall_pad])
-            px = max(x0 + 0.25, min(x1 - 0.25, px))
-            py = y0 + dy_span * rng.uniform(0.35, 0.68)
-            yaw = math.pi / 2.0 if px < (x0 + x1) * 0.5 else -math.pi / 2.0
-        return (px, py, z, yaw)
+            dx_span = x1 - x0
+            dy_span = y1 - y0
+            wall_pad = WALL_THICKNESS + 0.10
+            if dx_span >= dy_span:
+                px = x0 + dx_span * rng.uniform(0.35, 0.68)
+                py = rng.choice([y0 + sy * 0.5 + wall_pad, y1 - sy * 0.5 - wall_pad])
+                py = max(y0 + 0.25, min(y1 - 0.25, py))
+                yaw = 0.0 if py < (y0 + y1) * 0.5 else math.pi
+            else:
+                px = rng.choice([x0 + sx * 0.5 + wall_pad, x1 - sx * 0.5 - wall_pad])
+                px = max(x0 + 0.25, min(x1 - 0.25, px))
+                py = y0 + dy_span * rng.uniform(0.35, 0.68)
+                yaw = math.pi / 2.0 if px < (x0 + x1) * 0.5 else -math.pi / 2.0
+            if not room.polygon or _footprint_fits(px, py, yaw):
+                return (px, py, z, yaw)
 
     if prop.placement == "against_wall":
-        from sillage.specs.structure import contains as _poly_contains, edges as _poly_edges, is_axis_aligned as _is_aa
-        from .geometry import outline as _room_outline
-
-        wall_pad = WALL_THICKNESS + 0.12
+        wall_pad = WALL_THICKNESS * 0.5 + 0.10
         candidates: list[tuple[float, float, float]] = []
-        rm_poly = _room_outline(room)
-        if room.polygon is not None and not _is_aa(rm_poly):
-            for (ax, ay), (bx, by) in _poly_edges(rm_poly):
-                elen = math.hypot(bx - ax, by - ay)
-                if elen <= sx + 0.45:
+        if is_oblique_room:
+            for tx, ty, nx, ny, d_line, s0, s1 in _merged_walls(rm_poly):
+                elen = s1 - s0
+                if elen <= sx + 0.25:
                     continue
-                tx, ty = (bx - ax) / elen, (by - ay) / elen
-                nx, ny = -ty, tx
-                mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
-                if not _poly_contains(rm_poly, mx + nx * 0.22, my + ny * 0.22):
-                    nx, ny = -nx, -ny
-                in_yaw = math.atan2(ny, nx)
+                ox_l, oy_l = d_line * nx, d_line * ny
+                sm = 0.5 * (s0 + s1)
+                mx, my = ox_l + tx * sm, oy_l + ty * sm
+                inx, iny = nx, ny
+                if not _poly_contains(rm_poly, mx + inx * 0.20, my + iny * 0.20):
+                    inx, iny = -inx, -iny
+                # Local +X (sx) runs ALONG wall tangent; local +Y (sy) runs perpendicular to wall (P02)!
+                wall_yaw = math.atan2(ty, tx)
                 off_n = sy * 0.5 + wall_pad
-                for frac in (0.25, 0.50, 0.75):
-                    px_c = ax + (bx - ax) * frac + nx * off_n
-                    py_c = ay + (by - ay) * frac + ny * off_n
-                    if _poly_contains(rm_poly, px_c, py_c):
-                        candidates.append((px_c, py_c, in_yaw))
+                lo_s = s0 + sx * 0.5 + 0.12
+                hi_s = s1 - sx * 0.5 - 0.12
+                if hi_s < lo_s:
+                    continue
+                for frac in (0.15, 0.30, 0.50, 0.70, 0.85):
+                    sc = lo_s + (hi_s - lo_s) * frac
+                    px_c = ox_l + tx * sc + inx * off_n
+                    py_c = oy_l + ty * sc + iny * off_n
+                    if _footprint_fits(px_c, py_c, wall_yaw):
+                        candidates.append((px_c, py_c, wall_yaw))
         else:
             for frac in (0.25, 0.50, 0.75):
                 if (x1 - x0) > sx + 0.6:
                     candidates.append(
-                        (x0 + (x1 - x0) * frac, y1 - sy * 0.5 - wall_pad, -math.pi / 2.0)
+                        (x0 + (x1 - x0) * frac, y1 - sy * 0.5 - (WALL_THICKNESS + 0.12), -math.pi / 2.0)
                     )
                     candidates.append(
-                        (x0 + (x1 - x0) * frac, y0 + sy * 0.5 + wall_pad, math.pi / 2.0)
+                        (x0 + (x1 - x0) * frac, y0 + sy * 0.5 + (WALL_THICKNESS + 0.12), math.pi / 2.0)
                     )
             for frac in (0.25, 0.50, 0.75):
                 if (y1 - y0) > sx + 0.6:
                     candidates.append(
-                        (x1 - sy * 0.5 - wall_pad, y0 + (y1 - y0) * frac, math.pi)
+                        (x1 - sy * 0.5 - (WALL_THICKNESS + 0.12), y0 + (y1 - y0) * frac, math.pi)
                     )
                     candidates.append(
-                        (x0 + sy * 0.5 + wall_pad, y0 + (y1 - y0) * frac, 0.0)
+                        (x0 + sy * 0.5 + (WALL_THICKNESS + 0.12), y0 + (y1 - y0) * frac, 0.0)
                     )
         rng.shuffle(candidates)
         for px, py, yaw in candidates:
             if (
                 (x0 + 0.15 <= px <= x1 - 0.15)
                 and (y0 + 0.15 <= py <= y1 - 0.15)
-                and _is_clear(px, py)
+                and _is_clear(px, py, yaw, check_footprint=is_oblique_room)
             ):
                 return (px, py, z, yaw)
+
+    if is_oblique_room:
+        # Collect wall-aligned + evenly spaced orientations for oblique/triangular rooms
+        wall_yaws = [math.atan2(w[1], w[0]) for w in _merged_walls(rm_poly)]
+        trial_yaws = wall_yaws + [k * math.pi / 8.0 for k in range(8)]
+        # Random rejection sampling strictly verifying rotated 4-corner footprint inside polygon
+        for _ in range(120):
+            px = rng.uniform(x0 + 0.15, max(x0 + 0.20, x1 - 0.15))
+            py = rng.uniform(y0 + 0.15, max(y0 + 0.20, y1 - 0.15))
+            yaw = rng.choice(trial_yaws) if rng.random() < 0.65 else rng.uniform(-math.pi, math.pi)
+            if _is_clear(px, py, yaw, check_footprint=True):
+                return (px, py, z, yaw)
+        # Deterministic fallback around deepest interior point testing all wall orientations
+        deep_pt = _safe_interior(rm_poly, min_margin=min(sx, sy) * 0.5 + wall_clear_m) or _safe_interior(rm_poly)
+        if deep_pt is not None:
+            for yaw in trial_yaws:
+                if _is_clear(deep_pt[0], deep_pt[1], yaw, check_footprint=True):
+                    return (deep_pt[0], deep_pt[1], z, yaw)
+            # Dense local grid around deep interior point
+            for r_step in (0.25, 0.50, 0.85, 1.25):
+                for a_idx in range(12):
+                    ang = a_idx * math.pi / 6.0
+                    gx = deep_pt[0] + r_step * math.cos(ang)
+                    gy = deep_pt[1] + r_step * math.sin(ang)
+                    for yaw in trial_yaws:
+                        if _is_clear(gx, gy, yaw, check_footprint=True):
+                            return (gx, gy, z, yaw)
+        raise ValueError(
+            f"Unplaceable prop {prop.prop_id} ({sx:.2f}x{sy:.2f}m, mode={prop.placement}) in oblique room {room.room_id}"
+        )
 
     margin_x = min((x1 - x0) * 0.35, sx * 0.5 + 0.40)
     margin_y = min((y1 - y0) * 0.35, sy * 0.5 + 0.40)

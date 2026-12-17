@@ -65,21 +65,42 @@ class EvacueeState:
 class EvacuationEngine:
     """Hazard-weighted multi-floor emergency evacuation & trapped-survivor state machine."""
 
-    def __init__(self, spec: WorldSpec) -> None:
+    def __init__(
+        self,
+        spec: WorldSpec,
+        *,
+        allow_breach_pass: bool = True,
+        min_breach_width_m: float = 0.80,
+        max_breach_sill_m: float = 0.35,
+    ) -> None:
         self.spec = spec
+        self.allow_breach_pass = bool(allow_breach_pass)
+        self.min_breach_width_m = float(min_breach_width_m)
+        self.max_breach_sill_m = float(max_breach_sill_m)
+        self.blocked_breach_reasons: dict[str, str] = {}
         self.rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
         self._adj: dict[str, list[tuple[str, float]]] = {r.room_id: [] for r in spec.structure.rooms}
 
         self._safe_room_points: dict[str, tuple[float, float, float]] = {}
 
         def _safe_room_xyz(r: RoomSpec) -> tuple[float, float, float]:
-            from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+            from sillage.specs.structure import (
+                is_axis_aligned,
+                polygon_interior_point,
+                polygon_safe_interior_point,
+                rect_to_polygon,
+            )
+            from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
             spawns = compute_safe_spawns_for_room(spec, r, max_spawns=1)
             if spawns:
                 sx, sy, sz = spawns[0]
                 return (float(sx), float(sy), float(sz))
             poly_r = outline(r)
+            cuts = [rect_to_polygon(c) for c in room_floor_cutouts(spec, r)]
+            safe_p = polygon_safe_interior_point(poly_r, holes=cuts, min_margin=0.22) or polygon_safe_interior_point(poly_r, holes=cuts)
+            if safe_p is not None:
+                return (float(safe_p[0]), float(safe_p[1]), float(r.elevation_z))
             if is_axis_aligned(poly_r):
                 rects = list(rectangles(poly_r))
                 if rects:
@@ -104,6 +125,36 @@ class EvacuationEngine:
                 d = max(1.0, math.dist(ca, cb))
                 self._adj[a].append((b, d))
                 self._adj[b].append((a, d))
+
+        # Horizontal causal wall breaches (explicit passability contract, N07)
+        seen_breach_pairs: set[tuple[str, str]] = set()
+        for r in spec.structure.rooms:
+            for bc in r.attributes.get("breach_couplings", []) or []:
+                nb = str(bc.get("to_room", ""))
+                if nb not in self._adj or nb == r.room_id:
+                    continue
+                rb = self.rooms_by_id[nb]
+                if rb.floor_index != r.floor_index:
+                    continue
+                bid = str(bc.get("breach_id") or f"breach_{r.room_id}_{nb}")
+                if not self.allow_breach_pass:
+                    self.blocked_breach_reasons[bid] = "breach_pass_disabled_by_policy"
+                    continue
+                bw = float(bc.get("width_m", 1.2))
+                sill_rel = float(bc.get("sill_z", r.elevation_z + 0.15)) - float(r.elevation_z)
+                if bw < self.min_breach_width_m:
+                    self.blocked_breach_reasons[bid] = f"breach_too_narrow:{bw:.2f}m"
+                    continue
+                if sill_rel > self.max_breach_sill_m:
+                    self.blocked_breach_reasons[bid] = f"breach_sill_too_high:{sill_rel:.2f}m"
+                    continue
+                pair = (min(r.room_id, nb), max(r.room_id, nb))
+                if pair not in seen_breach_pairs:
+                    seen_breach_pairs.add(pair)
+                    ca, cb = _center(r.room_id), _center(nb)
+                    d = max(1.2, math.dist(ca, cb) * 1.15)
+                    self._adj[r.room_id].append((nb, d))
+                    self._adj[nb].append((r.room_id, d))
 
         # Vertical stairwells
         for tr in spec.structure.elevation_transitions:

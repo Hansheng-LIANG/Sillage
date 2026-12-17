@@ -29,11 +29,11 @@ from sillage.specs.structure import (
     rectangles,
 )
 from sillage.worldgen.compiler.geometry import (
+    WALL_THICKNESS,
     canonical_line_2d,
     oriented_wall_segments,
     outline,
 )
-from sillage.worldgen.compiler.primitives import WALL_THICKNESS
 from sillage.worldgen.damage.operator_base import (
     DisasterContext,
     get_disaster_operator,
@@ -527,6 +527,140 @@ def _op_furniture_topple(
             ctx.provenance_ledger[dp.prop_id] = dp.attributes["provenance"]
 
 
+def _rot3_zyx(yaw_rad: float, rx_deg: float = 0.0, ry_deg: float = 0.0) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """Return 3 orthonormal column basis vectors `(ux, uy, uz)` matching USD `RotateZ(yaw) * RotateX(rx) * RotateY(ry)`."""
+    cz, sz = math.cos(yaw_rad), math.sin(yaw_rad)
+    cx, sx = math.cos(math.radians(rx_deg)), math.sin(math.radians(rx_deg))
+    cy, sy = math.cos(math.radians(ry_deg)), math.sin(math.radians(ry_deg))
+    # R = Rz * Rx * Ry (column-vector convention matching USD AddRotateZ -> AddRotateX -> AddRotateY)
+    # Rx * Ry:
+    a00, a01, a02 = cy, 0.0, sy
+    a10, a11, a12 = sx * sy, cx, -sx * cy
+    a20, a21, a22 = -cx * sy, sx, cx * cy
+    # Rz * (Rx * Ry):
+    r00 = cz * a00 - sz * a10
+    r01 = cz * a01 - sz * a11
+    r02 = cz * a02 - sz * a12
+    r10 = sz * a00 + cz * a10
+    r11 = sz * a01 + cz * a11
+    r12 = sz * a02 + cz * a12
+    r20, r21, r22 = a20, a21, a22
+    return ((r00, r10, r20), (r01, r11, r21), (r02, r12, r22))
+
+
+def _obb3_from_prop_pose(
+    px: float,
+    py: float,
+    pz: float,
+    yaw_rad: float,
+    size_xyz: tuple[float, float, float],
+    tilt_deg: list[float] | tuple[float, float] | None = None,
+    *,
+    exact_center_z: bool = False,
+) -> tuple[tuple[float, float, float], tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]], tuple[float, float, float]]:
+    """Construct `(center, (u0, u1, u2), (hx, hy, hz))` matching `props.py` USD compilation exactly."""
+    sx, sy, sz = float(size_xyz[0]), float(size_xyz[1]), float(size_xyz[2])
+    rx = float(tilt_deg[0]) if tilt_deg and len(tilt_deg) >= 1 else 0.0
+    ry = float(tilt_deg[1]) if tilt_deg and len(tilt_deg) >= 2 else 0.0
+    if exact_center_z:
+        zc = pz
+    elif tilt_deg and (abs(rx) > 1e-3 or abs(ry) > 1e-3):
+        zc = pz + max(sx, sy, sz) * 0.5 + 0.02
+    else:
+        zc = pz + sz * 0.5 + 0.002
+    axes = _rot3_zyx(yaw_rad, rx, ry)
+    return ((px, py, zc), axes, (sx * 0.5, sy * 0.5, sz * 0.5))
+
+
+def _obb3_corners(
+    obb: tuple[tuple[float, float, float], tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]], tuple[float, float, float]]
+) -> list[tuple[float, float, float]]:
+    (cx, cy, cz), (u0, u1, u2), (hx, hy, hz) = obb
+    pts: list[tuple[float, float, float]] = []
+    for sx in (-hx, hx):
+        for sy in (-hy, hy):
+            for sz in (-hz, hz):
+                pts.append(
+                    (
+                        cx + sx * u0[0] + sy * u1[0] + sz * u2[0],
+                        cy + sx * u0[1] + sy * u1[1] + sz * u2[1],
+                        cz + sx * u0[2] + sy * u1[2] + sz * u2[2],
+                    )
+                )
+    return pts
+
+
+def _obb3_penetration_sat(
+    obb_a: tuple[tuple[float, float, float], tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]], tuple[float, float, float]],
+    obb_b: tuple[tuple[float, float, float], tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]], tuple[float, float, float]],
+    margin: float = 0.0,
+) -> float:
+    """Exact 15-axis 3D Separating Axis Theorem penetration depth (> 0 iff overlapping within `margin`)."""
+    ca, ua, ha = obb_a
+    cb, ub, hb = obb_b
+    dx, dy, dz = cb[0] - ca[0], cb[1] - ca[1], cb[2] - ca[2]
+
+    def _dot(p, q):
+        return p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+
+    def _cross(p, q):
+        return (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+
+    axes: list[tuple[float, float, float]] = list(ua) + list(ub)
+    for a in ua:
+        for b in ub:
+            c = _cross(a, b)
+            n = math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2])
+            if n > 1e-6:
+                axes.append((c[0] / n, c[1] / n, c[2] / n))
+
+    min_pen = float("inf")
+    tvec = (dx, dy, dz)
+    for ax in axes:
+        dist = abs(_dot(tvec, ax))
+        ra = (
+            (ha[0] + margin) * abs(_dot(ua[0], ax))
+            + (ha[1] + margin) * abs(_dot(ua[1], ax))
+            + (ha[2] + margin) * abs(_dot(ua[2], ax))
+        )
+        rb = (
+            hb[0] * abs(_dot(ub[0], ax))
+            + hb[1] * abs(_dot(ub[1], ax))
+            + hb[2] * abs(_dot(ub[2], ax))
+        )
+        pen = (ra + rb) - dist
+        if pen < min_pen:
+            min_pen = pen
+        if min_pen <= 0.0:
+            return min_pen
+    return min_pen
+
+
+def _rect_strictly_inside_poly(
+    poly: list[tuple[float, float]],
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    wall_margin: float = 0.05,
+) -> bool:
+    """Return True iff closed rectangle `[x0,x1]x[y0,y1]` lies strictly inside `poly` with `wall_margin`."""
+    from sillage.specs.structure import point_min_distance_to_boundary, polygon_intersection_area, rect_to_polygon
+
+    if x1 <= x0 + 1e-4 or y1 <= y0 + 1e-4:
+        return False
+    b_edges = edges(poly)
+    for px in (x0, 0.5 * (x0 + x1), x1):
+        for py in (y0, 0.5 * (y0 + y1), y1):
+            if not contains(poly, px, py):
+                return False
+            if wall_margin > 0.0 and point_min_distance_to_boundary(px, py, b_edges) < wall_margin - 1e-4:
+                return False
+    rect_area = (x1 - x0) * (y1 - y0)
+    ov = polygon_intersection_area(rect_to_polygon(((x0, y0), (x1, y1))), poly)
+    return abs(ov - rect_area) <= max(1e-4, rect_area * 1e-3)
+
+
 def _op_ceiling_collapse(
     ctx: DisasterContext,
     ev: DisasterEventSpec,
@@ -535,28 +669,82 @@ def _op_ceiling_collapse(
     epicenter: tuple[float, float, float],
     shock_dir: tuple[float, float],
 ) -> None:
-    """D2: Ceiling cutout and overhead tiles / fixtures / duct debris."""
+    """D2: Ceiling cutout strictly inside room polygon and overhead tiles / fixtures / duct debris."""
+    from sillage.specs.structure import (
+        point_min_distance_to_boundary,
+        polygon_safe_interior_point,
+    )
+
     epx, epy, _ = epicenter
     sdx, sdy = shock_dir
+    room_poly = outline(room)
+    rm_edges = edges(room_poly)
     (x0, y0), (x1, y1) = room.bounds_xy
-    hw = min(1.2, (x1 - x0) * 0.28)
-    hd = min(1.1, (y1 - y0) * 0.28)
-    hx, hy = _clamp_in_room(room, epx, epy, pad=max(hw, hd) + 0.25)
-    hole = [[round(hx - hw, 3), round(hy - hd, 3)], [round(hx + hw, 3), round(hy + hd, 3)]]
+
+    # Pick anchor strictly inside room polygon maximizing clearance (D02)
+    safe_c = polygon_safe_interior_point(room_poly, min_margin=0.25) or polygon_safe_interior_point(room_poly)
+    if safe_c is None:
+        return
+    if contains(room_poly, epx, epy) and point_min_distance_to_boundary(epx, epy, rm_edges) >= 0.45:
+        hx, hy = float(epx), float(epy)
+    else:
+        hx, hy = float(safe_c[0]), float(safe_c[1])
+
+    max_hw = min(1.2, (x1 - x0) * 0.28)
+    max_hd = min(1.1, (y1 - y0) * 0.28)
+    chosen_rect: tuple[float, float, float, float] | None = None
+    # Try shrinking from requested size down to 0.35 m half-extent until hole fits strictly inside `room_poly`
+    for anchor_x, anchor_y in ((hx, hy), (float(safe_c[0]), float(safe_c[1]))):
+        for scale in (1.0, 0.85, 0.70, 0.55, 0.42, 0.32):
+            hw = max_hw * scale
+            hd = max_hd * scale
+            if hw < 0.22 or hd < 0.22:
+                continue
+            if _rect_strictly_inside_poly(room_poly, anchor_x - hw, anchor_y - hd, anchor_x + hw, anchor_y + hd, wall_margin=0.10):
+                chosen_rect = (anchor_x - hw, anchor_y - hd, anchor_x + hw, anchor_y + hd)
+                hx, hy = anchor_x, anchor_y
+                break
+        if chosen_rect is not None:
+            break
+
+    if chosen_rect is None:
+        # Room too narrow for a ceiling collapse hole: explicitly record skip without fake hole!
+        ctx.structural_changes.append(
+            {"event_id": ev.event_id, "room_id": room.room_id, "kind": "ceiling_hole", "skipped": True, "reason": "insufficient_interior_area"}
+        )
+        return
+
+    rx0, ry0, rx1, ry1 = chosen_rect
+    hw, hd = 0.5 * (rx1 - rx0), 0.5 * (ry1 - ry0)
+    hole = [[round(rx0, 3), round(ry0, 3)], [round(rx1, 3), round(ry1, 3)]]
     dmg = dict(room.attributes.get("damage", {}))
     dmg["ceiling_hole"] = hole
     room.attributes["damage"] = dmg
+    room.attributes.setdefault("ceiling_cutouts", []).append(
+        {"bounds_xy": hole, "kind": "ceiling_collapse", "event_id": ev.event_id}
+    )
     ctx.structural_changes.append(
         {"event_id": ev.event_id, "room_id": room.room_id, "kind": "ceiling_hole", "bounds_xy": hole}
     )
+
     z_drop = room.elevation_z + room.ceiling_height - 0.35
     n_tiles = 6 if ev.intensity >= 0.7 else 4
     for i in range(n_tiles):
         tid = ctx.unique_id(f"ceil_tile_{ev.event_id}_{i}")
-        tx = hx + rng.uniform(-hw * 0.75, hw * 0.75)
-        ty = hy + rng.uniform(-hd * 0.75, hd * 0.75)
+        tile_sz = (
+            round(min(rng.uniform(0.55, 0.78), max(0.28, hw * 1.4)), 3),
+            round(min(rng.uniform(0.52, 0.72), max(0.28, hd * 1.4)), 3),
+            0.045,
+        )
+        pad_t = 0.5 * max(tile_sz[0], tile_sz[1]) + 0.08
+        tx, ty = hx, hy
+        for _ in range(20):
+            cx_t = hx + rng.uniform(-max(0.02, hw - pad_t * 0.5), max(0.02, hw - pad_t * 0.5))
+            cy_t = hy + rng.uniform(-max(0.02, hd - pad_t * 0.5), max(0.02, hd - pad_t * 0.5))
+            if contains(room_poly, cx_t, cy_t) and point_min_distance_to_boundary(cx_t, cy_t, rm_edges) >= 0.12:
+                tx, ty = cx_t, cy_t
+                break
         tz = z_drop - i * 0.14
-        tile_sz = (round(rng.uniform(0.55, 0.78), 3), round(rng.uniform(0.52, 0.72), 3), 0.045)
         prov = {
             "source_world_id": ctx.intact_spec.meta.world_id,
             "source_structure": f"Room_{room.room_id}/Ceiling",
@@ -586,10 +774,17 @@ def _op_ceiling_collapse(
         ctx.baked_body_ids.add(tid)
         ctx.provenance_ledger[tid] = prov
     for tag, cat, sz, mat, mass in (
-        ("fixture", "task_light", (1.15, 0.22, 0.06), "steel", 3.2),
-        ("duct", "panel", (1.35, 0.26, 0.22), "steel", 6.5),
+        ("fixture", "task_light", (min(1.15, max(0.40, hw * 1.5)), 0.22, 0.06), "steel", 3.2),
+        ("duct", "panel", (min(1.35, max(0.45, hw * 1.6)), 0.26, 0.22), "steel", 6.5),
     ):
         fid = ctx.unique_id(f"ceil_{tag}_{ev.event_id}")
+        fx_c, fy_c = hx, hy
+        for _ in range(20):
+            cx_f = hx + rng.uniform(-min(0.4, hw * 0.5), min(0.4, hw * 0.5))
+            cy_f = hy + rng.uniform(-min(0.4, hd * 0.5), min(0.4, hd * 0.5))
+            if contains(room_poly, cx_f, cy_f) and point_min_distance_to_boundary(cx_f, cy_f, rm_edges) >= 0.14:
+                fx_c, fy_c = cx_f, cy_f
+                break
         prov = {
             "source_world_id": ctx.intact_spec.meta.world_id,
             "source_structure": f"Room_{room.room_id}/CeilingFixture",
@@ -603,8 +798,8 @@ def _op_ceiling_collapse(
                 category=cat,
                 placement="explicit",
                 pose_xyz_yaw=(
-                    round(hx + rng.uniform(-0.4, 0.4), 3),
-                    round(hy + rng.uniform(-0.4, 0.4), 3),
+                    round(fx_c, 3),
+                    round(fy_c, 3),
                     round(z_drop - 0.55, 3),
                     rng.uniform(-1.0, 1.0),
                 ),
@@ -613,7 +808,7 @@ def _op_ceiling_collapse(
                 attributes={
                     "procedural": True,
                     "material_hint": mat,
-                    "size_xyz": list(sz),
+                    "size_xyz": [round(float(v), 3) for v in sz],
                     "allow_overlap": True,
                     "tilt_deg": [round(rng.uniform(-25, 25), 1), round(rng.uniform(-20, 20), 1)],
                     "bake_impulse_Ns": [round(sdx * 1.2, 3), round(sdy * 1.2, 3), -2.5],
@@ -664,15 +859,33 @@ def _op_wall_breach(
     dmg["wall_gaps"] = gaps
     room.attributes["damage"] = dmg
 
-    # Wire real horizontal airflow/smoke diffusion edge across breached interior wall!
+    # Wire real horizontal airflow/smoke/flood coupling per distinct breach event (D06 & F05)!
+    gap_len = max(0.25, math.hypot(p1_gap[0] - p0_gap[0], p1_gap[1] - p0_gap[1]))
     if neighbor_room_id is not None and actual_solid_area_m2 > 0.05:
         couplings = list(room.attributes.get("breach_couplings", []))
-        if not any(c.get("to_room") == neighbor_room_id and c.get("kind") == "wall_breach" for c in couplings):
+        p0_r = [round(p0_gap[0], 4), round(p0_gap[1], 4)]
+        p1_r = [round(p1_gap[0], 4), round(p1_gap[1], 4)]
+        seg_key = tuple(sorted((tuple(p0_r), tuple(p1_r))))
+        same_seg = any(
+            c.get("to_room") == neighbor_room_id
+            and c.get("kind") == "wall_breach"
+            and c.get("p0")
+            and c.get("p1")
+            and tuple(sorted((tuple(c["p0"]), tuple(c["p1"])))) == seg_key
+            for c in couplings
+        )
+        if not same_seg:
             couplings.append(
                 {
+                    "breach_id": f"wall_breach_{ev.event_id}",
                     "to_room": neighbor_room_id,
                     "kind": "wall_breach",
                     "event_id": ev.event_id,
+                    "p0": p0_r,
+                    "p1": p1_r,
+                    "width_m": round(gap_len, 4),
+                    "sill_z": gz0,
+                    "top_z": gz1,
                     "area_m2": round(actual_solid_area_m2, 4),
                     "area_scale": round(max(0.35, actual_solid_area_m2 / 2.2), 3),
                 }
@@ -682,51 +895,97 @@ def _op_wall_breach(
     # Exact volume removed from USD architecture (`actual_solid_area_m2 * WALL_THICKNESS`)
     removed_vol_m3 = actual_solid_area_m2 * WALL_THICKNESS
     deb_cat, deb_mat = _wall_material_debris(room.wall_material)
-    ctx.structural_changes.append(
-        {
-            "event_id": ev.event_id,
-            "room_id": room.room_id,
-            "neighbor_room_id": neighbor_room_id,
-            "kind": "wall_breach",
-            "wall_gap": wall_gap,
-            "removed_area_m2": round(actual_solid_area_m2, 4),
-            "wall_thickness_m": WALL_THICKNESS,
-            "removed_volume_m3": round(removed_vol_m3, 4),
-            "source_wall_material": room.wall_material,
-        }
-    )
+
+    # Preload existing props in this room as 3D OBBs so rubble never spawns intersecting furniture or walls (D05)
+    from sillage.specs.structure import point_min_distance_to_boundary
+
+    rm_edges = edges(room_poly)
+    wall_clear = WALL_THICKNESS * 0.5 + 0.015
+    occupied_obbs: list[Any] = []
+    for existing_p in ctx.out.props:
+        if existing_p.room_id != room.room_id or existing_p.pose_xyz_yaw is None:
+            continue
+        if existing_p.attributes.get("visual_only"):
+            continue
+        epx_o, epy_o, epz_o, eyaw_o = [float(v) for v in existing_p.pose_xyz_yaw]
+        esz = existing_p.attributes.get("size_xyz")
+        if esz and len(esz) == 3:
+            occupied_obbs.append(
+                _obb3_from_prop_pose(
+                    epx_o,
+                    epy_o,
+                    epz_o,
+                    eyaw_o,
+                    (float(esz[0]), float(esz[1]), float(esz[2])),
+                    existing_p.attributes.get("tilt_deg"),
+                    exact_center_z=bool(existing_p.attributes.get("exact_center_z")),
+                )
+            )
+        else:
+            occupied_obbs.append(
+                _obb3_from_prop_pose(epx_o, epy_o, epz_o, eyaw_o, (0.65, 0.65, 0.85))
+            )
+
     target_vol = removed_vol_m3 * 0.72
     acc_vol = 0.0
+    unplaced_vol = 0.0
     idx_b = 0
-    placed_rubble_aabbs: list[tuple[float, float, float, float, float, float]] = []
-    gap_len = max(0.25, math.hypot(p1_gap[0] - p0_gap[0], p1_gap[1] - p0_gap[1]))
     while acc_vol < target_vol and idx_b < 14:
-        bsx = round(rng.uniform(0.22, 0.44), 3)
-        bsy = round(rng.uniform(0.18, 0.36), 3)
-        bsz = round(rng.uniform(0.14, 0.30), 3)
-        acc_vol += bsx * bsy * bsz
-        # Sample a non-overlapping 3D spawn pose strictly inside `outline(room)`.
-        hx, hy = 0.5 * max(bsx, bsy) + 0.04, 0.5 * max(bsx, bsy) + 0.04
-        bx, by, bz = rcx, rcy, room.elevation_z + 0.14
-        for attempt in range(24):
-            frac = rng.uniform(0.12 / gap_len, max(0.15 / gap_len, 1.0 - 0.12 / gap_len))
-            in_off = rng.uniform(0.36, 1.30)
-            raw_x = p0_gap[0] + frac * (p1_gap[0] - p0_gap[0]) + in_nx * in_off
-            raw_y = p0_gap[1] + frac * (p1_gap[1] - p0_gap[1]) + in_ny * in_off
-            cand_x, cand_y = _clamp_in_room(room, raw_x, raw_y, pad=max(0.26, hx))
-            if not contains(room_poly, cand_x, cand_y):
-                continue
-            tier = (idx_b + attempt // 6) % 4
-            cand_z = room.elevation_z + 0.14 + tier * 0.38
-            ca = (cand_x - hx, cand_y - hy, cand_z, cand_x + hx, cand_y + hy, cand_z + bsz + 0.04)
-            overlaps = any(
-                not (ca[3] <= oa[0] or ca[0] >= oa[3] or ca[4] <= oa[1] or ca[1] >= oa[4] or ca[5] <= oa[2] or ca[2] >= oa[5])
-                for oa in placed_rubble_aabbs
-            )
-            bx, by, bz = cand_x, cand_y, cand_z
-            if not overlaps:
+        base_bsx = round(rng.uniform(0.22, 0.44), 3)
+        base_bsy = round(rng.uniform(0.18, 0.36), 3)
+        base_bsz = round(rng.uniform(0.14, 0.30), 3)
+        chosen_pose = None
+        for shrink in (1.0, 0.72):
+            bsx = round(base_bsx * shrink, 3)
+            bsy = round(base_bsy * shrink, 3)
+            bsz = round(base_bsz * shrink, 3)
+            for attempt in range(48):
+                yaw_c = round(rng.uniform(-1.5, 1.5), 4)
+                tilt_c = [round(rng.uniform(-18, 18), 1), round(rng.uniform(-18, 18), 1)]
+                if attempt < 36:
+                    frac = rng.uniform(0.10 / gap_len, max(0.15 / gap_len, 1.0 - 0.10 / gap_len))
+                    in_off = rng.uniform(0.28, 1.45)
+                    cand_x = p0_gap[0] + frac * (p1_gap[0] - p0_gap[0]) + in_nx * in_off
+                    cand_y = p0_gap[1] + frac * (p1_gap[1] - p0_gap[1]) + in_ny * in_off
+                else:
+                    # Fallback near deepest room interior if breach vicinity is tight
+                    cand_x = rcx + rng.uniform(-0.85, 0.85)
+                    cand_y = rcy + rng.uniform(-0.85, 0.85)
+                if attempt < 24:
+                    tier = 0
+                elif attempt < 36:
+                    tier = 1
+                elif attempt < 44:
+                    tier = 2
+                else:
+                    tier = 3
+                cand_z = room.elevation_z + 0.08 + tier * 0.38
+                obb_c = _obb3_from_prop_pose(cand_x, cand_y, cand_z, yaw_c, (bsx, bsy, bsz), tilt_c)
+                corners_c = _obb3_corners(obb_c)
+                # Every rotated 3D corner MUST stay strictly inside room polygon & clear of walls/floor/ceiling (D05)
+                if any(
+                    c[2] < room.elevation_z + 0.002
+                    or c[2] > room.elevation_z + room.ceiling_height - 0.05
+                    or not contains(room_poly, c[0], c[1])
+                    or point_min_distance_to_boundary(c[0], c[1], rm_edges) < wall_clear
+                    for c in corners_c
+                ):
+                    continue
+                if any(_obb3_penetration_sat(obb_c, o_other, margin=0.004) > 0.0 for o_other in occupied_obbs):
+                    continue
+                chosen_pose = (cand_x, cand_y, cand_z, yaw_c, tilt_c, bsx, bsy, bsz, obb_c)
                 break
-        placed_rubble_aabbs.append((bx - hx, by - hy, bz, bx + hx, by + hy, bz + bsz + 0.04))
+            if chosen_pose is not None:
+                break
+
+        if chosen_pose is None:
+            unplaced_vol += base_bsx * base_bsy * base_bsz
+            idx_b += 1
+            continue
+
+        bx, by, bz, yaw_b, tilt_b, bsx, bsy, bsz, obb_b = chosen_pose
+        occupied_obbs.append(obb_b)
+        acc_vol += bsx * bsy * bsz
         bid = ctx.unique_id(f"wall_rubble_{ev.event_id}_{idx_b}")
         mass = round(max(1.5, bsx * bsy * bsz * 1650.0 * 0.35), 2)
         imp_mag = mass * rng.uniform(1.0, 2.4)
@@ -743,7 +1002,7 @@ def _op_wall_breach(
                 room_id=room.room_id,
                 category=deb_cat,
                 placement="explicit",
-                pose_xyz_yaw=(round(bx, 3), round(by, 3), round(bz, 3), rng.uniform(-1.5, 1.5)),
+                pose_xyz_yaw=(round(bx, 3), round(by, 3), round(bz, 3), yaw_b),
                 physics_mode="dynamic_pushable",
                 mass_kg=mass,
                 attributes={
@@ -751,7 +1010,7 @@ def _op_wall_breach(
                     "material_hint": deb_mat,
                     "size_xyz": [bsx, bsy, bsz],
                     "allow_overlap": True,
-                    "tilt_deg": [round(rng.uniform(-18, 18), 1), round(rng.uniform(-18, 18), 1)],
+                    "tilt_deg": tilt_b,
                     "bake_impulse_Ns": [
                         round(imp_mag * in_nx, 3),
                         round(imp_mag * in_ny, 3),
@@ -764,6 +1023,22 @@ def _op_wall_breach(
         ctx.baked_body_ids.add(bid)
         ctx.provenance_ledger[bid] = prov
         idx_b += 1
+
+    ctx.structural_changes.append(
+        {
+            "event_id": ev.event_id,
+            "room_id": room.room_id,
+            "neighbor_room_id": neighbor_room_id,
+            "kind": "wall_breach",
+            "wall_gap": wall_gap,
+            "removed_area_m2": round(actual_solid_area_m2, 4),
+            "wall_thickness_m": WALL_THICKNESS,
+            "removed_volume_m3": round(removed_vol_m3, 4),
+            "placed_rubble_volume_m3": round(acc_vol, 4),
+            "unplaced_volume_m3": round(unplaced_vol, 4),
+            "source_wall_material": room.wall_material,
+        }
+    )
 
     win_op = next(
         (o for o in ctx.out.structure.openings if "exterior" in o.connects and room.room_id in o.connects),
@@ -1006,45 +1281,94 @@ def _op_floor_slab_breach(
     epicenter: tuple[float, float, float],
     shock_dir: tuple[float, float],
 ) -> None:
-    """D7: Cross-floor natural in-place slab punch-through collapse (zero artificial relocation)."""
+    """D7: Cross-floor natural in-place slab punch-through collapse (exact polygon intersection, D01)."""
+    from sillage.specs.structure import (
+        polygon_boolean_trapezoids,
+        polygon_intersection_area,
+        polygon_safe_interior_point,
+    )
+
     upper_rm: RoomSpec | None = None
     lower_rm: RoomSpec | None = None
+    room_poly = outline(room)
     if room.floor_index >= 1:
         upper_rm = room
-        (ux0, uy0), (ux1, uy1) = upper_rm.bounds_xy
-        best_ov = 0.0
-        for cand in ctx.out.structure.rooms:
-            if cand.floor_index != upper_rm.floor_index - 1 or cand.room_type in ("stairwell",):
-                continue
-            (lx0, ly0), (lx1, ly1) = cand.bounds_xy
-            ov = max(0.0, min(ux1, lx1) - max(ux0, lx0)) * max(0.0, min(uy1, ly1) - max(uy0, ly0))
-            if ov > best_ov:
-                best_ov = ov
-                lower_rm = cand
+        for allow_stair in (False, True):
+            cands = sorted(
+                [
+                    c
+                    for c in ctx.out.structure.rooms
+                    if c.floor_index == upper_rm.floor_index - 1 and (allow_stair or c.room_type != "stairwell")
+                ],
+                key=lambda c: c.room_id,
+            )
+            best_ov = 0.0
+            for cand in cands:
+                ov = polygon_intersection_area(room_poly, outline(cand))
+                if ov > best_ov + 1e-6:
+                    best_ov = ov
+                    lower_rm = cand
+            if lower_rm is not None:
+                break
     else:
         lower_rm = room
-        (lx0, ly0), (lx1, ly1) = lower_rm.bounds_xy
-        best_ov = 0.0
-        for cand in ctx.out.structure.rooms:
-            if cand.floor_index != lower_rm.floor_index + 1 or cand.room_type in ("stairwell",):
-                continue
-            (ux0, uy0), (ux1, uy1) = cand.bounds_xy
-            ov = max(0.0, min(ux1, lx1) - max(ux0, lx0)) * max(0.0, min(uy1, ly1) - max(uy0, ly0))
-            if ov > best_ov:
-                best_ov = ov
-                upper_rm = cand
+        for allow_stair in (False, True):
+            cands = sorted(
+                [
+                    c
+                    for c in ctx.out.structure.rooms
+                    if c.floor_index == lower_rm.floor_index + 1 and (allow_stair or c.room_type != "stairwell")
+                ],
+                key=lambda c: c.room_id,
+            )
+            best_ov = 0.0
+            for cand in cands:
+                ov = polygon_intersection_area(room_poly, outline(cand))
+                if ov > best_ov + 1e-6:
+                    best_ov = ov
+                    upper_rm = cand
+            if upper_rm is not None:
+                break
 
     if upper_rm is None or lower_rm is None:
         return
-    (ux0, uy0), (ux1, uy1) = upper_rm.bounds_xy
-    (lx0, ly0), (lx1, ly1) = lower_rm.bounds_xy
-    ix0, iy0 = max(ux0, lx0) + 0.55, max(uy0, ly0) + 0.55
-    ix1, iy1 = min(ux1, lx1) - 0.55, min(uy1, ly1) - 0.55
-    if ix1 - ix0 < 1.2 or iy1 - iy0 < 1.2:
+    u_poly = outline(upper_rm)
+    l_poly = outline(lower_rm)
+    ov_traps = polygon_boolean_trapezoids([u_poly, l_poly], require_all_include=True)
+    if not ov_traps:
         return
 
-    hw = min(2.4, max(1.5, (ix1 - ix0) * 0.62))
-    hd = min(2.2, max(1.4, (iy1 - iy0) * 0.62))
+    ov_x0 = min(t[0] for t in ov_traps)
+    ov_x1 = max(t[1] for t in ov_traps)
+    ov_y0 = min(min(t[2], t[3]) for t in ov_traps)
+    ov_y1 = max(max(t[4], t[5]) for t in ov_traps)
+    if ov_x1 - ov_x0 < 1.0 or ov_y1 - ov_y0 < 1.0:
+        return
+
+    ix0, iy0 = ov_x0 + 0.55, ov_y0 + 0.55
+    ix1, iy1 = ov_x1 - 0.55, ov_y1 - 0.55
+    base_hw = min(2.4, max(1.0, (ix1 - ix0) * 0.62 if ix1 > ix0 else (ov_x1 - ov_x0) * 0.45))
+    base_hd = min(2.2, max(1.0, (iy1 - iy0) * 0.62 if iy1 > iy0 else (ov_y1 - ov_y0) * 0.45))
+
+    def _hole_fits_both(cx_h: float, cy_h: float, w_h: float, d_h: float) -> bool:
+        hx0, hy0, hx1, hy1 = cx_h - w_h * 0.5, cy_h - d_h * 0.5, cx_h + w_h * 0.5, cy_h + d_h * 0.5
+        return _rect_strictly_inside_poly(u_poly, hx0, hy0, hx1, hy1, wall_margin=0.10) and _rect_strictly_inside_poly(
+            l_poly, hx0, hy0, hx1, hy1, wall_margin=0.10
+        )
+
+    # Candidate centers inside `u_poly ∩ l_poly`: best overlap trapezoid centers + upper props
+    seed_centers: list[tuple[float, float]] = []
+    # Add largest trapezoid centers sorted by area
+    for xl, xr, yl0, yr0, yl1, yr1 in sorted(
+        ov_traps, key=lambda t: 0.5 * ((t[4] - t[2]) + (t[5] - t[3])) * (t[1] - t[0]), reverse=True
+    )[:6]:
+        seed_centers.append((0.5 * (xl + xr), 0.25 * (yl0 + yr0 + yl1 + yr1)))
+    if is_axis_aligned(u_poly) and is_axis_aligned(l_poly) and ix1 - ix0 >= 1.2 and iy1 - iy0 >= 1.2:
+        seed_centers.insert(0, (0.5 * (ix0 + ix1), 0.5 * (iy0 + iy1)))
+    else:
+        sp_u = polygon_safe_interior_point(u_poly)
+        if sp_u is not None and contains(l_poly, sp_u[0], sp_u[1]):
+            seed_centers.insert(0, sp_u)
 
     upper_cands = [
         p
@@ -1054,27 +1378,29 @@ def _op_floor_slab_breach(
         and not p.attributes.get("locked")
         and not p.attributes.get("visual_only")
     ]
+    probe_centers = list(seed_centers)
     if ev.select_loaded_slab_zone and upper_cands:
-        best_center = (0.5 * (ix0 + ix1), 0.5 * (iy0 + iy1))
+        for p in upper_cands:
+            px_p, py_p = float(p.pose_xyz_yaw[0]), float(p.pose_xyz_yaw[1])
+            if contains(u_poly, px_p, py_p) and contains(l_poly, px_p, py_p):
+                probe_centers.append((px_p, py_p))
+
+    chosen_hole: tuple[float, float, float, float] | None = None
+    for scale in (1.0, 0.85, 0.70, 0.55, 0.42):
+        hw = base_hw * scale
+        hd = base_hd * scale
+        if hw < 0.75 or hd < 0.75:
+            continue
+        best_c: tuple[float, float] | None = None
         best_score = -1.0
-        cx_lo = ix0 + hw * 0.5
-        cx_hi = ix1 - hw * 0.5
-        cy_lo = iy0 + hd * 0.5
-        cy_hi = iy1 - hd * 0.5
-        probe_centers = [best_center] + [
-            (
-                max(cx_lo, min(cx_hi, p.pose_xyz_yaw[0])) if cx_lo <= cx_hi else best_center[0],
-                max(cy_lo, min(cy_hi, p.pose_xyz_yaw[1])) if cy_lo <= cy_hi else best_center[1],
-            )
-            for p in upper_cands
-        ]
         for cand_x, cand_y in probe_centers:
+            if not _hole_fits_both(cand_x, cand_y, hw, hd):
+                continue
             hx0, hx1 = cand_x - hw * 0.5, cand_x + hw * 0.5
             hy0, hy1 = cand_y - hd * 0.5, cand_y + hd * 0.5
             score = 0.0
             for p in upper_cands:
                 if hx0 - 0.20 <= p.pose_xyz_yaw[0] <= hx1 + 0.20 and hy0 - 0.20 <= p.pose_xyz_yaw[1] <= hy1 + 0.20:
-                    # Prefer real L2-modified props naturally parked in this room (still zero relocation!)
                     is_l2_mod = bool(
                         p.attributes.get("l2_moved_by")
                         or p.attributes.get("l2_moved_with_parent")
@@ -1083,11 +1409,14 @@ def _op_floor_slab_breach(
                     score += 3.0 if is_l2_mod else 1.0
             if score > best_score:
                 best_score = score
-                best_center = (cand_x, cand_y)
-        hcx, hcy = best_center
-    else:
-        hcx, hcy = 0.5 * (ix0 + ix1), 0.5 * (iy0 + iy1)
+                best_c = (cand_x, cand_y)
+        if best_c is not None:
+            chosen_hole = (best_c[0], best_c[1], hw, hd)
+            break
 
+    if chosen_hole is None:
+        return
+    hcx, hcy, hw, hd = chosen_hole
     hole_xy = (
         (round(hcx - hw * 0.5, 3), round(hcy - hd * 0.5, 3)),
         (round(hcx + hw * 0.5, 3), round(hcy + hd * 0.5, 3)),
@@ -1507,63 +1836,113 @@ def _op_fallen_beam(
     shock_dir: tuple[float, float],
 ) -> None:
     """Fallen/bridging tilted steel or concrete structural beam with exact OBB clearance underneath."""
+    from sillage.specs.structure import polygon_boolean_trapezoids, polygon_safe_interior_point
+
     poly = outline(room)
     fz = float(room.elevation_z)
     p = ev.params or {}
     beam_w = float(p.get("width_m", 0.28))
     beam_h = float(p.get("height_m", 0.22))
+    if not (math.isfinite(beam_w) and math.isfinite(beam_h) and beam_w > 0.0 and beam_h > 0.0):
+        raise ValueError(f"fallen_beam {ev.event_id} width_m and height_m must be finite and positive")
     mat_hint = str(p.get("material_hint", "steel_red"))
     is_dynamic = bool(p.get("dynamic", False))
 
-    if p.get("start_xyz") and p.get("end_xyz"):
-        s_xyz = tuple(float(v) for v in p["start_xyz"])
-        e_xyz = tuple(float(v) for v in p["end_xyz"])
+    has_start = "start_xyz" in p and p["start_xyz"] is not None
+    has_end = "end_xyz" in p and p["end_xyz"] is not None
+    if has_start != has_end:
+        raise ValueError(f"fallen_beam {ev.event_id} requires both start_xyz and end_xyz when specifying endpoints")
+
+    if has_start and has_end:
+        raw_s, raw_e = p["start_xyz"], p["end_xyz"]
+        if len(raw_s) != 3 or len(raw_e) != 3:
+            raise ValueError(f"fallen_beam {ev.event_id} start_xyz and end_xyz must be 3D vectors")
+        s_xyz = (float(raw_s[0]), float(raw_s[1]), float(raw_s[2]))
+        e_xyz = (float(raw_e[0]), float(raw_e[1]), float(raw_e[2]))
+        if not all(math.isfinite(v) for v in (*s_xyz, *e_xyz)):
+            raise ValueError(f"fallen_beam {ev.event_id} endpoints must be finite coordinates")
+        raw_span = math.hypot(e_xyz[0] - s_xyz[0], e_xyz[1] - s_xyz[1], e_xyz[2] - s_xyz[2])
+        if raw_span <= 1e-4:
+            raise ValueError(f"fallen_beam {ev.event_id} start_xyz and end_xyz must be distinct (non-zero length)")
     else:
-        # Auto-pick two opposing wall anchor points spanning across the room interior
-        rcx, rcy, _ = _room_center_xyz(room)
-        wall_mids: list[tuple[float, float]] = []
+        # Auto-pick two wall anchor points whose ENTIRE beam footprint stays strictly inside `poly` (D03)
+        def _beam_entirely_inside(p0_xy: tuple[float, float], p1_xy: tuple[float, float]) -> bool:
+            dx_b, dy_b = p1_xy[0] - p0_xy[0], p1_xy[1] - p0_xy[1]
+            blen = math.hypot(dx_b, dy_b)
+            if blen < 0.8:
+                return False
+            nx_b, ny_b = -dy_b / blen, dx_b / blen
+            hw_b = beam_w * 0.5
+            for k in range(1, 16):
+                t = k / 16.0
+                px_b = p0_xy[0] + t * dx_b
+                py_b = p0_xy[1] + t * dy_b
+                if not contains(poly, px_b, py_b):
+                    return False
+                if 0.08 <= t <= 0.92:
+                    if not (
+                        contains(poly, px_b + nx_b * hw_b, py_b + ny_b * hw_b)
+                        and contains(poly, px_b - nx_b * hw_b, py_b - ny_b * hw_b)
+                    ):
+                        return False
+            return True
+
+        wall_pts: list[tuple[float, float]] = []
         for (ax, ay), (bx, by) in edges(poly):
-            if math.hypot(bx - ax, by - ay) >= 1.2:
-                wall_mids.append((0.5 * (ax + bx), 0.5 * (ay + by)))
-        if len(wall_mids) >= 2:
-            # Choose an oblique/non-short pair whose midpoint lies inside room
-            best_pair = None
-            best_score = -1.0
-            for i in range(len(wall_mids)):
-                for j in range(i + 1, len(wall_mids)):
-                    p0, p1 = wall_mids[i], wall_mids[j]
-                    d_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-                    if not (1.6 <= d_len <= 6.5):
-                        continue
-                    mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
-                    if not contains(poly, mx, my):
-                        continue
-                    sc = d_len + rng.uniform(0.0, 1.5)
-                    if sc > best_score:
-                        best_score = sc
-                        best_pair = (p0, p1)
-            if best_pair is None:
-                best_pair = (wall_mids[0], wall_mids[1])
+            elen = math.hypot(bx - ax, by - ay)
+            if elen >= 0.8:
+                for frac in (0.25, 0.50, 0.75):
+                    wall_pts.append((ax + (bx - ax) * frac, ay + (by - ay) * frac))
+
+        best_pair: tuple[tuple[float, float], tuple[float, float]] | None = None
+        best_score = -1.0
+        for i in range(len(wall_pts)):
+            for j in range(i + 1, len(wall_pts)):
+                p0, p1 = wall_pts[i], wall_pts[j]
+                d_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+                if not (1.2 <= d_len <= 6.5):
+                    continue
+                if not _beam_entirely_inside(p0, p1):
+                    continue
+                sc = d_len + rng.uniform(0.0, 1.5)
+                if sc > best_score:
+                    best_score = sc
+                    best_pair = (p0, p1)
+
+        if best_pair is not None:
             (ax, ay), (bx, by) = best_pair
-            # Inset slightly so endpoints rest cleanly against walls without poking outside
             dx_ab, dy_ab = bx - ax, by - ay
             d_ab = max(1e-4, math.hypot(dx_ab, dy_ab))
             inset = min(0.18, d_ab * 0.08)
             s_xyz = (ax + dx_ab / d_ab * inset, ay + dy_ab / d_ab * inset, fz + rng.uniform(1.05, 1.45))
             e_xyz = (bx - dx_ab / d_ab * inset, by - dy_ab / d_ab * inset, fz + rng.uniform(0.18, 0.85))
         else:
-            s_xyz = (rcx - 1.2, rcy - 0.6, fz + 1.25)
-            e_xyz = (rcx + 1.2, rcy + 0.6, fz + 0.25)
+            # Guaranteed strictly-inside chord inside the largest convex trapezoid of `poly` (e.g. narrow U-room)
+            traps = polygon_boolean_trapezoids([poly])
+            if traps:
+                xl, xr, yl0, yr0, yl1, yr1 = max(
+                    traps, key=lambda t: 0.5 * ((t[4] - t[2]) + (t[5] - t[3])) * (t[1] - t[0])
+                )
+                p0_t = (xl + 0.15 * (xr - xl), yl0 + 0.25 * (yl1 - yl0))
+                p1_t = (xl + 0.85 * (xr - xl), yr0 + 0.75 * (yr1 - yr0))
+                s_xyz = (p0_t[0], p0_t[1], fz + rng.uniform(1.05, 1.40))
+                e_xyz = (p1_t[0], p1_t[1], fz + rng.uniform(0.20, 0.75))
+            else:
+                sp_in = polygon_safe_interior_point(poly) or (0.0, 0.0)
+                s_xyz = (sp_in[0] - 0.4, sp_in[1], fz + 1.15)
+                e_xyz = (sp_in[0] + 0.4, sp_in[1], fz + 0.30)
 
     dx = e_xyz[0] - s_xyz[0]
     dy = e_xyz[1] - s_xyz[1]
     dz = e_xyz[2] - s_xyz[2]
-    horiz_len = max(1e-4, math.hypot(dx, dy))
-    span_len = max(0.5, math.hypot(horiz_len, dz))
+    horiz_len = math.hypot(dx, dy)
+    span_len = math.hypot(horiz_len, dz)
+    if span_len <= 1e-4:
+        raise ValueError(f"fallen_beam {ev.event_id} collapsed to zero length")
     cx = 0.5 * (s_xyz[0] + e_xyz[0])
     cy = 0.5 * (s_xyz[1] + e_xyz[1])
     cz = 0.5 * (s_xyz[2] + e_xyz[2])
-    yaw_rad = math.atan2(dy, dx)
+    yaw_rad = math.atan2(dy, dx) if horiz_len > 1e-7 else 0.0
     # In Z-up right-handed USD, RotateY(+theta) maps (+X) -> (+cos*X, 0, -sin*Z)
     pitch_deg = -math.degrees(math.atan2(dz, horiz_len))
 
@@ -1668,9 +2047,11 @@ def sample_random_collapse_plan(
     events: list[DisasterEventSpec] = []
     used_pairs: set[tuple[str, str]] = set()
 
-    # Anchor with at least one wall breach and one fallen beam / slab collapse on varied rooms
+    # Build an exact round-robin multi-room schedule over all unique `(room, kind)` combinations (D07)
+    # so requests <= max_combos ALWAYS return exact `target_count` and cover >= 2 rooms whenever target_count >= 2!
     shuffled_rooms = list(non_stair)
     rng.shuffle(shuffled_rooms)
+    used_rooms: set[str] = set()
 
     if upper_rooms and sev >= 0.65 and len(events) < target_count:
         ur = rng.choice(upper_rooms)
@@ -1688,9 +2069,11 @@ def sample_random_collapse_plan(
             )
         )
         used_pairs.add((ur.room_id, "floor_slab_breach"))
+        used_rooms.add(ur.room_id)
 
     if include_fallen_beam and len(events) < target_count:
-        br = shuffled_rooms[0]
+        # Prefer a room not yet hit so 2+ events automatically span >=2 distinct rooms
+        br = next((r for r in shuffled_rooms if r.room_id not in used_rooms), shuffled_rooms[0])
         events.append(
             DisasterEventSpec(
                 event_id=f"rand_fallen_beam_{seed}",
@@ -1701,30 +2084,48 @@ def sample_random_collapse_plan(
             )
         )
         used_pairs.add((br.room_id, "fallen_beam"))
+        used_rooms.add(br.room_id)
 
-    idx = 0
-    guard = target_count * 6
-    while len(events) < target_count and guard > 0:
-        guard -= 1
-        rm = shuffled_rooms[idx % len(shuffled_rooms)]
-        kind = pool_kinds[(idx + rng.randint(0, len(pool_kinds) - 1)) % len(pool_kinds)]
-        idx += 1
-        if (rm.room_id, kind) in used_pairs and len(used_pairs) < len(shuffled_rooms) * len(pool_kinds):
-            continue
-        used_pairs.add((rm.room_id, kind))
-        ang = rng.uniform(-math.pi, math.pi)
-        events.append(
-            DisasterEventSpec(
-                event_id=f"rand_{kind}_{len(events)}_{seed}",
-                kind=kind,
-                target_room_id=rm.room_id,
-                shock_dir_xy=(round(math.cos(ang), 4), round(math.sin(ang), 4)),
-                intensity=round(max(0.25, min(1.0, sev + rng.uniform(-0.15, 0.12))), 3),
-                seed=seed + 300 + len(events) * 17,
-                fracture_style="voronoi",
+    # Order rooms putting unvisited rooms first, then cycle rounds across per-room shuffled kind pools
+    ordered_rooms = [r for r in shuffled_rooms if r.room_id not in used_rooms] + [
+        r for r in shuffled_rooms if r.room_id in used_rooms
+    ]
+    kind_queues: dict[str, list[str]] = {}
+    for rm in ordered_rooms:
+        ks = [k for k in pool_kinds if (rm.room_id, k) not in used_pairs]
+        rng.shuffle(ks)
+        kind_queues[rm.room_id] = ks
+
+    round_idx = 0
+    while len(events) < target_count:
+        added_in_round = False
+        for rm in ordered_rooms:
+            if len(events) >= target_count:
+                break
+            kq = kind_queues[rm.room_id]
+            if not kq:
+                continue
+            kind = kq.pop(0)
+            used_pairs.add((rm.room_id, kind))
+            used_rooms.add(rm.room_id)
+            ang = rng.uniform(-math.pi, math.pi)
+            events.append(
+                DisasterEventSpec(
+                    event_id=f"rand_{kind}_{len(events)}_{seed}",
+                    kind=kind,
+                    target_room_id=rm.room_id,
+                    shock_dir_xy=(round(math.cos(ang), 4), round(math.sin(ang), 4)),
+                    intensity=round(max(0.25, min(1.0, sev + rng.uniform(-0.15, 0.12))), 3),
+                    seed=seed + 300 + len(events) * 17,
+                    fracture_style="voronoi",
+                )
             )
-        )
+            added_in_round = True
+        round_idx += 1
+        if not added_in_round:
+            break
 
+    extra_flood_count = 0
     if include_flood:
         fr = rng.choice(ground_rooms)
         events.append(
@@ -1736,10 +2137,13 @@ def sample_random_collapse_plan(
                 seed=seed + 909,
             )
         )
+        extra_flood_count = 1
 
     summary = {
         "seed": int(seed),
         "severity": sev,
+        "requested_event_count": target_count,
+        "extra_flood_count": extra_flood_count,
         "event_count": len(events),
         "kinds": [str(e.kind) for e in events],
         "affected_rooms": sorted({e.target_room_id for e in events}),

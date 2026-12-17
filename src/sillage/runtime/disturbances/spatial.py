@@ -18,7 +18,7 @@ from sillage.specs.world_spec import (
     SpatialFieldSpec,
     WorldSpec,
 )
-from sillage.worldgen.compiler.geometry import spans
+import math
 from sillage.worldgen.modular.geometry_utils import (
     exterior_wall_outward_normal,
     normal_to_cardinal,
@@ -255,13 +255,20 @@ def apply_spatial_disturbances(
                 hit = next((rid for rid in op.connects if rid in target_ids), None)
                 if hit is None:
                     continue
+                from sillage.specs.structure import contains as _poly_contains
+                from sillage.worldgen.compiler.geometry import opening_wall_yaw, outline as _rm_outline
+
                 rm = rooms_by_id[hit]
-                ox, oy = op.center_xy
-                is_horiz = any(
-                    k == 0 and abs(oy - f) < 0.02 and a <= ox <= b for k, f, a, b in spans(rm)
-                )
+                ox, oy = float(op.center_xy[0]), float(op.center_xy[1])
+                wyaw = opening_wall_yaw(rm, (ox, oy))
+                nx_w, ny_w = -math.sin(wyaw), math.cos(wyaw)
+                # Orient wind normal cleanly into target room `rm` (N04)
+                rm_poly = _rm_outline(rm)
+                if not _poly_contains(rm_poly, ox + 0.18 * nx_w, oy + 0.18 * ny_w):
+                    if _poly_contains(rm_poly, ox - 0.18 * nx_w, oy - 0.18 * ny_w):
+                        nx_w, ny_w = -nx_w, -ny_w
                 mag = float(p.get("force_mag_n", 18.0))
-                force = (0.0, mag, 0.0) if is_horiz else (mag, 0.0, 0.0)
+                force = (round(nx_w * mag, 4), round(ny_w * mag, 4), 0.0)
                 t0 = float(p.get("trigger_time_s", 4.0))
                 dur = float(p.get("duration_s", 3.0))
                 ev = PhysicsForceSpec(

@@ -7,9 +7,10 @@ from pathlib import Path
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
 from sillage.assets.registry import AssetEntry
-
-WALL_THICKNESS = 0.14
-FLOOR_THICKNESS = 0.16
+from sillage.worldgen.compiler.geometry import (  # noqa: F401
+    FLOOR_THICKNESS,
+    WALL_THICKNESS,
+)
 
 
 def _new_stage(path: Path) -> Usd.Stage:
@@ -357,25 +358,25 @@ def _create_extruded_polygon_mesh(
     collider: bool = True,
     uv_tile_m: float = 2.0,
 ) -> UsdGeom.Mesh:
-    """Create a closed extruded UsdGeom.Mesh from an arbitrary simple 2D polygon (+ optional holes)."""
+    """Create a closed extruded UsdGeom.Mesh from an arbitrary simple 2D polygon minus arbitrary holes."""
     from sillage.specs.structure import (
-        contains,
         ensure_ccw,
         polygon_area,
-        polygon_signed_area,
-        triangulate_polygon,
+        polygon_boolean_trapezoids,
+        trapezoids_boundary_edges,
+        trapezoids_to_triangles,
     )
 
     outer = ensure_ccw(poly_xy)
-    valid_holes: list[list[tuple[float, float]]] = []
+    hole_list: list[list[tuple[float, float]]] = []
     for h in holes_xy or []:
         hp = [(float(p[0]), float(p[1])) for p in h]
-        if len(hp) >= 3 and polygon_area(hp) >= 1e-5 and all(contains(outer, hx, hy) for hx, hy in hp):
-            if polygon_signed_area(hp) > 0.0:
-                hp.reverse()  # CW hole
-            valid_holes.append(hp)
+        if len(hp) >= 3 and polygon_area(hp) >= 1e-6:
+            hole_list.append(hp)
 
-    verts2d, tris = triangulate_polygon(outer, holes=valid_holes or None)
+    traps = polygon_boolean_trapezoids([outer], hole_list)
+    verts2d, tris = trapezoids_to_triangles(traps)
+    boundary_edges = trapezoids_boundary_edges(traps)
     points: list[tuple[float, float, float]] = []
     uvs: list[tuple[float, float]] = []
     face_counts: list[int] = []
@@ -401,20 +402,16 @@ def _create_extruded_polygon_mesh(
             [(a[0] * inv_tile, a[1] * inv_tile), (c[0] * inv_tile, c[1] * inv_tile), (b[0] * inv_tile, b[1] * inv_tile)],
         )
 
-    # Outer & hole side walls
+    # Exact outward-oriented outer & clipped-hole side walls
     dz = max(1e-4, z_top - z_bottom)
-    for ring in [outer, *valid_holes]:
-        n = len(ring)
-        for i in range(n):
-            a = ring[i]
-            b = ring[(i + 1) % n]
-            elen = math.hypot(b[0] - a[0], b[1] - a[1])
-            if elen < 1e-6:
-                continue
-            _add_face(
-                [(a[0], a[1], z_bottom), (b[0], b[1], z_bottom), (b[0], b[1], z_top), (a[0], a[1], z_top)],
-                [(0.0, 0.0), (elen * inv_tile, 0.0), (elen * inv_tile, dz * inv_tile), (0.0, dz * inv_tile)],
-            )
+    for a, b in boundary_edges:
+        elen = math.hypot(b[0] - a[0], b[1] - a[1])
+        if elen < 1e-6:
+            continue
+        _add_face(
+            [(a[0], a[1], z_bottom), (b[0], b[1], z_bottom), (b[0], b[1], z_top), (a[0], a[1], z_top)],
+            [(0.0, 0.0), (elen * inv_tile, 0.0), (elen * inv_tile, dz * inv_tile), (0.0, dz * inv_tile)],
+        )
 
     mesh = UsdGeom.Mesh.Define(stage, path)
     mesh.CreatePointsAttr([Gf.Vec3f(*p) for p in points])

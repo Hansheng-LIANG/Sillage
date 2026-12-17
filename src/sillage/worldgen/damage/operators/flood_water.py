@@ -17,7 +17,8 @@ from typing import Any
 from sillage.specs.structure import (
     contains,
     is_axis_aligned,
-    rect_polygon_overlap_area,
+    polygon_boolean_area,
+    rect_to_polygon,
 )
 from sillage.specs.world_spec import (
     PhysicsForceSpec,
@@ -89,17 +90,30 @@ def decompose_room_floor_rects(
 
 
 def _room_area_m2(room: RoomSpec, spec: WorldSpec | None = None) -> float:
-    """Compute true floor area from the room polygon minus explicit floor cutouts (never bbox overestimate)."""
+    """Compute true floor area from the room polygon minus the exact union of floor cutouts."""
     poly = outline(room)
-    if not is_axis_aligned(poly):
-        area = _polygon_area_m2(poly)
-        if spec is not None:
-            from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
-
-            for cut in room_floor_cutouts(spec, room):
-                area -= rect_polygon_overlap_area(cut, poly)
-        return max(0.25, area)
+    cutouts: list[tuple[tuple[float, float], tuple[float, float]]] = []
     if spec is not None:
+        from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
+
+        cutouts = list(room_floor_cutouts(spec, room))
+    else:
+        for entry in room.attributes.get("floor_cutouts", []):
+            raw = entry.get("bounds_xy") if isinstance(entry, dict) else entry
+            if isinstance(raw, (list, tuple)) and len(raw) == 2:
+                x0, y0 = float(raw[0][0]), float(raw[0][1])
+                x1, y1 = float(raw[1][0]), float(raw[1][1])
+                cutouts.append(((min(x0, x1), min(y0, y1)), (max(x0, x1), max(y0, y1))))
+        fh = room.attributes.get("damage", {}).get("floor_hole")
+        if isinstance(fh, (list, tuple)) and len(fh) == 2:
+            x0, y0 = float(fh[0][0]), float(fh[0][1])
+            x1, y1 = float(fh[1][0]), float(fh[1][1])
+            cutouts.append(((min(x0, x1), min(y0, y1)), (max(x0, x1), max(y0, y1))))
+    if cutouts:
+        cut_polys = [rect_to_polygon(c) for c in cutouts]
+        area = polygon_boolean_area([poly], cut_polys)
+        return max(0.25, area)
+    if spec is not None and is_axis_aligned(poly):
         rects = decompose_room_floor_rects(spec, room, min_span=0.01)
         if rects:
             return max(0.25, sum((x1 - x0) * (y1 - y0) for (x0, y0), (x1, y1) in rects))
@@ -139,11 +153,13 @@ def solve_flood_water_depths(
         r.room_id: float(r.elevation_z) + float(r.attributes.get("floor_elevation_offset_m", 0.0))
         for r in spec.structure.rooms
     }
-    angles = {o.opening_id: float(o.initial_angle_deg) for o in spec.structure.openings}
+    from sillage.worldgen.compiler.geometry import effective_door_angle_deg
+
+    angles = {o.opening_id: effective_door_angle_deg(o) for o in spec.structure.openings}
     if door_angle_overrides:
         angles.update({k: float(v) for k, v in door_angle_overrides.items()})
 
-    # Build horizontal same-floor doorway links (strict floor isolation!)
+    # Build horizontal same-floor doorway & wall-breach links (strict floor isolation, F05!)
     horiz_links: list[dict[str, Any]] = []
     for op in spec.structure.openings:
         if "exterior" in op.connects:
@@ -154,7 +170,7 @@ def solve_flood_water_depths(
         ra, rb = rooms_by_id[a], rooms_by_id[b]
         if ra.floor_index != rb.floor_index:
             continue
-        ang = abs(angles.get(op.opening_id, float(op.initial_angle_deg)))
+        ang = abs(angles.get(op.opening_id, effective_door_angle_deg(op)))
         is_open = op.door_mode in ("none", "open") or ang > 12.0
         # Closed doors present a raised seal sill and narrow under-door gap conductance
         eff_thresh = float(threshold_height_m) if is_open else float(threshold_height_m) * 2.4
@@ -170,6 +186,54 @@ def solve_flood_water_depths(
                 "is_open": is_open,
             }
         )
+
+    seen_breach_links: set[tuple[Any, ...]] = set()
+    for r in spec.structure.rooms:
+        for bi_idx, bc in enumerate(r.attributes.get("breach_couplings", []) or []):
+            nb = str(bc.get("to_room", ""))
+            if nb not in rooms_by_id or nb == r.room_id:
+                continue
+            rb = rooms_by_id[nb]
+            if rb.floor_index != r.floor_index:
+                continue
+            pair = (min(r.room_id, nb), max(r.room_id, nb))
+            if bc.get("p0") and bc.get("p1"):
+                p0_t = (round(float(bc["p0"][0]), 3), round(float(bc["p0"][1]), 3))
+                p1_t = (round(float(bc["p1"][0]), 3), round(float(bc["p1"][1]), 3))
+                sig: tuple[Any, ...] = (pair, "seg", min(p0_t, p1_t), max(p0_t, p1_t))
+            else:
+                sig = (pair, "id", str(bc.get("breach_id") or bc.get("event_id") or bi_idx))
+            if sig in seen_breach_links:
+                continue
+            seen_breach_links.add(sig)
+            w_b = max(0.5, float(bc.get("width_m", 1.2)))
+            if "sill_z" in bc:
+                b_sill_rel = max(0.0, float(bc["sill_z"]) - float(r.elevation_z))
+            else:
+                dmg = r.attributes.get("damage", {}) or {}
+                raw_gaps = list(dmg.get("wall_gaps", []) or [])
+                if dmg.get("wall_gap"):
+                    raw_gaps.append(dmg["wall_gap"])
+                sills = [
+                    max(0.0, float(g["z0"]) - float(r.elevation_z))
+                    for g in raw_gaps
+                    if isinstance(g, dict) and "z0" in g
+                ] + [
+                    max(0.0, float(g[4]) - float(r.elevation_z))
+                    for g in raw_gaps
+                    if isinstance(g, (list, tuple)) and len(g) == 6
+                ]
+                b_sill_rel = min(sills) if sills else 0.15
+            horiz_links.append(
+                {
+                    "a": r.room_id,
+                    "b": nb,
+                    "opening_id": str(bc.get("breach_id") or f"breach_{pair[0]}_{pair[1]}"),
+                    "sill_z": max(base_z[r.room_id], base_z[nb]) + b_sill_rel,
+                    "cond": 0.35 * w_b,
+                    "is_open": True,
+                }
+            )
 
     # Downward-only drainage links across explicit floor slab breaches
     down_breaches: list[tuple[str, str]] = []

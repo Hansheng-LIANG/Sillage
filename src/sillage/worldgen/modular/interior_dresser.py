@@ -202,8 +202,42 @@ def _point_inside_room_with_margin(
     return True
 
 
+def _rotated_box_inside_room(
+    poly: list[tuple[float, float]],
+    cx: float,
+    cy: float,
+    sx: float,
+    sy: float,
+    yaw: float,
+    wall_margin: float = 0.08,
+) -> bool:
+    """Verify center, all 4 rotated corners, and edge clearance stay strictly inside `poly`."""
+    from sillage.specs.structure import point_min_distance_to_boundary
+
+    if not contains(poly, cx, cy):
+        return False
+    cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+    hx = sx * 0.5 + wall_margin
+    hy = sy * 0.5 + wall_margin
+    b_edges = edges(poly)
+    for lx in (-hx, 0.0, hx):
+        for ly in (-hy, 0.0, hy):
+            wx = cx + lx * cos_y - ly * sin_y
+            wy = cy + lx * sin_y + ly * cos_y
+            if not contains(poly, wx, wy):
+                return False
+    # Check inner footprint corners also keep at least `wall_margin` from every edge
+    for lx in (-sx * 0.5, sx * 0.5):
+        for ly in (-sy * 0.5, sy * 0.5):
+            wx = cx + lx * cos_y - ly * sin_y
+            wy = cy + lx * sin_y + ly * cos_y
+            if point_min_distance_to_boundary(wx, wy, b_edges) < wall_margin - 1e-4:
+                return False
+    return True
+
+
 def _room_poly(room: RoomSpec) -> list[tuple[float, float]]:
-    if room.polygon and len(room.polygon) >= 4:
+    if room.polygon and len(room.polygon) >= 3:
         return [(float(x), float(y)) for x, y in room.polygon]
     (x0, y0), (x1, y1) = room.bounds_xy
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
@@ -233,7 +267,7 @@ def _try_place_floor_item(
         c, s = abs(math.cos(yaw)), abs(math.sin(yaw))
         hx = 0.5 * (sx * c + sy * s) + 0.05
         hy = 0.5 * (sx * s + sy * c) + 0.05
-        if not _point_inside_room_with_margin(poly, px, py, hx + 0.06, hy + 0.06):
+        if not _rotated_box_inside_room(poly, px, py, sx, sy, yaw, wall_margin=0.08):
             continue
         if any(math.hypot(px - kx, py - ky) < (max(hx, hy) + krad * 0.72) for kx, ky, krad in keepouts):
             continue
@@ -372,32 +406,96 @@ def dress_room_4tier(
 
     # Compute corridor-facing interior glass partition panels FIRST so Tier 1 furniture keeps them unobstructed!
     if role in glass_partition_roles:
+        from sillage.specs.structure import merged_room_wall_intervals
+
+        rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+        corr_rooms = [
+            r
+            for r in spec.structure.rooms
+            if r.room_id != room.room_id
+            and r.floor_index == room.floor_index
+            and (r.room_type == "corridor" or "corridor" in r.room_id)
+        ]
         corr_door = next(
-            (op for op in spec.structure.openings if room.room_id in op.connects and any("corridor" in c for c in op.connects)),
+            (
+                op
+                for op in spec.structure.openings
+                if room.room_id in op.connects
+                and any(
+                    c != room.room_id
+                    and c in rooms_by_id
+                    and (rooms_by_id[c].room_type == "corridor" or "corridor" in c)
+                    for c in op.connects
+                )
+            ),
             None,
         )
+        candidate_spans: list[tuple[float, float, float, float, float, float, float]] = []
+        rm_intervals = merged_room_wall_intervals(poly)
         if corr_door is not None:
             dx, dy = float(corr_door.center_xy[0]), float(corr_door.center_xy[1])
-            for (ax, ay), (bx, by) in edges(poly):
-                if abs(ay - by) < 0.02 and abs(ay - dy) < 0.05 and min(ax, bx) <= dx <= max(ax, bx):
-                    left_span = dx - min(ax, bx) - corr_door.width_m * 0.5 - 0.35
-                    right_span = max(ax, bx) - dx - corr_door.width_m * 0.5 - 0.35
-                    gp_list = list(room.attributes.get("glass_partitions") or [])
-                    if left_span >= 1.2:
-                        gw = round(min(2.6, left_span - 0.2), 2)
-                        gx = round(min(ax, bx) + 0.25 + gw * 0.5, 3)
-                        gp_list.append({"center_xy": [gx, round(ay, 3)], "width_m": gw, "height_m": 2.15, "axis": "x"})
-                        keepouts.append((gx, round(ay, 3), gw * 0.52 + 0.35))
-                        counts["glass_partitions"] += 1
-                    if right_span >= 1.2:
-                        gw = round(min(2.6, right_span - 0.2), 2)
-                        gx = round(max(ax, bx) - 0.25 - gw * 0.5, 3)
-                        gp_list.append({"center_xy": [gx, round(ay, 3)], "width_m": gw, "height_m": 2.15, "axis": "x"})
-                        keepouts.append((gx, round(ay, 3), gw * 0.52 + 0.35))
-                        counts["glass_partitions"] += 1
-                    if gp_list:
-                        room.attributes["glass_partitions"] = gp_list
+            for sp_iv in rm_intervals:
+                tx, ty, nx, ny, d_line, s0, s1 = sp_iv
+                if abs(nx * dx + ny * dy - d_line) < 0.05:
+                    sd = tx * dx + ty * dy
+                    if s0 - 0.02 <= sd <= s1 + 0.02:
+                        candidate_spans.append(sp_iv)
+                        break
+        elif corr_rooms:
+            for crm in corr_rooms:
+                c_intervals = merged_room_wall_intervals(_room_poly(crm))
+                for tx, ty, nx, ny, d_line, s0, s1 in rm_intervals:
+                    for ctx, cty, _, _, cd_line, cs0, cs1 in c_intervals:
+                        if abs(tx - ctx) <= 1e-3 and abs(ty - cty) <= 1e-3 and abs(d_line - cd_line) <= 0.04:
+                            ov_lo, ov_hi = max(s0, cs0), min(s1, cs1)
+                            if ov_hi - ov_lo >= 1.2:
+                                candidate_spans.append((tx, ty, nx, ny, d_line, ov_lo, ov_hi))
+                                break
+                    if candidate_spans:
+                        break
+                if candidate_spans:
                     break
+
+        for tx, ty, nx, ny, d_line, s0, s1 in candidate_spans:
+            # Collect all openings on this same wall span so glass panels never collide with doors
+            wall_ops = []
+            for op2 in spec.structure.openings:
+                if room.room_id not in op2.connects:
+                    continue
+                ox2, oy2 = float(op2.center_xy[0]), float(op2.center_xy[1])
+                if abs(nx * ox2 + ny * oy2 - d_line) < 0.05:
+                    so2 = tx * ox2 + ty * oy2
+                    if s0 - 0.05 <= so2 <= s1 + 0.05:
+                        wall_ops.append((so2 - op2.width_m * 0.5 - 0.35, so2 + op2.width_m * 0.5 + 0.35))
+            wall_ops.sort()
+            # Build available clear sub-spans along [s0, s1]
+            free_spans: list[tuple[float, float]] = []
+            cur_s = s0
+            for o_lo, o_hi in wall_ops:
+                if o_lo > cur_s:
+                    free_spans.append((cur_s, o_lo))
+                cur_s = max(cur_s, o_hi)
+            if s1 > cur_s:
+                free_spans.append((cur_s, s1))
+
+            gp_list = list(room.attributes.get("glass_partitions") or [])
+            ox_l, oy_l = d_line * nx, d_line * ny
+            axis_tag = "x" if abs(ty) < 0.02 else ("y" if abs(tx) < 0.02 else "oblique")
+            for f_lo, f_hi in free_spans:
+                span_len = f_hi - f_lo
+                if span_len >= 1.2:
+                    gw = round(min(2.6, span_len - 0.2), 2)
+                    s_mid = 0.5 * (f_lo + f_hi)
+                    gx = round(ox_l + tx * s_mid, 3)
+                    gy = round(oy_l + ty * s_mid, 3)
+                    gp_list.append(
+                        {"center_xy": [gx, gy], "width_m": gw, "height_m": 2.15, "axis": axis_tag}
+                    )
+                    keepouts.append((gx, gy, gw * 0.52 + 0.35))
+                    counts["glass_partitions"] += 1
+            if gp_list:
+                room.attributes["glass_partitions"] = gp_list
+            break
 
     from sillage.specs.structure import is_axis_aligned, polygon_interior_point
 

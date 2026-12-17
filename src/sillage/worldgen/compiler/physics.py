@@ -65,6 +65,16 @@ def _build_physics_overrides_layer(
                 return float(r.elevation_z)
         return float((floor_index or 0) * 3.36)
 
+    from sillage.specs.structure import (
+        is_axis_aligned,
+        polygon_boolean_trapezoids,
+        rect_to_polygon,
+        trapezoids_boundary_edges,
+        trapezoids_to_triangles,
+    )
+    from sillage.worldgen.compiler.geometry import outline as _room_outline
+    from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
+
     for ev in spec.disturbances.physics_forces:
         if ev.kind == "friction_patch" and ev.bounds_xy is not None:
             (x0, y0), (x1, y1) = ev.bounds_xy
@@ -81,6 +91,67 @@ def _build_physics_overrides_layer(
                 ),
                 restitution=0.0,
             )
+            rm_ev = rooms_by_id.get(str(ev.room_id or ""))
+            if rm_ev is not None:
+                rm_poly = _room_outline(rm_ev)
+                cuts_ev = [rect_to_polygon(c) for c in room_floor_cutouts(spec, rm_ev)]
+                if not is_axis_aligned(rm_poly) or cuts_ev:
+                    # Clip wet-slip collider strictly to `(room_poly ∩ bounds_xy) \ cutouts` so it NEVER bleeds across oblique walls (F03)!
+                    patch_rect = rect_to_polygon(((min(x0, x1), min(y0, y1)), (max(x0, x1), max(y0, y1))))
+                    traps_fp = polygon_boolean_trapezoids([rm_poly, patch_rect], cuts_ev, require_all_include=True)
+                    if traps_fp:
+                        from pxr import Gf, Sdf, UsdPhysics, UsdShade
+
+                        verts2d, tris = trapezoids_to_triangles(traps_fp)
+                        b_edges = trapezoids_boundary_edges(traps_fp)
+                        z_bot, z_top = z_elev, z_elev + 0.004
+                        pts3: list[tuple[float, float, float]] = []
+                        uvs: list[tuple[float, float]] = []
+                        fvc: list[int] = []
+                        fvi: list[int] = []
+
+                        def _add_f(p_list, uv_list):
+                            base = len(pts3)
+                            pts3.extend(p_list)
+                            uvs.extend(uv_list)
+                            fvc.append(len(p_list))
+                            fvi.extend(range(base, base + len(p_list)))
+
+                        for i0, i1, i2 in tris:
+                            a, b, c = verts2d[i0], verts2d[i1], verts2d[i2]
+                            _add_f(
+                                [(a[0], a[1], z_top), (b[0], b[1], z_top), (c[0], c[1], z_top)],
+                                [(a[0] * 0.5, a[1] * 0.5), (b[0] * 0.5, b[1] * 0.5), (c[0] * 0.5, c[1] * 0.5)],
+                            )
+                            _add_f(
+                                [(a[0], a[1], z_bot), (c[0], c[1], z_bot), (b[0], b[1], z_bot)],
+                                [(a[0] * 0.5, a[1] * 0.5), (c[0] * 0.5, c[1] * 0.5), (b[0] * 0.5, b[1] * 0.5)],
+                            )
+                        for a, b in b_edges:
+                            _add_f(
+                                [(a[0], a[1], z_bot), (b[0], b[1], z_bot), (b[0], b[1], z_top), (a[0], a[1], z_top)],
+                                [(0.0, 0.0), (1.0, 0.0), (1.0, 0.02), (0.0, 0.02)],
+                            )
+                        mesh = UsdGeom.Mesh.Define(stage, f"/World/PhysicsOverrides/{ev.event_id}")
+                        mesh.CreatePointsAttr([Gf.Vec3f(*p) for p in pts3])
+                        mesh.CreateFaceVertexCountsAttr(fvc)
+                        mesh.CreateFaceVertexIndicesAttr(fvi)
+                        if pts3:
+                            mesh.CreateExtentAttr(
+                                [
+                                    Gf.Vec3f(min(p[0] for p in pts3), min(p[1] for p in pts3), z_bot),
+                                    Gf.Vec3f(max(p[0] for p in pts3), max(p[1] for p in pts3), z_top),
+                                ]
+                            )
+                        UsdGeom.PrimvarsAPI(mesh).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex).Set(
+                            [Gf.Vec2f(*uv) for uv in uvs]
+                        )
+                        prim = mesh.GetPrim()
+                        UsdShade.MaterialBindingAPI.Apply(prim).Bind(wet_visual)
+                        UsdPhysics.CollisionAPI.Apply(prim)
+                        UsdPhysics.MeshCollisionAPI.Apply(prim).CreateApproximationAttr("none")
+                        UsdShade.MaterialBindingAPI.Apply(prim).Bind(pmat, materialPurpose="physics")
+                    continue
             _create_box_mesh(
                 stage,
                 f"/World/PhysicsOverrides/{ev.event_id}",

@@ -449,8 +449,10 @@ class OfflineWorldQuery:
                         if tag not in arch_hits:
                             arch_hits.append(tag)
                 else:
-                    # Solid closed door leaf blocks line-of-sight
-                    if matched_op.door_mode not in ("none", "open") and abs(float(matched_op.initial_angle_deg)) < 18.0:
+                    # Solid closed door leaf blocks line-of-sight (unified effective angle, C07)
+                    from sillage.worldgen.compiler.geometry import effective_door_angle_deg
+
+                    if matched_op.door_mode not in ("none", "open") and abs(effective_door_angle_deg(matched_op)) < 18.0:
                         dtag = f"door:{matched_op.opening_id}"
                         if dtag not in arch_hits:
                             arch_hits.append(dtag)
@@ -496,16 +498,89 @@ class OfflineWorldQuery:
                         return False
             return tmin <= tmax
 
+        def _ray_hits_object(
+            p0: tuple[float, float, float],
+            p1: tuple[float, float, float],
+            cand: ObjectGroundTruth,
+        ) -> bool:
+            # 1. Fast broad-phase world AABB reject
+            if not _ray_hits_aabb(p0, p1, cand.aabb_min, cand.aabb_max):
+                return False
+
+            # 2. Exact finite vertical cylinder ray intersection (N05)
+            if cand.attributes.get("shape") == "cylinder":
+                cx_c = 0.5 * (cand.aabb_min[0] + cand.aabb_max[0])
+                cy_c = 0.5 * (cand.aabb_min[1] + cand.aabb_max[1])
+                sz_c = cand.attributes.get("size_xyz")
+                rad_c = (
+                    0.25 * (float(sz_c[0]) + float(sz_c[1]))
+                    if (sz_c and len(sz_c) >= 2)
+                    else 0.25 * ((cand.aabb_max[0] - cand.aabb_min[0]) + (cand.aabb_max[1] - cand.aabb_min[1]))
+                )
+                dx_r, dy_r, dz_r = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+                ox_r, oy_r = p0[0] - cx_c, p0[1] - cy_c
+                a_q = dx_r * dx_r + dy_r * dy_r
+                b_q = 2.0 * (ox_r * dx_r + oy_r * dy_r)
+                c_q = ox_r * ox_r + oy_r * oy_r - rad_c * rad_c
+                if a_q < 1e-12:
+                    return c_q <= 0.0
+                disc = b_q * b_q - 4.0 * a_q * c_q
+                if disc < 0.0:
+                    return False
+                sq = math.sqrt(disc)
+                t0_c = (-b_q - sq) / (2.0 * a_q)
+                t1_c = (-b_q + sq) / (2.0 * a_q)
+                tmin_c = max(0.02, t0_c)
+                tmax_c = min(0.96, t1_c)
+                if tmin_c > tmax_c:
+                    return False
+                z_at_lo = p0[2] + tmin_c * dz_r
+                z_at_hi = p0[2] + tmax_c * dz_r
+                return max(min(z_at_lo, z_at_hi), cand.aabb_min[2]) <= min(max(z_at_lo, z_at_hi), cand.aabb_max[2])
+
+            # 3. Exact local-frame OBB ray intersection whenever transform + local_bounds exist (N05)
+            mat = cand.attributes.get("baked_matrix") or cand.attributes.get("compiled_matrix")
+            lb = cand.attributes.get("local_bounds")
+            if mat and len(mat) == 16:
+                import numpy as np
+
+                m4 = np.array(mat, dtype=np.float64).reshape(4, 4)
+                try:
+                    inv_m4 = np.linalg.inv(m4)
+                except np.linalg.LinAlgError:
+                    return True
+                lp0 = np.array([p0[0], p0[1], p0[2], 1.0], dtype=np.float64) @ inv_m4
+                lp1 = np.array([p1[0], p1[1], p1[2], 1.0], dtype=np.float64) @ inv_m4
+                if lb and len(lb) == 2 and len(lb[0]) == 3 and len(lb[1]) == 3:
+                    lmin = (float(lb[0][0]), float(lb[0][1]), float(lb[0][2]))
+                    lmax = (float(lb[1][0]), float(lb[1][1]), float(lb[1][2]))
+                else:
+                    sz = cand.attributes.get("size_xyz")
+                    if not sz or len(sz) != 3:
+                        return True
+                    hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2]) * 0.5
+                    if cand.attributes.get("procedural"):
+                        lmin, lmax = (-hx, -hy, -hz), (hx, hy, hz)
+                    else:
+                        lmin, lmax = (-hx, -hy, 0.0), (hx, hy, float(sz[2]))
+                return _ray_hits_aabb(
+                    (float(lp0[0]), float(lp0[1]), float(lp0[2])),
+                    (float(lp1[0]), float(lp1[1]), float(lp1[2])),
+                    lmin,
+                    lmax,
+                )
+            return True
+
         visible_ids: list[str] = []
         occluded_by: dict[str, list[str]] = {}
         for idx, (dist, obj, oc) in enumerate(in_frustum):
             # Check architectural occlusion (floor slabs, ceilings, solid walls, closed doors) first
             blockers: list[str] = _architectural_blockers((cx, cy, cz), oc)
-            # Check occlusion by closer objects or covering debris
+            # Check occlusion by closer objects or covering debris (exact OBB/cylinder narrow-phase, N05)
             for d_prev, prev_o, _ in in_frustum[:idx]:
                 if prev_o.object_id == obj.object_id:
                     continue
-                if _ray_hits_aabb((cx, cy, cz), oc, prev_o.aabb_min, prev_o.aabb_max):
+                if _ray_hits_object((cx, cy, cz), oc, prev_o):
                     blockers.append(prev_o.object_id)
             buried = _is_buried(obj, self.manifest.objects)
             for b_id in buried:
@@ -832,16 +907,37 @@ def diff_lifecycle(
 
 
 def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
-    """Extract per-room discrete & continuous physical field summaries for counterfactual diffing."""
+    """Extract per-room discrete & continuous physical field summaries (including cross-room puddles, F02)."""
+    from sillage.specs.structure import polygon_area, polygon_intersection_area
+
     out: dict[str, dict[str, Any]] = {}
     smoke_by_room: dict[str, float] = {}
     water_by_room: dict[str, float] = {}
+    wet_area_by_room: dict[str, float] = {}
     fric_by_room: dict[str, float] = {}
+    room_polys = {r.room_id: outline(r) for r in spec.structure.rooms}
+    room_areas = {r.room_id: max(1e-6, polygon_area(poly)) for r, poly in ((r, room_polys[r.room_id]) for r in spec.structure.rooms)}
 
     for f in spec.disturbances.spatial_fields:
         if f.channel == "flood_water":
-            water_by_room[f.host_unit_id] = max(water_by_room.get(f.host_unit_id, 0.0), float(f.params.get("water_depth_m", 0.0)))
-            fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), float(f.params.get("friction_dynamic", 0.6)))
+            d_m = float(f.params.get("water_depth_m", 0.0))
+            fr_d = float(f.params.get("friction_dynamic", 0.6))
+            puddle_poly = f.polygon_xy or (f.params.get("polygon_xy") if f.params.get("freeform_puddle") else None)
+            if puddle_poly and len(puddle_poly) >= 3:
+                pts_p = [(float(p[0]), float(p[1])) for p in puddle_poly]
+                for r in spec.structure.rooms:
+                    if r.floor_index != f.floor_index:
+                        continue
+                    ov = polygon_intersection_area(pts_p, room_polys[r.room_id])
+                    if ov > 1e-4:
+                        water_by_room[r.room_id] = max(water_by_room.get(r.room_id, 0.0), d_m)
+                        wet_area_by_room[r.room_id] = min(room_areas[r.room_id], wet_area_by_room.get(r.room_id, 0.0) + ov)
+                        fric_by_room[r.room_id] = min(fric_by_room.get(r.room_id, 1.0), fr_d)
+            else:
+                water_by_room[f.host_unit_id] = max(water_by_room.get(f.host_unit_id, 0.0), d_m)
+                if d_m > 0.004 and f.host_unit_id in room_areas:
+                    wet_area_by_room[f.host_unit_id] = room_areas[f.host_unit_id]
+                fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), fr_d)
         elif f.channel == "surface_friction":
             fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), float(f.params.get("friction_dynamic", 0.6)))
         elif f.channel == "smoke_diffusion":
@@ -851,20 +947,24 @@ def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
         # Attribute smoke zone to matching room by center
         cx, cy, cz = z.center_xyz
         for r in spec.structure.rooms:
-            if r.elevation_z - 0.15 <= cz <= r.elevation_z + r.ceiling_height + 0.15 and contains(outline(r), cx, cy):
+            if r.elevation_z - 0.15 <= cz <= r.elevation_z + r.ceiling_height + 0.15 and contains(room_polys[r.room_id], cx, cy):
                 smoke_by_room[r.room_id] = max(smoke_by_room.get(r.room_id, 0.0), float(z.density))
 
     default_fric = float(spec.structure.default_floor_friction_dynamic)
     flicker_set = set(spec.disturbances.lighting.flicker_rooms)
     for r in spec.structure.rooms:
         rid = r.room_id
+        wd = round(max(water_by_room.get(rid, 0.0), float(r.attributes.get("water_depth_m", 0.0))), 4)
+        wa = round(wet_area_by_room.get(rid, room_areas[rid] if wd > 0.004 else 0.0), 4)
         out[rid] = {
             "floor_index": r.floor_index,
             "light_factor": round(float(r.attributes.get("l2_light_factor", 1.0)), 4),
             "flicker": rid in flicker_set,
             "power_outage": bool(r.attributes.get("power_outage_active", False)),
             "smoke_density": round(max(smoke_by_room.get(rid, 0.0), float(r.attributes.get("smoke_density", 0.0))), 4),
-            "water_depth_m": round(max(water_by_room.get(rid, 0.0), float(r.attributes.get("water_depth_m", 0.0))), 4),
+            "water_depth_m": wd,
+            "wet_area_m2": wa,
+            "wet_fraction": round(min(1.0, wa / room_areas[rid]), 4) if wd > 0.004 else 0.0,
             "friction_dynamic": round(fric_by_room.get(rid, default_fric), 4),
         }
     return out

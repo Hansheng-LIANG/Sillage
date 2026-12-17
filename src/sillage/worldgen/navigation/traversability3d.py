@@ -93,8 +93,14 @@ def _extract_obb_corners(
     r2 = (float(bmat[8]), float(bmat[9]), float(bmat[10]))
     tx, ty, tz = float(bmat[12]), float(bmat[13]), float(bmat[14])
 
-    # Only need OBB path when rotated/tilted beyond tiny numerical noise
-    if abs(r2[2]) > 0.999 and abs(r0[1]) < 1e-3 and abs(r1[0]) < 1e-3:
+    # Only skip OBB path for truly axis-aligned identity-rotation boxes (never downgrade gently sloped beams, P04!)
+    if (
+        abs(r2[2]) > 1.0 - 1e-7
+        and abs(r0[1]) < 1e-5
+        and abs(r0[2]) < 1e-5
+        and abs(r1[0]) < 1e-5
+        and abs(r1[2]) < 1e-5
+    ):
         return None
 
     lb = obj.attributes.get("local_bounds")
@@ -322,6 +328,19 @@ def classify_point_3d(
             o.aabb_min[0] - radius_m <= x <= o.aabb_max[0] + radius_m
             and o.aabb_min[1] - radius_m <= y <= o.aabb_max[1] + radius_m
         ):
+            # Exact circular footprint test for vertical cylinders (P06)
+            if o.attributes.get("shape") == "cylinder":
+                cyl_cx = 0.5 * (o.aabb_min[0] + o.aabb_max[0])
+                cyl_cy = 0.5 * (o.aabb_min[1] + o.aabb_max[1])
+                sz_c = o.attributes.get("size_xyz")
+                if sz_c and len(sz_c) >= 2:
+                    cyl_r = 0.25 * (float(sz_c[0]) + float(sz_c[1]))
+                else:
+                    cyl_r = 0.25 * ((o.aabb_max[0] - o.aabb_min[0]) + (o.aabb_max[1] - o.aabb_min[1]))
+                if math.hypot(x - cyl_cx, y - cyl_cy) > cyl_r + radius_m + 1e-5:
+                    continue
+                hits.append((o, o.aabb_min[2], o.aabb_max[2]))
+                continue
             if use_obb_slices:
                 obb = _obb_vertical_occupancy_slices(x, y, floor_z, standing_height_m, radius_m, o)
                 if obb is not None:
@@ -506,16 +525,76 @@ def build_floor_traversability_grid(
     }
 
 
+def _seg_line_crossing_s(
+    ax: float,
+    ay: float,
+    bx: float,
+    by: float,
+    tx: float,
+    ty: float,
+    nx: float,
+    ny: float,
+    d_line: float,
+) -> float | None:
+    """Return tangent coordinate `s` where segment `(ax,ay)->(bx,by)` crosses line `nx*x + ny*y = d_line`."""
+    da = nx * ax + ny * ay - d_line
+    db = nx * bx + ny * by - d_line
+    denom = db - da
+    if abs(denom) < 1e-9:
+        if abs(da) <= 0.12:
+            return 0.5 * (tx * (ax + bx) + ty * (ay + by))
+        return None
+    t = -da / denom
+    if -0.15 <= t <= 1.15:
+        ix = ax + t * (bx - ax)
+        iy = ay + t * (by - ay)
+        return tx * ix + ty * iy
+    return None
+
+
 def _can_cross_rooms(
-    r_a: str, r_b: str, wx: float, wy: float, openings: list[Any], rooms_by_id: dict[str, RoomSpec]
+    r_a: str,
+    r_b: str,
+    ax: float,
+    ay: float,
+    bx: float,
+    by: float,
+    openings: list[Any],
+    rooms_by_id: dict[str, RoomSpec],
+    *,
+    robot_radius_m: float = 0.22,
+    allow_push_doors: bool = True,
 ) -> bool:
     if r_a == r_b:
         return True
-    # Allow crossing through authored openings OR causal wall breaches!
+    from sillage.worldgen.compiler.geometry import effective_door_angle_deg, opening_wall_yaw
+
+    # 1. Authored openings: check clear door width >= 2*robot_radius, door push policy & exact wall crossing (N02)
+    min_pass_w = 2.0 * float(robot_radius_m)
     for op in openings:
-        if {r_a, r_b} == set(op.connects):
-            if math.hypot(wx - op.center_xy[0], wy - op.center_xy[1]) <= op.width_m * 0.65:
+        if {r_a, r_b} != set(op.connects):
+            continue
+        if float(op.width_m) < min_pass_w - 1e-4:
+            continue
+        ang = abs(effective_door_angle_deg(op))
+        if op.door_mode == "closed_pushable" and ang < 20.0 and not allow_push_doors:
+            continue
+        if op.door_mode == "ajar" and ang < 20.0:
+            continue
+        rm_ref = rooms_by_id.get(r_a) or rooms_by_id.get(r_b)
+        wyaw = opening_wall_yaw(rm_ref, op.center_xy) if rm_ref is not None else 0.0
+        tx, ty = math.cos(wyaw), math.sin(wyaw)
+        nx, ny = -ty, tx
+        ox_c, oy_c = float(op.center_xy[0]), float(op.center_xy[1])
+        d_line = nx * ox_c + ny * oy_c
+        s_cross = _seg_line_crossing_s(ax, ay, bx, by, tx, ty, nx, ny, d_line)
+        if s_cross is not None:
+            s_op = tx * ox_c + ty * oy_c
+            clear_half = max(0.02, float(op.width_m) * 0.5 - float(robot_radius_m) + 0.04)
+            if abs(s_cross - s_op) <= clear_half:
                 return True
+
+    # 2. Causal wall breaches: check breach clear width >= 2*robot_radius, height & exact crossing
     for rid in (r_a, r_b):
         rm = rooms_by_id.get(rid)
         if rm is None:
@@ -532,23 +611,34 @@ def _can_cross_rooms(
                     continue
                 gz0, gz1 = float(g.get("z0", 0.0)), float(g.get("z1", 0.0))
                 if gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
-                    ax, ay = float(gp0[0]), float(gp0[1])
-                    bx, by = float(gp1[0]), float(gp1[1])
-                    dx_g, dy_g = bx - ax, by - ay
-                    glen = math.hypot(dx_g, dy_g)
-                    if glen > 1e-4:
-                        tx, ty = dx_g / glen, dy_g / glen
-                        proj = (wx - ax) * tx + (wy - ay) * ty
-                        perp = abs((wx - ax) * (-ty) + (wy - ay) * tx)
-                        if perp < 0.35 and -0.10 <= proj <= glen + 0.10:
-                            return True
+                    gx0, gy0 = float(gp0[0]), float(gp0[1])
+                    gx1, gy1 = float(gp1[0]), float(gp1[1])
+                    glen = math.hypot(gx1 - gx0, gy1 - gy0)
+                    if glen >= min_pass_w - 1e-4:
+                        tx, ty = (gx1 - gx0) / glen, (gy1 - gy0) / glen
+                        nx, ny = -ty, tx
+                        d_line = nx * gx0 + ny * gy0
+                        s_cross = _seg_line_crossing_s(ax, ay, bx, by, tx, ty, nx, ny, d_line)
+                        if s_cross is not None:
+                            s0 = tx * gx0 + ty * gy0
+                            s1 = tx * gx1 + ty * gy1
+                            lo_s, hi_s = min(s0, s1), max(s0, s1)
+                            pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                            if lo_s + pad_r <= s_cross <= hi_s - pad_r:
+                                return True
             elif len(g) == 6:
                 wk, wf, ga, gb, gz0, gz1 = g
-                if gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
-                    if wk == 0 and abs(wy - wf) < 0.35 and ga <= wx <= gb:
-                        return True
-                    if wk == 1 and abs(wx - wf) < 0.35 and ga <= wy <= gb:
-                        return True
+                glen = abs(float(gb) - float(ga))
+                if glen >= min_pass_w - 1e-4 and gz0 - rm.elevation_z <= 0.45 and gz1 - rm.elevation_z >= 1.1:
+                    tx, ty = (1.0, 0.0) if wk == 0 else (0.0, 1.0)
+                    nx, ny = -ty, tx
+                    d_line = ny * float(wf) if wk == 0 else nx * float(wf)
+                    s_cross = _seg_line_crossing_s(ax, ay, bx, by, tx, ty, nx, ny, d_line)
+                    if s_cross is not None:
+                        lo_s, hi_s = min(float(ga), float(gb)), max(float(ga), float(gb))
+                        pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                        if lo_s + pad_r <= s_cross <= hi_s - pad_r:
+                            return True
     return False
 
 
@@ -560,11 +650,13 @@ def query_path_3d(
     *,
     floor_index: int = 0,
     resolution_m: float = 0.20,
+    robot_radius_m: float = 0.22,
+    allow_push_doors: bool = True,
     grid: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run multi-tier Dijkstra from `start_xy` to `goal_xy` and report required traversability tier."""
     g = grid or build_floor_traversability_grid(
-        spec, manifest, floor_index=floor_index, resolution_m=resolution_m
+        spec, manifest, floor_index=floor_index, resolution_m=resolution_m, radius_m=robot_radius_m
     )
     ox, oy = g["origin_xy"]
     res = g["resolution_m"]
@@ -572,6 +664,32 @@ def query_path_3d(
     cells = g["cells"]
     crooms = g["cell_rooms"]
     blockers = g["cell_blockers"]
+    rooms_by_id = g["rooms_by_id"]
+
+    # Reject out-of-building / out-of-floor start or goal strictly (NEVER silently clamp inside, N02!)
+    def _point_on_floor(pt: tuple[float, float]) -> bool:
+        px, py = float(pt[0]), float(pt[1])
+        if not (ox <= px < ox + nx * res and oy <= py < oy + ny * res):
+            return False
+        for rm in rooms_by_id.values():
+            if contains(outline(rm), px, py) and not point_in_floor_cutout(spec, rm, px, py, margin_m=0.0):
+                return True
+        return False
+
+    if not (_point_on_floor(start_xy) and _point_on_floor(goal_xy)):
+        return {
+            "floor_index": floor_index,
+            "start_xy": [round(float(start_xy[0]), 3), round(float(start_xy[1]), 3)],
+            "goal_xy": [round(float(goal_xy[0]), 3), round(float(goal_xy[1]), 3)],
+            "reachable": False,
+            "min_required_tier": "blocked",
+            "path_length_m": None,
+            "weighted_cost_m": None,
+            "path_waypoints": 0,
+            "encountered_obstacles": [],
+            "tier_counts": dict(g["tier_counts"]),
+            "reason": "endpoint_outside_floor",
+        }
 
     def _to_idx(pt: tuple[float, float]) -> tuple[int, int]:
         ix = max(0, min(nx - 1, int((pt[0] - ox) / res)))
@@ -583,6 +701,7 @@ def query_path_3d(
         t = _to_idx(goal_xy)
         if cells[s[1]][s[0]] not in allowed or cells[t[1]][t[0]] not in allowed:
             return False, float("inf"), []
+        can_push_door = allow_push_doors and ("pushable_block" in allowed)
         pq: list[tuple[float, int, int]] = [(0.0, s[0], s[1])]
         dist = {s: 0.0}
         parent: dict[tuple[int, int], tuple[int, int]] = {}
@@ -599,6 +718,8 @@ def query_path_3d(
                 path.append(s)
                 return True, d * res, list(reversed(path))
             ra = crooms[y][x]
+            ax = ox + (x + 0.5) * res
+            ay = oy + (y + 0.5) * res
             for dx, dy, step_mult in (
                 (1, 0, 1.0),
                 (-1, 0, 1.0),
@@ -617,9 +738,20 @@ def query_path_3d(
                     continue
                 rb = crooms[ny_][nx_]
                 if ra != rb:
-                    mx = ox + (0.5 * (x + nx_) + 0.5) * res
-                    my = oy + (0.5 * (y + ny_) + 0.5) * res
-                    if not _can_cross_rooms(ra, rb, mx, my, g["openings"], g["rooms_by_id"]):
+                    bx = ox + (nx_ + 0.5) * res
+                    by = oy + (ny_ + 0.5) * res
+                    if not _can_cross_rooms(
+                        ra,
+                        rb,
+                        ax,
+                        ay,
+                        bx,
+                        by,
+                        g["openings"],
+                        rooms_by_id,
+                        robot_radius_m=robot_radius_m,
+                        allow_push_doors=can_push_door,
+                    ):
                         continue
                 nd = d + step_mult * TIER_COST[tier]
                 if nd < dist.get((nx_, ny_), float("inf")):
@@ -928,11 +1060,21 @@ def compute_safe_spawns_for_room(
         if run_s is not None and run_e is not None and (run_e - run_s) >= 0.32:
             supported_rects.append(((run_s, ya), (run_e, yb)))
 
-    if not supported_rects:
-        from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+    from sillage.specs.structure import (
+        edges as _poly_edges,
+        is_axis_aligned,
+        point_min_distance_to_boundary,
+        polygon_safe_interior_point,
+        rect_to_polygon,
+    )
+    from sillage.worldgen.compiler.geometry import WALL_THICKNESS
 
+    rm_edges = _poly_edges(poly)
+    cut_polys = [rect_to_polygon(c) for c in room_floor_cutouts(spec, room)]
+    req_wall_margin = float(clearance_radius_m) + WALL_THICKNESS * 0.5
+
+    if not supported_rects:
         if is_axis_aligned(poly):
-            # Fallback to raw polygon cells only if no cutouts cover them
             supported_rects = [
                 rc
                 for rc in rectangles(poly)
@@ -941,31 +1083,43 @@ def compute_safe_spawns_for_room(
                 and not _in_any_excluded(0.5 * (rc[0][0] + rc[1][0]), 0.5 * (rc[0][1] + rc[1][1]), 0.05)
             ]
         else:
-            # Oblique / triangular room fallback: sample interior point + grid inside polygon bounds
-            ix, iy = polygon_interior_point(poly)
             (bx0, by0), (bx1, by1) = room.bounds_xy
-            if contains(poly, ix, iy) and not _in_any_excluded(ix, iy, 0.05):
-                supported_rects = [((bx0, by0), (bx1, by1))]
-    if not supported_rects:
-        return []
+            supported_rects = [((bx0, by0), (bx1, by1))]
 
     supported_rects.sort(key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1]), reverse=True)
     candidates: list[tuple[float, float]] = []
+
+    # Always seed with exact deepest interior point respecting cutouts and wall thickness (N03)
+    deep_pt = polygon_safe_interior_point(poly, holes=cut_polys, min_margin=req_wall_margin)
+    if deep_pt is not None and not _in_any_excluded(deep_pt[0], deep_pt[1], clearance_radius_m):
+        candidates.append((float(deep_pt[0]), float(deep_pt[1])))
+
     for (rx0, ry0), (rx1, ry1) in supported_rects:
         cx_r, cy_r = 0.5 * (rx0 + rx1), 0.5 * (ry0 + ry1)
-        if contains(poly, cx_r, cy_r) and not _in_any_excluded(cx_r, cy_r, 0.14):
+        if (
+            contains(poly, cx_r, cy_r)
+            and point_min_distance_to_boundary(cx_r, cy_r, rm_edges) >= req_wall_margin - 1e-4
+            and not _in_any_excluded(cx_r, cy_r, clearance_radius_m)
+        ):
             candidates.append((cx_r, cy_r))
-        pad_x = min(0.28, 0.35 * (rx1 - rx0))
-        pad_y = min(0.28, 0.35 * (ry1 - ry0))
-        step = 0.38
+        pad_x = min(req_wall_margin, 0.35 * (rx1 - rx0))
+        pad_y = min(req_wall_margin, 0.35 * (ry1 - ry0))
+        step = 0.36
         gx = rx0 + pad_x
         while gx <= rx1 - pad_x + 1e-6:
             gy = ry0 + pad_y
             while gy <= ry1 - pad_y + 1e-6:
-                if contains(poly, gx, gy) and not _in_any_excluded(gx, gy, 0.14):
+                if (
+                    contains(poly, gx, gy)
+                    and point_min_distance_to_boundary(gx, gy, rm_edges) >= req_wall_margin - 1e-4
+                    and not _in_any_excluded(gx, gy, clearance_radius_m)
+                ):
                     candidates.append((gx, gy))
                 gy += step
             gx += step
+
+    if not candidates:
+        return []
 
     fz = float(room.elevation_z)
     ceil_z = fz + float(room.ceiling_height)
@@ -974,16 +1128,16 @@ def compute_safe_spawns_for_room(
         if o.aabb_max[2] > fz + 0.02 and o.aabb_min[2] < ceil_z
     ]
 
-    for rad, allowed_tiers in (
-        (clearance_radius_m, ("clear",)),
-        (0.14, ("clear", "step_over", "low_clearance")),
-    ):
+    # Never silently shrink wall/cutout margin below requested `clearance_radius_m` (N03)!
+    for allowed_tiers in (("clear",), ("clear", "step_over", "low_clearance")):
         chosen: list[tuple[float, float, float]] = []
         for cx, cy in candidates:
-            if point_in_floor_cutout(spec, room, cx, cy, margin_m=min(rad, 0.12)):
+            if point_in_floor_cutout(spec, room, cx, cy, margin_m=clearance_radius_m):
+                continue
+            if point_min_distance_to_boundary(cx, cy, rm_edges) < req_wall_margin - 1e-4:
                 continue
             if objs:
-                tier, _, hr = classify_point_3d(cx, cy, fz, objs, radius_m=rad)
+                tier, _, hr = classify_point_3d(cx, cy, fz, objs, radius_m=clearance_radius_m)
                 if tier not in allowed_tiers or hr < 0.55:
                     continue
             if all(math.hypot(cx - px, cy - py) >= 0.55 for px, py, _ in chosen):

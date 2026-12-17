@@ -1,7 +1,13 @@
-"""Single-file passage for narrow doors, with waiting points off the walking line."""
+"""Single-file passage for narrow doors (orthogonal or oblique), with waiting points off the walking line."""
 
 import math
-from sillage.worldgen.compiler.geometry import spans
+from sillage.worldgen.compiler.geometry import opening_wall_yaw
+
+
+def _proj_local(pt, center, tvec, nvec):
+    dx = float(pt[0]) - float(center[0])
+    dy = float(pt[1]) - float(center[1])
+    return dx * tvec[0] + dy * tvec[1], dx * nvec[0] + dy * nvec[1]
 
 
 class PortalQueue:
@@ -13,19 +19,20 @@ class PortalQueue:
         for op in spec.structure.openings:
             if "exterior" in op.connects or op.width_m >= 2.0:
                 continue
-            room = rooms[op.connects[0]]
-            for k, f, a, b in spans(room):
-                if abs(f - op.center_xy[1 - k]) < 0.01 and a <= op.center_xy[k] <= b:
-                    self.gates[op.opening_id] = (op.center_xy, k, room.elevation_z)
-                    self.waiting[op.opening_id] = []
-                    break
+            room = rooms.get(op.connects[0]) or next((rooms[c] for c in op.connects if c in rooms), None)
+            if room is None:
+                continue
+            yaw = opening_wall_yaw(room, op.center_xy)
+            tvec = (math.cos(yaw), math.sin(yaw))
+            nvec = (-tvec[1], tvec[0])
+            self.gates[op.opening_id] = (op.center_xy, (tvec, nvec), room.elevation_z)
+            self.waiting[op.opening_id] = []
 
     def goals(self, actors, states, grids, now):
         goals = {}
         if len(states) < 2:
             return goals
-        for key, (center, tangent, z) in self.gates.items():
-            normal = 1 - tangent
+        for key, (center, (tvec, nvec), z) in self.gates.items():
             queue = self.waiting[key]
             if z not in grids:
                 continue
@@ -39,7 +46,7 @@ class PortalQueue:
                     self.cooldown[f"{key}:{q_name}"] = now + 4.0
                     continue
                 q_here = (q_st.x, q_st.y)
-                q_dist = q_here[normal] - center[normal]
+                _, q_dist = _proj_local(q_here, center, tvec, nvec)
                 if q_dist * q_side < -1.15 or math.dist(q_here, center) > 3.5:
                     self.cooldown[f"{key}:{q_name}"] = now + 3.5
                     continue
@@ -58,7 +65,7 @@ class PortalQueue:
                 ):
                     continue
                 here = state.x, state.y
-                dist = here[normal] - center[normal]
+                _, dist = _proj_local(here, center, tvec, nvec)
                 if any(entry[0] == name for entry in queue):
                     continue
                 if now < self.cooldown.get(f"{key}:{name}", 0.0):
@@ -86,22 +93,19 @@ class PortalQueue:
                     line = [here] + rem
                 else:
                     end = actor.waypoints_xy[-1 if state.direction > 0 else 0]
-                    if (end[normal] - center[normal]) * side >= 0:
+                    _, end_n = _proj_local(end, center, tvec, nvec)
+                    if end_n * side >= 0:
                         continue
                     line = [here] + actor.waypoints_xy[state.wp_idx :: state.direction]
 
                 def crosses(a, b):
-                    delta = b[normal] - a[normal]
+                    at, an = _proj_local(a, center, tvec, nvec)
+                    bt, bn = _proj_local(b, center, tvec, nvec)
+                    delta = bn - an
                     if abs(delta) < 1e-6:
                         return False
-                    t = (center[normal] - a[normal]) / delta
-                    return (
-                        0 <= t <= 1
-                        and abs(
-                            a[tangent] + t * (b[tangent] - a[tangent]) - center[tangent]
-                        )
-                        < 0.8
-                    )
+                    t = -an / delta
+                    return 0.0 <= t <= 1.0 and abs(at + t * (bt - at)) < 0.8
 
                 if not any(crosses(a, b) for a, b in zip(line, line[1:])):
                     continue
@@ -113,15 +117,18 @@ class PortalQueue:
             sides = {-1: 0, 1: 0}
             for i, (name, side, _) in enumerate(queue):
                 here = states[name].x, states[name].y
-                p = list(center)
+                _, hn = _proj_local(here, center, tvec, nvec)
                 if i == 0:
-                    p[normal] += side * (
-                        0.38 if (here[normal] - center[normal]) * side > 0.53 else -1.38
-                    )
+                    off_n = side * (0.38 if hn * side > 0.53 else -1.38)
+                    off_t = 0.0
                 else:
-                    p[normal] += side * (1.25 + 0.85 * sides[side])
-                    p[tangent] += side * 1.18
+                    off_n = side * (1.25 + 0.85 * sides[side])
+                    off_t = side * 1.18
                     sides[side] += 1
+                p = [
+                    float(center[0]) + off_n * nvec[0] + off_t * tvec[0],
+                    float(center[1]) + off_n * nvec[1] + off_t * tvec[1],
+                ]
                 p = grid.xy(grid.nearest(p))
                 if not grid.clear(here, p):
                     steps = grid.path(here, p)
@@ -136,8 +143,8 @@ class PortalQueue:
             return None
         here = (state.x, state.y)
         if state.refuge:
-            point, center, normal, side = state.refuge
-            progress = (robot[normal] - center[normal]) * side
+            point, center, nvec, side = state.refuge
+            progress = ((robot[0] - center[0]) * nvec[0] + (robot[1] - center[1]) * nvec[1]) * side
             if progress < 2.35 and math.dist(robot[:2], center) < 3.2:
                 return point
             state.rejoin = center
@@ -145,27 +152,27 @@ class PortalQueue:
             return None
         if velocity is None:
             return None
-        for center, tangent, z in self.gates.values():
+        for center, (tvec, nvec), z in self.gates.values():
             if z != state.z:
                 continue
-            normal = 1 - tangent
-            along = here[normal] - center[normal]
+            _, along = _proj_local(here, center, tvec, nvec)
             side = 1 if along > 0 else -1
-            arrival = (center[normal] - robot[normal]) * side
+            rt, rn = _proj_local(robot, center, tvec, nvec)
+            arrival = -rn * side
             if not (0.65 < abs(along) < 2.3 and 0.35 < arrival < 2.9):
                 continue
-            if (
-                abs(robot[tangent] - center[tangent]) > 0.65
-                or velocity[normal] * side < 0.15
-            ):
+            vel_n = velocity[0] * nvec[0] + velocity[1] * nvec[1]
+            if abs(rt) > 0.65 or vel_n * side < 0.15:
                 continue
-            if (target[normal] - center[normal]) * side > abs(along) - 0.1:
+            _, tgt_n = _proj_local(target, center, tvec, nvec)
+            if tgt_n * side > abs(along) - 0.1:
                 continue
             for sign in (side, -side):
-                point = list(center)
-                point[normal] += side * 1.65
-                point[tangent] += sign * 1.05
+                point = [
+                    float(center[0]) + side * 1.65 * nvec[0] + sign * 1.05 * tvec[0],
+                    float(center[1]) + side * 1.65 * nvec[1] + sign * 1.05 * tvec[1],
+                ]
                 if grid.clear(here, point) and grid.clear(point, center):
-                    state.refuge = (point, center, normal, side)
+                    state.refuge = (point, center, nvec, side)
                     return point
         return None

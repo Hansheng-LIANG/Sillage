@@ -22,6 +22,92 @@ from sillage.specs.world_spec import WorldSpec
 from sillage.worldgen.indoor_compiler import register_grscenes_mdl_paths
 
 
+def build_preview_camera_views(
+    spec: WorldSpec,
+    bounds_min: tuple[float, float, float],
+    bounds_max: tuple[float, float, float],
+) -> list[tuple[str, tuple[float, float, float], tuple[float, float, float], int | None]]:
+    """Compute floor top-down cutaway and interior eye-level preview viewpoints (supports oblique/concave rooms)."""
+    from sillage.specs.structure import (
+        contains as _poly_contains,
+        is_axis_aligned,
+        polygon_interior_point,
+        polygon_safe_interior_point,
+        rectangles,
+    )
+    from sillage.worldgen.compiler.geometry import outline
+
+    cam_views: list[
+        tuple[str, tuple[float, float, float], tuple[float, float, float], int | None]
+    ] = []
+    cx = (bounds_min[0] + bounds_max[0]) * 0.5
+    cy = (bounds_min[1] + bounds_max[1]) * 0.5
+    distance = max((bounds_max[0] - bounds_min[0]) / 1.5, (bounds_max[1] - bounds_min[1]) / 0.84375) * 1.1
+    floors = sorted({r.floor_index for r in spec.structure.rooms})
+    for floor in floors:
+        rooms = [r for r in spec.structure.rooms if r.floor_index == floor]
+        z = max(r.elevation_z + r.ceiling_height for r in rooms)
+        cam_views.append(
+            (
+                f"{floor:02d}_topdown_f{floor}",
+                (cx, cy, z + distance),
+                (cx, cy, z),
+                floor,
+            )
+        )
+    for room in spec.structure.rooms:
+        poly_rm = outline(room)
+        (rx0, ry0), (rx1, ry1) = room.bounds_xy
+        use_oblique_view = bool(room.polygon and not is_axis_aligned(poly_rm))
+        if room.polygon and not use_oblique_view:
+            rects_rm = list(rectangles(room.polygon))
+            if rects_rm:
+                (rx0, ry0), (rx1, ry1) = max(
+                    rects_rm,
+                    key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
+                )
+            else:
+                use_oblique_view = True
+        if use_oblique_view:
+            icx, icy = polygon_safe_interior_point(poly_rm) or polygon_interior_point(poly_rm)
+            far_v = max(poly_rm, key=lambda v: math.hypot(v[0] - icx, v[1] - icy))
+            ex, ey = icx, icy
+            for frac in (0.55, 0.35, 0.20, 0.08):
+                tx = icx + (far_v[0] - icx) * frac
+                ty = icy + (far_v[1] - icy) * frac
+                if _poly_contains(poly_rm, tx, ty):
+                    ex, ey = tx, ty
+                    break
+            eye = (ex, ey, room.elevation_z + 1.55)
+            target = (icx, icy, room.elevation_z + 0.80)
+        else:
+            rcx, rcy = (rx0 + rx1) * 0.5, (ry0 + ry1) * 0.5
+            dx, dy = rx1 - rx0, ry1 - ry0
+            if room.room_type == "corridor":
+                if dx >= dy:
+                    eye = (rx0 + min(0.60, dx * 0.12), rcy, room.elevation_z + 1.35)
+                    target = (rx1 - min(0.50, dx * 0.10), rcy, room.elevation_z + 0.90)
+                else:
+                    eye = (rcx, ry0 + min(0.60, dy * 0.12), room.elevation_z + 1.35)
+                    target = (rcx, ry1 - min(0.50, dy * 0.10), room.elevation_z + 0.90)
+            elif "stair_hall" in room.room_id:
+                eye = (rx0 + 0.55, ry0 + 0.65, room.elevation_z + 1.75)
+                target = (rx1 - 0.90, ry1 - 1.10, room.elevation_z + 1.05)
+            else:
+                eye = (rx0 + dx * 0.18, ry0 + dy * 0.20, room.elevation_z + 1.55)
+                target = (rx0 + dx * 0.78, ry0 + dy * 0.76, room.elevation_z + 0.80)
+        cam_views.append((f"{len(cam_views):02d}_{room.room_id}", eye, target, None))
+        cam_views.append(
+            (
+                f"{len(cam_views):02d}_{room.room_id}_reverse",
+                (target[0], target[1], eye[2]),
+                (eye[0], eye[1], target[2]),
+                None,
+            )
+        )
+    return cam_views
+
+
 def verify_and_preview_world(
     world_dir: Path,
     max_allowed_drift_m: float = 0.02,
@@ -119,61 +205,7 @@ def verify_and_preview_world(
 
     # Capture multi-view preview PNGs (floor cutaway top-down + interior eye-level views across distinct rooms)
     preview_paths: list[str] = []
-    # Tuple: (tag, eye, target, hide_ceiling_mode: None | "all" | "f0_only" | "f1_only")
-    cam_views: list[
-        tuple[str, tuple[float, float, float], tuple[float, float, float], int | None]
-    ] = []
-
-    bmin, bmax = manifest.bounds_min, manifest.bounds_max
-    cx = (bmin[0] + bmax[0]) * 0.5
-    cy = (bmin[1] + bmax[1]) * 0.5
-    distance = max((bmax[0] - bmin[0]) / 1.5, (bmax[1] - bmin[1]) / 0.84375) * 1.1
-    floors = sorted({r.floor_index for r in spec.structure.rooms})
-    for floor in floors:
-        rooms = [r for r in spec.structure.rooms if r.floor_index == floor]
-        z = max(r.elevation_z + r.ceiling_height for r in rooms)
-        cam_views.append(
-            (
-                f"{floor:02d}_topdown_f{floor}",
-                (cx, cy, z + distance),
-                (cx, cy, z),
-                floor,
-            )
-        )
-    for idx, room in enumerate(spec.structure.rooms):
-        (rx0, ry0), (rx1, ry1) = room.bounds_xy
-        if room.polygon:
-            from sillage.specs.structure import rectangles
-
-            (rx0, ry0), (rx1, ry1) = max(
-                rectangles(room.polygon),
-                key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
-            )
-        rcx, rcy = (rx0 + rx1) * 0.5, (ry0 + ry1) * 0.5
-        dx, dy = rx1 - rx0, ry1 - ry0
-        if room.room_type == "corridor":
-            if dx >= dy:
-                eye = (rx0 + min(0.60, dx * 0.12), rcy, room.elevation_z + 1.35)
-                target = (rx1 - min(0.50, dx * 0.10), rcy, room.elevation_z + 0.90)
-            else:
-                eye = (rcx, ry0 + min(0.60, dy * 0.12), room.elevation_z + 1.35)
-                target = (rcx, ry1 - min(0.50, dy * 0.10), room.elevation_z + 0.90)
-        elif "stair_hall" in room.room_id:
-            # Angle across the stairwell so both flights, landing, and guardrails are framed clearly
-            eye = (rx0 + 0.55, ry0 + 0.65, room.elevation_z + 1.75)
-            target = (rx1 - 0.90, ry1 - 1.10, room.elevation_z + 1.05)
-        else:
-            eye = (rx0 + dx * 0.18, ry0 + dy * 0.20, room.elevation_z + 1.55)
-            target = (rx0 + dx * 0.78, ry0 + dy * 0.76, room.elevation_z + 0.80)
-        cam_views.append((f"{len(cam_views):02d}_{room.room_id}", eye, target, None))
-        cam_views.append(
-            (
-                f"{len(cam_views):02d}_{room.room_id}_reverse",
-                (target[0], target[1], eye[2]),
-                (eye[0], eye[1], target[2]),
-                None,
-            )
-        )
+    cam_views = build_preview_camera_views(spec, manifest.bounds_min, manifest.bounds_max)
 
     cam = Camera(prim_path="/World/VerifyCamera", resolution=(640, 360))
     cam.initialize()

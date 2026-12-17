@@ -494,11 +494,17 @@ def test_v1_v2_v3_v4_v6_golden_oblique_benchmark_independent_usd(tmp_path: Path)
         perp = abs(nx_d * v[0] + ny_d * v[1] - d_line)
         assert perp <= 0.026, f"Closed oblique door leaf misaligned from wall: perp={perp}"
 
-    # Drive oblique door to 60° and verify measured angle + smoke conductance
+    # Drive oblique door to 60° and verify separated target vs geometric measured state (V02)
     bs = BehaviorEngine(spec)
     assert bs.set_door_angle_usd(stage, "door_oblique_se", 60.0)
-    ang_map = bs.measure_door_angles_usd(stage)
-    assert abs(ang_map["door_oblique_se"] - 60.0) < 0.5, ang_map
+    st_map = bs.measure_door_states_usd(stage)
+    assert "door_oblique_se" in st_map
+    assert abs(float(st_map["door_oblique_se"]["target_deg"]) - 60.0) < 0.5, st_map["door_oblique_se"]
+    assert abs(float(st_map["door_oblique_se"]["measured_deg"]) - 0.0) < 0.5, st_map["door_oblique_se"]
+    assert st_map["door_oblique_se"]["source"] == "geometry"
+    assert not st_map["door_oblique_se"]["locked"]
+    raw_geom_map = bs.measure_door_angles_usd(stage, allow_drive_target_fallback=False)
+    assert abs(raw_geom_map["door_oblique_se"] - 0.0) < 0.5, raw_geom_map
 
     # Smoke diffusion across the oblique hinged door (0° sealed vs 75° open)
     smoke_spec = build_oblique_disaster_benchmark(with_disasters=False)
@@ -525,7 +531,18 @@ def test_v1_v2_v3_v4_v6_golden_oblique_benchmark_independent_usd(tmp_path: Path)
     assert "compiled_matrix" in beam_gt.attributes
     assert "local_bounds" in beam_gt.attributes
     beam_prim = stage.GetPrimAtPath(beam_gt.prim_path)
-    # Check beam 3D endpoints in USD match requested start_xyz / end_xyz
+    # Check beam 3D end-face centers in USD match requested start_xyz / end_xyz within <= 1 mm
+    beam_xf = UsdGeom.Xformable(beam_prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+    lb_beam = beam_gt.attributes["local_bounds"]
+    lx_lo, lx_hi = float(lb_beam[0][0]), float(lb_beam[1][0])
+    ly_mid = 0.5 * (float(lb_beam[0][1]) + float(lb_beam[1][1]))
+    lz_mid = 0.5 * (float(lb_beam[0][2]) + float(lb_beam[1][2]))
+    end_lo = beam_xf.Transform(Gf.Vec3d(lx_lo, ly_mid, lz_mid))
+    end_hi = beam_xf.Transform(Gf.Vec3d(lx_hi, ly_mid, lz_mid))
+    req_s, req_e = (5.1, 7.1, 1.22), (8.35, 6.45, 0.94)
+    d_direct = max(math.dist(end_lo, req_s), math.dist(end_hi, req_e))
+    d_swapped = max(math.dist(end_lo, req_e), math.dist(end_hi, req_s))
+    assert min(d_direct, d_swapped) <= 1e-3, (end_lo, end_hi, req_s, req_e)
     mid_x, mid_y = 0.5 * (5.1 + 8.35), 0.5 * (7.1 + 6.45)  # (6.725, 6.775)
     up_hits = _ray_hits_mesh(beam_prim, (mid_x, mid_y, 0.0), (mid_x, mid_y, 2.5))
     assert up_hits, "Upward ray beneath beam midpoint should hit beam underside!"
@@ -681,6 +698,11 @@ def test_v7_random_collapse_sampler_diversity_and_validity(tmp_path: Path) -> No
         )
         fingerprints.add(fp)
     assert len(fingerprints) == 5, f"Expected 5 distinct random collapse variants, got {len(fingerprints)}"
+    # Same-seed determinism check
+    ev_a, sum_a = sample_random_collapse_plan(base, seed=101, severity=0.80, include_flood=True, include_fallen_beam=True)
+    ev_b, sum_b = sample_random_collapse_plan(base, seed=101, severity=0.80, include_flood=True, include_fallen_beam=True)
+    assert [e.model_dump() for e in ev_a] == [e.model_dump() for e in ev_b]
+    assert sum_a == sum_b
 
 
 def test_v8_cad_json_oblique_import_preserves_angles_and_connects(tmp_path: Path) -> None:

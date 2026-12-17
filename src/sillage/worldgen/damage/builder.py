@@ -1,5 +1,6 @@
 """Produce non-destructive physics-driven post-disaster indoor branches with stable source IDs."""
 
+import math
 import random
 
 from sillage.specs.world_spec import (
@@ -41,25 +42,40 @@ def damaged(source, level, opening_id, *, topple_furniture=False):
         return result
     op = next(o for o in result.structure.openings if o.opening_id == opening_id)
     rooms_by_id = {rm.room_id: rm for rm in result.structure.rooms}
+    from sillage.specs.structure import contains as _poly_contains, polygon_safe_interior_point
+    from sillage.worldgen.compiler.geometry import opening_wall_yaw, outline as _rm_outline
+
     r = next(rooms_by_id[k] for k in op.connects if k in rooms_by_id)
     (a, b), (u, v) = r.bounds_xy
-    x, y = op.center_xy
+    rm_poly = _rm_outline(r)
+    x, y = float(op.center_xy[0]), float(op.center_xy[1])
     z = r.elevation_z
-    horizontal = any(
-        k == 0 and abs(y - f) < 0.01 and s0 <= x <= s1 for k, f, s0, s1 in spans(r)
-    )
-    # Inward normal from the doorway center into room `r`
-    rcx, rcy = (a + u) * 0.5, (b + v) * 0.5
-    in_x = 0.0 if horizontal else (1.0 if rcx >= x else -1.0)
-    in_y = (1.0 if rcy >= y else -1.0) if horizontal else 0.0
+    wyaw = opening_wall_yaw(r, (x, y))
+    tx, ty = math.cos(wyaw), math.sin(wyaw)
+    in_x, in_y = -ty, tx
+    if not _poly_contains(rm_poly, x + 0.22 * in_x, y + 0.22 * in_y):
+        in_x, in_y = -in_x, -in_y
+    rcx, rcy = polygon_safe_interior_point(rm_poly) or ((a + u) * 0.5, (b + v) * 0.5)
 
     width = op.width_m
     count = {"light": 1, "medium": 2, "heavy": 3}[level]
-    # Author textured rubble blockage in doorway (height-tiered from climbable to blocking)
+    # Author textured rubble blockage strictly along the doorway tangent & inside target room `r` (N04)
     for i in range(count):
         w = width * 0.31
         offset = (i - 1) * width * 0.31
         h = (0.42, 0.76, 1.12)[i]
+        px_d = x + offset * tx + 0.30 * in_x
+        py_d = y + offset * ty + 0.30 * in_y
+        if not _poly_contains(rm_poly, px_d, py_d):
+            # Pull inward toward room interior if doorway edge is close to an acute corner
+            for step_in in (0.45, 0.65, 0.85):
+                cand_x = x + offset * 0.5 * tx + step_in * in_x
+                cand_y = y + offset * 0.5 * ty + step_in * in_y
+                if _poly_contains(rm_poly, cand_x, cand_y):
+                    px_d, py_d = cand_x, cand_y
+                    break
+            else:
+                px_d, py_d = rcx, rcy
         result.props.append(
             PropSpec(
                 prop_id=f"debris_{i}",
@@ -67,15 +83,15 @@ def damaged(source, level, opening_id, *, topple_furniture=False):
                 category="rubble",
                 placement="explicit",
                 pose_xyz_yaw=(
-                    x + offset * horizontal,
-                    y + offset * (not horizontal),
+                    round(px_d, 4),
+                    round(py_d, 4),
                     z,
-                    0.0,
+                    round(wyaw, 5),
                 ),
                 attributes={
                     "procedural": True,
                     "material_hint": "concrete_rubble",
-                    "size_xyz": (w, 0.53, h) if horizontal else (0.53, w, h),
+                    "size_xyz": (w, 0.53, h),
                     "damage": "blockage",
                     "traversability": "blocked",
                 },
@@ -89,7 +105,9 @@ def damaged(source, level, opening_id, *, topple_furniture=False):
         lo_y, hi_y = b + pad_y, v - pad_y
         cx = rcx if lo_x > hi_x else max(lo_x, min(hi_x, px))
         cy = rcy if lo_y > hi_y else max(lo_y, min(hi_y, py))
-        return cx, cy
+        if _poly_contains(rm_poly, cx, cy):
+            return cx, cy
+        return rcx, rcy
 
     if count >= 2:
         result.disturbances.smoke_dust.append(

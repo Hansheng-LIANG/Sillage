@@ -116,6 +116,20 @@ def _slice_spec_for_floor(spec: WorldSpec, floor_idx: int) -> WorldSpec:
         if (pf.floor_index is not None and int(pf.floor_index) == floor_idx)
         or (pf.room_id in fl_rids)
     ]
+    # Filter spatial_fields & smoke_dust strictly to `floor_idx` so lower-floor puddles/smoke never duplicate into upper payloads (F06)
+    sliced.disturbances.spatial_fields = [
+        sf.model_copy(deep=True)
+        for sf in spec.disturbances.spatial_fields
+        if int(sf.floor_index) == floor_idx
+    ]
+    if fl_rooms:
+        fl_z_lo = min(float(r.elevation_z) for r in fl_rooms) - 0.4
+        fl_z_hi = max(float(r.elevation_z) + float(r.ceiling_height) for r in fl_rooms) + 0.4
+        sliced.disturbances.smoke_dust = [
+            sd.model_copy(deep=True)
+            for sd in spec.disturbances.smoke_dust
+            if fl_z_lo <= float(sd.center_xyz[2]) <= fl_z_hi
+        ]
     return sliced
 
 

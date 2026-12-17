@@ -777,17 +777,17 @@ def _build_architecture_layer(
         door_h = min(op.height_m - 0.04, 2.12)
         door_t = 0.05
         if op.door_mode == "ajar":
-            swing_deg = (
-                op.initial_angle_deg
-                if abs(op.initial_angle_deg) > 1e-3
-                else 86.0
-            )
-            swing_rad = math.radians(max(-88.0, min(88.0, swing_deg)))
-            hinge_x = dx - (op.width_m * 0.5 - 0.03) * tx_o
-            hinge_y = dy - (op.width_m * 0.5 - 0.03) * ty_o
+            from .geometry import effective_door_angle_deg
+
+            swing_deg = effective_door_angle_deg(op)
+            swing_rad = math.radians(swing_deg)
+            hinge_sign = 1.0 if getattr(op, "hinge_side", "left") == "left" else -1.0
+            half_span = 0.425 * op.width_m * hinge_sign
+            hinge_x = dx - half_span * tx_o
+            hinge_y = dy - half_span * ty_o
             total_yaw = wall_yaw + swing_rad
-            leaf_cx = hinge_x + (door_w * 0.5) * math.cos(total_yaw)
-            leaf_cy = hinge_y + (door_w * 0.5) * math.sin(total_yaw)
+            leaf_cx = hinge_x + half_span * math.cos(total_yaw)
+            leaf_cy = hinge_y + half_span * math.sin(total_yaw)
             door_mesh = _create_box_mesh(
                 stage,
                 f"/World/Architecture/Door_{op.opening_id}",
@@ -801,6 +801,7 @@ def _build_architecture_layer(
             door_mesh.GetPrim().SetCustomDataByKey("door_mode", "ajar")
             door_mesh.GetPrim().SetCustomDataByKey("door_style", theme_door_style)
             door_mesh.GetPrim().SetCustomDataByKey("opening_id", op.opening_id)
+            door_mesh.GetPrim().SetCustomDataByKey("hinge_side", str(getattr(op, "hinge_side", "left")))
             door_mesh.GetPrim().SetCustomDataByKey("closed_yaw_deg", round(math.degrees(wall_yaw), 4))
             door_mesh.GetPrim().SetCustomDataByKey("initial_angle_deg", float(swing_deg))
             door_mesh.GetPrim().SetCustomDataByKey("actuable", False)

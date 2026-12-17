@@ -145,6 +145,14 @@ class FloorplanTemplate(BaseModel):
 
         # Auto-add realistic exterior windows on outer perimeter edges if template lacks windows
         if add_exterior_windows and not has_window and wb.structure.rooms:
+            from sillage.specs.structure import (
+                is_axis_aligned,
+                merged_room_wall_intervals,
+                polygon_safe_interior_point,
+            )
+            from sillage.worldgen.compiler.geometry import outline
+
+            all_spans = {r.room_id: merged_room_wall_intervals(outline(r)) for r in wb.structure.rooms}
             min_x = min(r.bounds_xy[0][0] for r in wb.structure.rooms)
             min_y = min(r.bounds_xy[0][1] for r in wb.structure.rooms)
             max_x = max(r.bounds_xy[1][0] for r in wb.structure.rooms)
@@ -152,13 +160,41 @@ class FloorplanTemplate(BaseModel):
             for room in wb.structure.rooms:
                 if room.room_type in ("corridor", "entryway", "bathroom", "storage_bay", "utility_room"):
                     continue
+                poly_rm = outline(room)
+                if room.polygon and not is_axis_aligned(poly_rm):
+                    # Pick the longest unshared exterior edge (horizontal, vertical, or oblique)
+                    best_ext = None
+                    for tx, ty, nx, ny, d, s0, s1 in all_spans[room.room_id]:
+                        if s1 - s0 < 1.8:
+                            continue
+                        shared = False
+                        for other in wb.structure.rooms:
+                            if other.room_id == room.room_id or other.floor_index != room.floor_index:
+                                continue
+                            for otx, oty, _, _, od, os0, os1 in all_spans[other.room_id]:
+                                if abs(tx - otx) <= 1e-3 and abs(ty - oty) <= 1e-3 and abs(d - od) <= 0.03:
+                                    if min(s1, os1) - max(s0, os0) > 0.15:
+                                        shared = True
+                                        break
+                            if shared:
+                                break
+                        if not shared and (best_ext is None or (s1 - s0) > (best_ext[6] - best_ext[5])):
+                            best_ext = (tx, ty, nx, ny, d, s0, s1)
+                    if best_ext is not None:
+                        tx, ty, nx, ny, d, s0, s1 = best_ext
+                        sm = 0.5 * (s0 + s1)
+                        wx, wy = d * nx + tx * sm, d * ny + ty * sm
+                        floor.window(room.room_id, (round(wx, 4), round(wy, 4)), width_m=round(min(2.0, (s1 - s0) * 0.5), 3))
+                    continue
+
                 (x0, y0), (x1, y1) = room.bounds_xy
                 if room.polygon:
-                    # Pick the largest component rectangle for reliable exterior wall span
-                    (x0, y0), (x1, y1) = max(
-                        rectangles(room.polygon),
-                        key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
-                    )
+                    rects_rm = list(rectangles(room.polygon))
+                    if rects_rm:
+                        (x0, y0), (x1, y1) = max(
+                            rects_rm,
+                            key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
+                        )
                 if abs(y0 - min_y) < 0.05 and (x1 - x0) >= 2.2:
                     floor.window(room.room_id, ((x0 + x1) * 0.5, y0), width_m=min(2.0, (x1 - x0) * 0.5))
                 elif abs(y1 - max_y) < 0.05 and (x1 - x0) >= 2.2:
@@ -172,21 +208,36 @@ class FloorplanTemplate(BaseModel):
             for a in self.anchors:
                 wb.anchor(a.anchor_id, a.room_id, a.xyz)
         elif wb.structure.rooms:
+            from sillage.specs.structure import (
+                is_axis_aligned,
+                polygon_interior_point,
+                polygon_safe_interior_point,
+            )
+            from sillage.worldgen.compiler.geometry import outline
+
             # Default spawn in entryway / living_room / lobby / first room
             pref = ("entryway", "lobby", "living_room", "corridor")
             chosen = next(
                 (r for p in pref for r in wb.structure.rooms if r.room_type == p),
                 wb.structure.rooms[0],
             )
-            (x0, y0), (x1, y1) = (
-                max(
-                    rectangles(chosen.polygon),
-                    key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
-                )
-                if chosen.polygon
-                else chosen.bounds_xy
-            )
-            wb.anchor("spawn", chosen.room_id, ((x0 + x1) * 0.5, (y0 + y1) * 0.5, chosen.elevation_z))
+            poly_c = outline(chosen)
+            if chosen.polygon and is_axis_aligned(poly_c):
+                rects_c = list(rectangles(chosen.polygon))
+                if rects_c:
+                    (x0, y0), (x1, y1) = max(
+                        rects_c,
+                        key=lambda b: (b[1][0] - b[0][0]) * (b[1][1] - b[0][1]),
+                    )
+                    sx, sy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+                else:
+                    sx, sy = polygon_safe_interior_point(poly_c) or polygon_interior_point(poly_c)
+            elif chosen.polygon:
+                sx, sy = polygon_safe_interior_point(poly_c) or polygon_interior_point(poly_c)
+            else:
+                (x0, y0), (x1, y1) = chosen.bounds_xy
+                sx, sy = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            wb.anchor("spawn", chosen.room_id, (round(sx, 4), round(sy, 4), chosen.elevation_z))
 
         if furnish:
             wb.furnish()

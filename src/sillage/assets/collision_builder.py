@@ -175,6 +175,14 @@ def inspect_objects(stage, objects, spec):
                     )
                 )
         local_box = cache.ComputeUntransformedBound(prim).ComputeAlignedRange()
+        if not obj.attributes.get("baked_matrix"):
+            obj.attributes["compiled_matrix"] = flat16
+            if not local_box.IsEmpty():
+                lmn, lmx = local_box.GetMin(), local_box.GetMax()
+                obj.attributes["local_bounds"] = [
+                    [float(lmn[0]), float(lmn[1]), float(lmn[2])],
+                    [float(lmx[0]), float(lmx[1]), float(lmx[2])],
+                ]
         obj.attributes.update(
             collision_replacement=prim.GetCustomDataByKey("replaced_collision"),
             collision_bounds=collision,

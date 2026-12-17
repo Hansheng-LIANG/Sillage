@@ -115,9 +115,11 @@ class FloodHydroEngine:
                 area_m2=area,
             )
 
-        # Horizontal doorway & breach edges: (room_a, room_b, opening_id, width_m, mode, init_deg, dir_xy)
-        self._edges: list[tuple[str, str, str, float, str, float, tuple[float, float]]] = []
-        seen_edge_keys: set[tuple[str, str, str]] = set()
+        # Horizontal doorway & breach edges: (room_a, room_b, opening_id, width_m, mode, init_deg, dir_xy, sill_m)
+        from sillage.worldgen.compiler.geometry import effective_door_angle_deg
+
+        self._edges: list[tuple[str, str, str, float, str, float, tuple[float, float], float]] = []
+        seen_edge_keys: set[tuple[Any, ...]] = set()
         for op in spec.structure.openings:
             a, b = op.connects
             if a in self.states and b in self.states:
@@ -127,18 +129,26 @@ class FloodHydroEngine:
                 ca, cb = _room_interior_xy(ra), _room_interior_xy(rb)
                 dx, dy = cb[0] - ca[0], cb[1] - ca[1]
                 dn = max(1e-6, math.hypot(dx, dy))
-                self._edges.append((a, b, op.opening_id, float(op.width_m), op.door_mode, float(op.initial_angle_deg), (dx / dn, dy / dn)))
+                self._edges.append(
+                    (a, b, op.opening_id, float(op.width_m), op.door_mode, effective_door_angle_deg(op), (dx / dn, dy / dn), 0.02)
+                )
                 seen_edge_keys.add((min(a, b), max(a, b), op.opening_id))
         for r in spec.structure.rooms:
-            for bc in r.attributes.get("breach_couplings", []) or []:
+            for bi_idx, bc in enumerate(r.attributes.get("breach_couplings", []) or []):
                 nb = str(bc.get("to_room", ""))
                 if nb not in self.states or nb == r.room_id:
                     continue
                 rb = self.rooms_by_id[nb]
                 if rb.floor_index != r.floor_index:
                     continue
-                bid = str(bc.get("breach_id") or f"breach_{min(r.room_id, nb)}_{max(r.room_id, nb)}")
-                ek = (min(r.room_id, nb), max(r.room_id, nb), bid)
+                pair = (min(r.room_id, nb), max(r.room_id, nb))
+                if bc.get("p0") and bc.get("p1"):
+                    p0_t = (round(float(bc["p0"][0]), 3), round(float(bc["p0"][1]), 3))
+                    p1_t = (round(float(bc["p1"][0]), 3), round(float(bc["p1"][1]), 3))
+                    ek: tuple[Any, ...] = (pair, "seg", min(p0_t, p1_t), max(p0_t, p1_t))
+                else:
+                    bid = str(bc.get("breach_id") or bc.get("event_id") or f"breach_{r.room_id}_{nb}_{bi_idx}")
+                    ek = (pair, "id", bid)
                 if ek in seen_edge_keys:
                     continue
                 seen_edge_keys.add(ek)
@@ -146,7 +156,24 @@ class FloodHydroEngine:
                 dx, dy = cb[0] - ca[0], cb[1] - ca[1]
                 dn = max(1e-6, math.hypot(dx, dy))
                 w_m = max(0.5, float(bc.get("width_m", 1.2)))
-                self._edges.append((r.room_id, nb, bid, w_m, "none", 90.0, (dx / dn, dy / dn)))
+                # Use true breach sill height relative to floor (F05, e.g. 0.15 m instead of 0.02 m doorway)
+                if "sill_z" in bc:
+                    breach_sill = max(0.0, float(bc["sill_z"]) - float(r.elevation_z))
+                else:
+                    # Fallback: inspect room's wall_gaps for matching gap z0
+                    dmg = r.attributes.get("damage", {}) or {}
+                    raw_gaps = list(dmg.get("wall_gaps", []) or [])
+                    if dmg.get("wall_gap"):
+                        raw_gaps.append(dmg["wall_gap"])
+                    sills = []
+                    for g in raw_gaps:
+                        if isinstance(g, dict) and "z0" in g:
+                            sills.append(max(0.0, float(g["z0"]) - float(r.elevation_z)))
+                        elif isinstance(g, (list, tuple)) and len(g) == 6:
+                            sills.append(max(0.0, float(g[4]) - float(r.elevation_z)))
+                    breach_sill = min(sills) if sills else 0.15
+                bid_tag = str(bc.get("breach_id") or f"breach_{pair[0]}_{pair[1]}_{bi_idx}")
+                self._edges.append((r.room_id, nb, bid_tag, w_m, "none", 90.0, (dx / dn, dy / dn), breach_sill))
 
         # Vertical breach/cutout/stairwell drainage edges: (upper_room_id, lower_room_id, overlap_area_m2)
         self._vertical_drains: list[tuple[str, str, float]] = []
@@ -275,7 +302,6 @@ class FloodHydroEngine:
         angles = door_angles_deg or {}
         n_sub = max(1, int(math.ceil(raw_dt / _MAX_SUBSTEP_S)))
         sub_dt = raw_dt / n_sub
-        sill_m = 0.02
 
         for k in range(n_sub):
             sub_t0 = t_prev + k * sub_dt
@@ -294,18 +320,18 @@ class FloodHydroEngine:
             # 2. Horizontal doorway exchange & vertical breach drainage (strict mass conservation!)
             transfers: list[tuple[str, str, float]] = []
             vel_acc: dict[str, list[float]] = {rid: [0.0, 0.0] for rid in self.states}
-            for a, b, oid, width_m, mode, init_deg, (ux, uy) in self._edges:
+            for a, b, oid, width_m, mode, init_deg, (ux, uy), edge_sill_m in self._edges:
                 sa, sb = self.states[a], self.states[b]
                 dh = sa.depth_m - sb.depth_m
                 if abs(dh) < 1e-5:
                     continue
                 hi = sa if dh > 0 else sb
-                if hi.depth_m <= sill_m:
+                if hi.depth_m <= edge_sill_m:
                     continue
                 ang = angles.get(oid, init_deg)
                 eff_mode = "ajar" if oid in angles else mode
                 gap = max(0.08, door_conductance(ang, eff_mode))
-                h_eff = max(0.0, hi.depth_m - sill_m)
+                h_eff = max(0.0, hi.depth_m - edge_sill_m)
                 q_m3s = 0.55 * width_m * gap * h_eff * math.sqrt(2.0 * GRAVITY_MPS2 * abs(dh))
                 max_eq_v = 0.42 * abs(dh) / (1.0 / sa.area_m2 + 1.0 / sb.area_m2)
                 dv = min(q_m3s * sub_dt, max_eq_v)
@@ -383,6 +409,18 @@ class FloodHydroEngine:
                     best_dz = dz
                     matched = r
         if matched is not None:
+            from sillage.worldgen.navigation.traversability3d import point_in_floor_cutout
+
+            if point_in_floor_cutout(self.spec, matched, fx, fy, margin_m=0.0):
+                return {
+                    "room_id": matched.room_id,
+                    "floor_index": matched.floor_index,
+                    "water_depth_m": 0.0,
+                    "friction_mu": 0.72,
+                    "drag_coeff": 0.0,
+                    "flow_vel_xy": [0.0, 0.0],
+                    "flooded": False,
+                }
             st = self.states[matched.room_id]
             d = st.depth_m
             # Shallow water drops floor friction sharply; deeper water adds wading drag

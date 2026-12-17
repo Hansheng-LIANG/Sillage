@@ -98,13 +98,15 @@ class SpatialFieldEngine:
                 continue
             a, b = op.connects
             if a in self.rooms_by_id and b in self.rooms_by_id:
+                from sillage.worldgen.compiler.geometry import effective_door_angle_deg
+
                 self.room_edges.append(
                     {
                         "a": a,
                         "b": b,
                         "opening_id": op.opening_id,
                         "door_mode": op.door_mode,
-                        "default_angle_deg": float(op.initial_angle_deg),
+                        "default_angle_deg": effective_door_angle_deg(op),
                         "area_scale": round(max(0.5, op.width_m / 1.2), 3),
                     }
                 )
@@ -120,21 +122,38 @@ class SpatialFieldEngine:
                         "area_scale": 0.65,  # chimney / stairwell vertical coupling
                     }
                 )
-        # Floor slab breach / wall breach vertical & horizontal high-conductance couplings
+        # Floor slab breach / wall breach vertical & horizontal couplings (preserve distinct multi-breaches, dedupe reverse duplicates, D06)
+        seen_breach_sigs: set[tuple[Any, ...]] = set()
         for r in spec.structure.rooms:
-            for bc in r.attributes.get("breach_couplings", []) or []:
+            for bi_idx, bc in enumerate(r.attributes.get("breach_couplings", []) or []):
                 nb = str(bc.get("to_room", ""))
                 if nb in self.rooms_by_id and nb != r.room_id:
+                    pair = (min(r.room_id, nb), max(r.room_id, nb))
+                    if bc.get("p0") and bc.get("p1"):
+                        p0_t = (round(float(bc["p0"][0]), 3), round(float(bc["p0"][1]), 3))
+                        p1_t = (round(float(bc["p1"][0]), 3), round(float(bc["p1"][1]), 3))
+                        sig: tuple[Any, ...] = (pair, "seg", min(p0_t, p1_t), max(p0_t, p1_t))
+                    else:
+                        sig = (pair, "id", str(bc.get("breach_id") or bc.get("event_id") or f"{r.room_id}_{bi_idx}"))
+                    if sig in seen_breach_sigs:
+                        continue
+                    seen_breach_sigs.add(sig)
                     self.room_edges.append(
                         {
                             "a": r.room_id,
                             "b": nb,
                             "opening_id": None,
+                            "breach_id": bc.get("breach_id"),
+                            "event_id": bc.get("event_id"),
                             "door_mode": "open",
                             "default_angle_deg": 90.0,
+                            "area_m2": float(bc.get("area_m2", 2.2)),
                             "area_scale": float(bc.get("area_scale", 1.15)),
                         }
                     )
+
+        from sillage.specs.structure import polygons_overlap
+        from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
         # Floor-isolated quasi-static flood water zones (field_id -> water dict)
         self.water_zones: dict[str, dict[str, Any]] = {}
@@ -147,6 +166,23 @@ class SpatialFieldEngine:
                     if raw_poly
                     else ([[float(px), float(py)] for px, py in outline(rm_host)] if rm_host is not None else None)
                 )
+                depth_v = float(f.params.get("water_depth_m", 0.0))
+                base_elev = float(rm_host.elevation_z) if rm_host is not None else float(f.bounds_xyz[0][2])
+                raw_surf = f.params.get("water_surface_z_m")
+                surf_z = float(raw_surf) if raw_surf is not None else (base_elev + depth_v)
+                # Collect cutouts from explicit params PLUS all overlapping rooms on the same floor (F04)
+                cut_list = list(f.params.get("floor_cutouts") or [])
+                if poly_xy and len(poly_xy) >= 3:
+                    pts_p = [(float(px), float(py)) for px, py in poly_xy]
+                    for r_fl in spec.structure.rooms:
+                        if r_fl.floor_index != f.floor_index:
+                            continue
+                        if polygons_overlap(pts_p, outline(r_fl), eps=1e-4):
+                            for (cx0, cy0), (cx1, cy1) in room_floor_cutouts(spec, r_fl):
+                                cut_list.append([[round(cx0, 4), round(cy0, 4)], [round(cx1, 4), round(cy1, 4)]])
+                elif rm_host is not None:
+                    for (cx0, cy0), (cx1, cy1) in room_floor_cutouts(spec, rm_host):
+                        cut_list.append([[round(cx0, 4), round(cy0, 4)], [round(cx1, 4), round(cy1, 4)]])
                 self.water_zones[f.field_id] = {
                     "field_id": f.field_id,
                     "floor_index": f.floor_index,
@@ -154,9 +190,9 @@ class SpatialFieldEngine:
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
                     "polygon_xy": poly_xy,
                     "freeform_puddle": bool(f.polygon_xy or f.params.get("freeform_puddle")),
-                    "floor_cutouts": list(f.params.get("floor_cutouts") or []),
-                    "water_depth_m": float(f.params.get("water_depth_m", 0.0)),
-                    "water_surface_z_m": float(f.params.get("water_surface_z_m", f.bounds_xyz[0][2])),
+                    "floor_cutouts": cut_list,
+                    "water_depth_m": depth_v,
+                    "water_surface_z_m": surf_z,
                     "drag_coeff": float(f.params.get("drag_coeff", 0.0)),
                     "friction_static": float(f.params.get("friction_static", 0.24)),
                     "friction_dynamic": float(f.params.get("friction_dynamic", 0.18)),
@@ -166,14 +202,24 @@ class SpatialFieldEngine:
         self.friction_patches: dict[str, dict[str, Any]] = {}
         for f in self.fields:
             if f.channel == "surface_friction":
+                rm_host = self.rooms_by_id.get(f.host_unit_id)
                 raw_poly = f.polygon_xy or f.params.get("polygon_xy")
+                poly_xy = (
+                    [[float(px), float(py)] for px, py in raw_poly]
+                    if raw_poly
+                    else ([[float(px), float(py)] for px, py in outline(rm_host)] if rm_host is not None else None)
+                )
+                cut_list = list(f.params.get("floor_cutouts") or [])
+                if rm_host is not None:
+                    for (cx0, cy0), (cx1, cy1) in room_floor_cutouts(spec, rm_host):
+                        cut_list.append([[round(cx0, 4), round(cy0, 4)], [round(cx1, 4), round(cy1, 4)]])
                 self.friction_patches[f.field_id] = {
                     "field_id": f.field_id,
                     "floor_index": f.floor_index,
                     "room_id": f.host_unit_id,
                     "bounds_xyz": [list(f.bounds_xyz[0]), list(f.bounds_xyz[1])],
-                    "polygon_xy": [[float(px), float(py)] for px, py in raw_poly] if raw_poly else None,
-                    "floor_cutouts": list(f.params.get("floor_cutouts") or []),
+                    "polygon_xy": poly_xy,
+                    "floor_cutouts": cut_list,
                     "friction_static": float(f.params.get("friction_static", 0.25)),
                     "friction_dynamic": float(f.params.get("friction_dynamic", 0.20)),
                     "active": True,
@@ -182,6 +228,13 @@ class SpatialFieldEngine:
             if ev.kind == "friction_patch" and ev.bounds_xy is not None:
                 fl, rid, z_surf = self._resolve_friction_floor(ev)
                 (x0, y0), (x1, y1) = ev.bounds_xy
+                rm_ev = self.rooms_by_id.get(str(rid or ""))
+                ev_poly = [[float(px), float(py)] for px, py in outline(rm_ev)] if rm_ev is not None else None
+                ev_cuts = (
+                    [[[round(a, 4), round(b, 4)], [round(c, 4), round(d, 4)]] for (a, b), (c, d) in room_floor_cutouts(spec, rm_ev)]
+                    if rm_ev is not None
+                    else []
+                )
                 self.friction_patches.setdefault(
                     ev.event_id,
                     {
@@ -189,6 +242,8 @@ class SpatialFieldEngine:
                         "floor_index": fl,
                         "room_id": rid,
                         "bounds_xyz": [[x0, y0, z_surf - 0.08], [x1, y1, z_surf + 0.15]],
+                        "polygon_xy": ev_poly,
+                        "floor_cutouts": ev_cuts,
                         "friction_static": float(ev.friction_static if ev.friction_static is not None else 0.30),
                         "friction_dynamic": float(ev.friction_dynamic if ev.friction_dynamic is not None else 0.22),
                         "active": True,
@@ -346,34 +401,90 @@ class SpatialFieldEngine:
         *,
         floor_index: int | None = None,
     ) -> dict[str, Any]:
-        """Query floor-isolated flood water depth, surface Z, drag coefficient, and wet friction."""
+        """Query floor-isolated flood water depth, surface Z, drag, and wet friction (order-independent merge, F01/F02/F04)."""
+        from sillage.worldgen.navigation.traversability3d import point_in_floor_cutout
+
         fric = self.sample_surface_friction(xyz, floor_index=floor_index)
+        px, py, pz = float(xyz[0]), float(xyz[1]), float(xyz[2])
+
+        # Resolve true containing room at (px, py, pz) separately from field host_unit_id (F02)
+        actual_room: RoomSpec | None = None
+        best_dz = float("inf")
+        for r in self.spec.structure.rooms:
+            if floor_index is not None and int(r.floor_index) != int(floor_index):
+                continue
+            dz = abs(pz - float(r.elevation_z))
+            if dz > 0.85 and floor_index is None:
+                continue
+            if contains(outline(r), px, py) and dz < best_dz:
+                best_dz = dz
+                actual_room = r
+
+        # Inside any floor cutout of the containing room -> strictly dry/no standing water (F04)
+        if actual_room is not None and point_in_floor_cutout(self.spec, actual_room, px, py, margin_m=0.0):
+            return {
+                "flooded": False,
+                "water_depth_m": 0.0,
+                "water_surface_z_m": pz,
+                "drag_coeff": 0.0,
+                "friction_static": fric["friction_static"],
+                "friction_dynamic": fric["friction_dynamic"],
+                "floor_index": actual_room.floor_index,
+                "room_id": actual_room.room_id,
+                "source_room_id": None,
+                "matched_field_id": fric.get("matched_field_id"),
+            }
+
+        # Evaluate ALL matching water zones on this floor and merge by maximum physical water surface (F01)
+        matched_zones: list[dict[str, Any]] = []
         for wz in self.water_zones.values():
             if floor_index is not None and int(wz["floor_index"]) != int(floor_index):
                 continue
             if _point_in_room_zone(xyz, wz, self.rooms_by_id, z_pad_lo=0.10, z_pad_hi=0.50):
-                depth = float(wz["water_depth_m"])
-                flooded = depth > 0.004
-                return {
-                    "flooded": flooded,
-                    "water_depth_m": depth,
-                    "water_surface_z_m": float(wz["water_surface_z_m"]) if flooded else float(xyz[2]),
-                    "drag_coeff": float(wz["drag_coeff"]) if flooded else 0.0,
-                    "friction_static": min(fric["friction_static"], float(wz["friction_static"])) if flooded else fric["friction_static"],
-                    "friction_dynamic": min(fric["friction_dynamic"], float(wz["friction_dynamic"])) if flooded else fric["friction_dynamic"],
-                    "floor_index": int(wz["floor_index"]),
-                    "room_id": str(wz["room_id"]),
-                    "matched_field_id": str(wz["field_id"]) if flooded else fric.get("matched_field_id"),
-                }
+                matched_zones.append(wz)
+
+        if matched_zones:
+            best_wz = max(
+                matched_zones,
+                key=lambda w: (float(w["water_depth_m"]), float(w["water_surface_z_m"]), str(w["field_id"])),
+            )
+            depth = float(best_wz["water_depth_m"])
+            flooded = depth > 0.004
+            base_elev = float(actual_room.elevation_z) if actual_room is not None else float(best_wz["bounds_xyz"][0][2])
+            surf_z = float(best_wz["water_surface_z_m"])
+            if flooded and surf_z <= base_elev + 1e-4:
+                surf_z = base_elev + depth
+            eff_fric_s = fric["friction_static"]
+            eff_fric_d = fric["friction_dynamic"]
+            eff_drag = 0.0
+            if flooded:
+                for w in matched_zones:
+                    if float(w["water_depth_m"]) > 0.004:
+                        eff_fric_s = min(eff_fric_s, float(w["friction_static"]))
+                        eff_fric_d = min(eff_fric_d, float(w["friction_dynamic"]))
+                        eff_drag = max(eff_drag, float(w["drag_coeff"]))
+            return {
+                "flooded": flooded,
+                "water_depth_m": depth,
+                "water_surface_z_m": surf_z if flooded else pz,
+                "drag_coeff": eff_drag,
+                "friction_static": eff_fric_s,
+                "friction_dynamic": eff_fric_d,
+                "floor_index": int(best_wz["floor_index"]),
+                "room_id": actual_room.room_id if actual_room is not None else str(best_wz["room_id"]),
+                "source_room_id": str(best_wz["room_id"]),
+                "matched_field_id": str(best_wz["field_id"]) if flooded else fric.get("matched_field_id"),
+            }
         return {
             "flooded": False,
             "water_depth_m": 0.0,
-            "water_surface_z_m": float(xyz[2]),
+            "water_surface_z_m": pz,
             "drag_coeff": 0.0,
             "friction_static": fric["friction_static"],
             "friction_dynamic": fric["friction_dynamic"],
-            "floor_index": floor_index,
-            "room_id": fric.get("room_id"),
+            "floor_index": actual_room.floor_index if actual_room is not None else floor_index,
+            "room_id": actual_room.room_id if actual_room is not None else fric.get("room_id"),
+            "source_room_id": None,
             "matched_field_id": fric.get("matched_field_id"),
         }
 

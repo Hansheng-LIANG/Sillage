@@ -9,7 +9,21 @@ import math
 from collections import defaultdict
 from typing import Any
 
-from sillage.specs.structure import edges
+from sillage.specs.structure import edges, merged_room_wall_intervals
+
+WALL_THICKNESS = 0.14
+FLOOR_THICKNESS = 0.16
+
+
+def effective_door_angle_deg(op: Any) -> float:
+    """Single source of truth for an opening's authored swing angle in degrees."""
+    mode = str(getattr(op, "door_mode", "none"))
+    if mode in ("none", "open"):
+        return 90.0
+    ang = float(getattr(op, "initial_angle_deg", 0.0))
+    if mode == "ajar" and abs(ang) <= 1e-3:
+        return 86.0
+    return max(-88.0, min(88.0, ang))
 
 
 def outline(room):
@@ -64,11 +78,7 @@ def opening_wall_yaw(
     cx, cy = float(center_xy[0]), float(center_xy[1])
     best_yaw = 0.0
     best_err = float("inf")
-    for (ax, ay), (bx, by) in edges(outline(room)):
-        canon = canonical_line_2d(ax, ay, bx, by)
-        if canon is None:
-            continue
-        tx, ty, nx, ny, d, s0, s1 = canon
+    for tx, ty, nx, ny, d, s0, s1 in merged_room_wall_intervals(outline(room)):
         perp = abs(nx * cx + ny * cy - d)
         proj = tx * cx + ty * cy
         along_err = max(0.0, s0 - proj, proj - s1)
@@ -140,18 +150,19 @@ def oriented_wall_segments(structure):
         if dmg.get("wall_gap"):
             raw_gaps.append(dmg["wall_gap"])
 
-        for (ax, ay), (bx, by) in edges(outline(room)):
-            canon = canonical_line_2d(ax, ay, bx, by)
-            if canon is None:
-                continue
-            tx, ty, nx, ny, d, s0, s1 = canon
+        for tx, ty, nx, ny, d, s0, s1 in merged_room_wall_intervals(outline(room)):
             key = (round(tx, 4), round(ty, 4), round(d, 4), int(room.floor_index))
             if key not in line_geom:
                 line_geom[key] = (tx, ty, nx, ny, d)
             else:
-                tx, ty, nx, ny, d = line_geom[key]
-                sa = tx * ax + ty * ay
-                sb = tx * bx + ty * by
+                gtx, gty, gnx, gny, gd = line_geom[key]
+                # Re-project endpoints onto shared canonical line basis for bit-exact alignment
+                ox_l, oy_l = d * nx, d * ny
+                p0x, p0y = ox_l + tx * s0, oy_l + ty * s0
+                p1x, p1y = ox_l + tx * s1, oy_l + ty * s1
+                tx, ty, nx, ny, d = gtx, gty, gnx, gny, gd
+                sa = tx * p0x + ty * p0y
+                sb = tx * p1x + ty * p1y
                 s0, s1 = min(sa, sb), max(sa, sb)
             faces[key].append((s0, s1, z, z_top, room.room_id))
 

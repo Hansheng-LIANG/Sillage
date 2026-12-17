@@ -231,6 +231,19 @@ class SpatialFieldSpec(BaseModel):
     active_window_s: tuple[float, float] | None = None
     params: dict[str, Any] = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def _validate_spatial_polygon(self):
+        if self.polygon_xy is not None:
+            (px_lo, px_hi), (py_lo, py_hi) = check_polygon(self.polygon_xy)
+            (b0x, b0y, _b0z), (b1x, b1y, _b1z) = self.bounds_xyz
+            lo_x, hi_x = min(float(b0x), float(b1x)), max(float(b0x), float(b1x))
+            lo_y, hi_y = min(float(b0y), float(b1y)), max(float(b0y), float(b1y))
+            if px_hi < lo_x - 0.05 or px_lo > hi_x + 0.05 or py_hi < lo_y - 0.05 or py_lo > hi_y + 0.05:
+                raise ValueError(
+                    f"SpatialFieldSpec {self.field_id} polygon_xy bbox ({px_lo}..{px_hi}, {py_lo}..{py_hi}) conflicts with bounds_xyz {self.bounds_xyz}"
+                )
+        return self
+
 
 class DisturbanceSpec(BaseModel):
     lighting: LightingDisturbanceSpec = Field(default_factory=LightingDisturbanceSpec)

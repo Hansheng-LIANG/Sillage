@@ -68,8 +68,15 @@ def _sample_corridor_xy(
     door_clearance_m: float = 0.72,
     prefer_edge: bool = False,
 ) -> tuple[float, float]:
-    from sillage.specs.structure import is_axis_aligned, polygon_interior_point
+    from sillage.specs.structure import (
+        edges as _poly_edges,
+        is_axis_aligned,
+        point_min_distance_to_boundary,
+        polygon_interior_point,
+        polygon_safe_interior_point,
+    )
 
+    b_edges = _poly_edges(poly)
     if is_axis_aligned(poly):
         rects = [
             rc
@@ -81,29 +88,31 @@ def _sample_corridor_xy(
             rects = list(rectangles(poly)) or [room.bounds_xy]
     else:
         rects = [room.bounds_xy]
-    for _ in range(24):
+
+    for _ in range(64):
         (rx0, ry0), (rx1, ry1) = rng.choice(rects)
         lo_x = min(0.5 * (rx0 + rx1), rx0 + wall_margin_m)
         hi_x = max(0.5 * (rx0 + rx1), rx1 - wall_margin_m)
         lo_y = min(0.5 * (ry0 + ry1), ry0 + wall_margin_m)
         hi_y = max(0.5 * (ry0 + ry1), ry1 - wall_margin_m)
         cx = rng.uniform(lo_x, hi_x)
-        if prefer_edge and (hi_y - lo_y) > 0.15:
+        if prefer_edge and is_axis_aligned(poly) and (hi_y - lo_y) > 0.15:
             cy = lo_y if rng.random() < 0.5 else hi_y
         else:
             cy = rng.uniform(lo_y, hi_y)
         if not contains(poly, cx, cy):
             continue
+        if point_min_distance_to_boundary(cx, cy, b_edges) < wall_margin_m - 1e-4:
+            continue
         if any(math.hypot(cx - dx, cy - dy) < door_clearance_m for dx, dy in door_centers):
             continue
         return (round(cx, 3), round(cy, 3))
-    if not is_axis_aligned(poly):
-        ix, iy = polygon_interior_point(poly)
-        return (round(ix, 3), round(iy, 3))
-    (rx0, ry0), (rx1, ry1) = max(
-        rects, key=lambda rc: (rc[1][0] - rc[0][0]) * (rc[1][1] - rc[0][1])
-    )
-    return (round(0.5 * (rx0 + rx1), 3), round(0.5 * (ry0 + ry1), 3))
+
+    safe_pt = polygon_safe_interior_point(poly, min_margin=wall_margin_m)
+    if safe_pt is not None:
+        return (round(safe_pt[0], 3), round(safe_pt[1], 3))
+    ix, iy = polygon_interior_point(poly)
+    return (round(ix, 3), round(iy, 3))
 
 
 def apply_living_entropy(

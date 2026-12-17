@@ -736,8 +736,17 @@ class WorldEnv:
             if new_max[2] <= fz + 0.02 or new_min[2] >= ceil_max:
                 continue
 
+            mat = xform_cache.GetLocalToWorldTransform(prim)
+            flat_mat = [round(float(mat[r][c]), 6) for r in range(4) for c in range(4)]
+            cached_mat = o.attributes.get("baked_matrix") or o.attributes.get("compiled_matrix")
+            mat_changed = (
+                cached_mat is None
+                or len(cached_mat) != 16
+                or any(abs(flat_mat[k] - float(cached_mat[k])) > 1e-5 for k in range(16))
+            )
             moved = (
-                abs(new_min[0] - o.aabb_min[0]) > 1e-4
+                mat_changed
+                or abs(new_min[0] - o.aabb_min[0]) > 1e-4
                 or abs(new_min[1] - o.aabb_min[1]) > 1e-4
                 or abs(new_min[2] - o.aabb_min[2]) > 1e-4
                 or abs(new_max[0] - o.aabb_max[0]) > 1e-4
@@ -748,20 +757,17 @@ class WorldEnv:
                 live_objs.append(o)
                 continue
 
-            mat = xform_cache.GetLocalToWorldTransform(prim)
-            flat_mat = [round(float(mat[r][c]), 6) for r in range(4) for c in range(4)]
             attrs = dict(o.attributes)
             attrs["compiled_matrix"] = flat_mat
             if "baked_matrix" in attrs:
                 attrs["baked_matrix"] = flat_mat
-            if "local_bounds" not in attrs:
-                lb = bbox_cache.ComputeLocalBound(prim).ComputeAlignedRange()
-                if not lb.IsEmpty():
-                    lmn, lmx = lb.GetMin(), lb.GetMax()
-                    attrs["local_bounds"] = [
-                        [round(float(lmn[0]), 5), round(float(lmn[1]), 5), round(float(lmn[2]), 5)],
-                        [round(float(lmx[0]), 5), round(float(lmx[1]), 5), round(float(lmx[2]), 5)],
-                    ]
+            lb = bbox_cache.ComputeUntransformedBound(prim).ComputeAlignedRange()
+            if not lb.IsEmpty():
+                lmn, lmx = lb.GetMin(), lb.GetMax()
+                attrs["local_bounds"] = [
+                    [round(float(lmn[0]), 5), round(float(lmn[1]), 5), round(float(lmn[2]), 5)],
+                    [round(float(lmx[0]), 5), round(float(lmx[1]), 5), round(float(lmx[2]), 5)],
+                ]
             # Derive live tilt from world up-axis alignment
             up_z = max(-1.0, min(1.0, float(mat[2][2]) / max(1e-6, math.sqrt(float(mat[2][0]) ** 2 + float(mat[2][1]) ** 2 + float(mat[2][2]) ** 2))))
             attrs["baked_tilt_deg"] = round(math.degrees(math.acos(abs(up_z))), 2)

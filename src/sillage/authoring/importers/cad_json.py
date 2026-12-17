@@ -90,30 +90,23 @@ def _bounds_from_poly(poly: list[tuple[float, float]]) -> tuple[tuple[float, flo
     return ((min(xs), min(ys)), (max(xs), max(ys)))
 
 
-def _shared_segment(
+def _shared_segments(
     poly_a: list[tuple[float, float]],
     poly_b: list[tuple[float, float]],
     tol: float = 0.03,
-) -> tuple[tuple[float, float], float] | None:
-    """Return `(midpoint_xy, overlap_length)` of the longest shared collinear edge (orthogonal or oblique)."""
-    from sillage.worldgen.compiler.geometry import canonical_line_2d
+) -> list[tuple[float, float, float, float, float, float, float]]:
+    """Return all shared collinear wall spans `(tx, ty, nx, ny, d, lo, hi)` across merged edges."""
+    from sillage.specs.structure import merged_room_wall_intervals
 
-    best: tuple[float, tuple[float, float]] | None = None
-    for (ax0, ay0), (ax1, ay1) in edges(poly_a):
-        ca = canonical_line_2d(ax0, ay0, ax1, ay1)
-        if ca is None:
-            continue
-        txa, tya, nxa, nya, da, sa0, sa1 = ca
-        for (bx0, by0), (bx1, by1) in edges(poly_b):
-            cb = canonical_line_2d(bx0, by0, bx1, by1)
-            if cb is None:
+    spans_a = merged_room_wall_intervals(poly_a, tol=min(tol, 0.01))
+    spans_b = merged_room_wall_intervals(poly_b, tol=min(tol, 0.01))
+    out: list[tuple[float, float, float, float, float, float, float]] = []
+    for txa, tya, nxa, nya, da, sa0, sa1 in spans_a:
+        for txb, tyb, _nxb, _nyb, db, sb0, sb1 in spans_b:
+            dot = txa * txb + tya * tyb
+            if abs(dot) < 0.998:
                 continue
-            txb, tyb, _nxb, _nyb, db, sb0, sb1 = cb
-            # Collinear test: tangents parallel (|dot| ~ 1) and perpendicular offset within tol
-            if abs(txa * txb + tya * tyb) < 0.998:
-                continue
-            # Ensure same tangent orientation before comparing signed offset d
-            if txa * txb + tya * tyb < 0.0:
+            if dot < 0.0:
                 db = -db
                 sb0, sb1 = -sb1, -sb0
             if abs(da - db) > tol:
@@ -121,13 +114,24 @@ def _shared_segment(
             lo = max(sa0, sb0)
             hi = min(sa1, sb1)
             if hi - lo > 0.45:
-                s_mid = 0.5 * (lo + hi)
-                ox, oy = da * nxa, da * nya
-                mid = (round(ox + txa * s_mid, 3), round(oy + tya * s_mid, 3))
-                cand = (hi - lo, mid)
-                if best is None or cand[0] > best[0]:
-                    best = cand
-    return (best[1], best[0]) if best is not None else None
+                out.append((txa, tya, nxa, nya, da, lo, hi))
+    return out
+
+
+def _shared_segment(
+    poly_a: list[tuple[float, float]],
+    poly_b: list[tuple[float, float]],
+    tol: float = 0.03,
+) -> tuple[tuple[float, float], float] | None:
+    """Return `(midpoint_xy, overlap_length)` of the longest shared collinear edge (orthogonal or oblique)."""
+    segs = _shared_segments(poly_a, poly_b, tol=tol)
+    if not segs:
+        return None
+    txa, tya, nxa, nya, da, lo, hi = max(segs, key=lambda s: s[6] - s[5])
+    s_mid = 0.5 * (lo + hi)
+    ox, oy = da * nxa, da * nya
+    mid = (round(ox + txa * s_mid, 3), round(oy + tya * s_mid, 3))
+    return (mid, hi - lo)
 
 
 def _cluster_snap_2d(
@@ -154,7 +158,7 @@ def _cluster_snap_2d(
     return mapping
 
 
-def _has_oblique_edges(rooms: list[dict[str, Any]], angle_deg_tol: float = 4.5) -> bool:
+def _has_oblique_edges(rooms: list[dict[str, Any]], angle_deg_tol: float = 1.5) -> bool:
     sin_tol = math.sin(math.radians(angle_deg_tol))
     for rm in rooms:
         poly = rm.get("polygon")
@@ -175,7 +179,14 @@ def repair_floorplan_geometry(
     snap_tol_m: float = 0.14,
     preserve_oblique: bool | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Snap near-aligned room walls (preserving oblique angles when detected), close gaps & verify doors."""
+    """Snap near-aligned room walls (preserving oblique angles & multi-floor alignment), close gaps & verify doors."""
+    from sillage.specs.structure import (
+        polygon_boolean_area,
+        polygon_boolean_trapezoids,
+        rect_polygon_overlap_area,
+        rect_to_polygon,
+    )
+
     repaired = json.loads(json.dumps(building_data))
     repairs: list[str] = []
     errors: list[str] = []
@@ -184,25 +195,54 @@ def repair_floorplan_geometry(
     if not floors:
         raise ValueError("Building JSON must define at least one floor under 'floors'")
 
-    # 1. Per-floor coordinate clustering (2D vertex snap when oblique walls exist; 1D orthogonal snap otherwise)
+    all_rooms_flat = [rm for fl in floors for rm in fl.get("rooms", [])]
+    use_oblique_snap = (
+        _has_oblique_edges(all_rooms_flat) if preserve_oblique is None else bool(preserve_oblique)
+    )
+
+    # 1. Unified building-wide coordinate clustering & SINGLE global origin shift (preserves multi-floor setbacks!)
+    if use_oblique_snap:
+        all_pts: list[tuple[float, float]] = []
+        for rm in all_rooms_flat:
+            if rm.get("polygon"):
+                all_pts.extend((float(px), float(py)) for px, py in rm["polygon"])
+            elif rm.get("bounds"):
+                (x0, y0), (x1, y1) = rm["bounds"]
+                all_pts.extend(
+                    [(float(x0), float(y0)), (float(x1), float(y0)), (float(x1), float(y1)), (float(x0), float(y1))]
+                )
+        pt_map = _cluster_snap_2d(all_pts, snap_tol_m)
+        ox = min((p[0] for p in pt_map.values()), default=0.0)
+        oy = min((p[1] for p in pt_map.values()), default=0.0)
+        xmap: dict[float, float] = {}
+        ymap: dict[float, float] = {}
+    else:
+        xs: list[float] = []
+        ys: list[float] = []
+        for rm in all_rooms_flat:
+            if rm.get("polygon"):
+                for px, py in rm["polygon"]:
+                    xs.append(float(px))
+                    ys.append(float(py))
+            elif rm.get("bounds"):
+                (x0, y0), (x1, y1) = rm["bounds"]
+                xs.extend([float(x0), float(x1)])
+                ys.extend([float(y0), float(y1)])
+        xmap = _cluster_snap(xs, snap_tol_m)
+        ymap = _cluster_snap(ys, snap_tol_m)
+        ox = min(xmap.values()) if xmap else 0.0
+        oy = min(ymap.values()) if ymap else 0.0
+        pt_map = {}
+
+    all_polys_by_id: dict[str, list[tuple[float, float]]] = {}
+    room_floor_by_id: dict[str, int] = {}
+
     for fl in floors:
         fl_rooms = fl.get("rooms", [])
-        use_oblique_snap = _has_oblique_edges(fl_rooms) if preserve_oblique is None else bool(preserve_oblique)
-        if use_oblique_snap:
-            all_pts: list[tuple[float, float]] = []
-            for rm in fl_rooms:
-                if rm.get("polygon"):
-                    all_pts.extend((float(px), float(py)) for px, py in rm["polygon"])
-                elif rm.get("bounds"):
-                    (x0, y0), (x1, y1) = rm["bounds"]
-                    all_pts.extend(
-                        [(float(x0), float(y0)), (float(x1), float(y0)), (float(x1), float(y1)), (float(x0), float(y1))]
-                    )
-            pt_map = _cluster_snap_2d(all_pts, snap_tol_m)
-            ox = min((p[0] for p in pt_map.values()), default=0.0)
-            oy = min((p[1] for p in pt_map.values()), default=0.0)
-            polys_by_id: dict[str, list[tuple[float, float]]] = {}
-            for rm in fl_rooms:
+        fi = int(fl.get("floor_index", 0))
+        polys_by_id: dict[str, list[tuple[float, float]]] = {}
+        for rm in fl_rooms:
+            if use_oblique_snap:
                 if rm.get("polygon"):
                     snapped = [
                         (round(pt_map[(float(px), float(py))][0] - ox, 4), round(pt_map[(float(px), float(py))][1] - oy, 4))
@@ -226,37 +266,20 @@ def repair_floorplan_geometry(
                     ny0, ny1 = sorted([round(p00[1] - oy, 4), round(p11[1] - oy, 4)])
                     rm["bounds"] = [[nx0, ny0], [nx1, ny1]]
                     polys_by_id[rm["id"]] = [(nx0, ny0), (nx1, ny0), (nx1, ny1), (nx0, ny1)]
-        else:
-            xs: list[float] = []
-            ys: list[float] = []
-            for rm in fl_rooms:
+            else:
                 if rm.get("polygon"):
-                    for px, py in rm["polygon"]:
-                        xs.append(float(px))
-                        ys.append(float(py))
-                elif rm.get("bounds"):
-                    (x0, y0), (x1, y1) = rm["bounds"]
-                    xs.extend([float(x0), float(x1)])
-                    ys.extend([float(y0), float(y1)])
-            xmap = _cluster_snap(xs, snap_tol_m)
-            ymap = _cluster_snap(ys, snap_tol_m)
-
-            # Shift origin so min_x == 0, min_y == 0 for clean coordinates
-            ox = min(xmap.values()) if xmap else 0.0
-            oy = min(ymap.values()) if ymap else 0.0
-
-            polys_by_id = {}
-            for rm in fl_rooms:
-                if rm.get("polygon"):
-                    snapped = [(round(xmap[float(px)] - ox, 3), round(ymap[float(py)] - oy, 3)) for px, py in rm["polygon"]]
+                    orig_pts = [(float(px), float(py)) for px, py in rm["polygon"]]
+                    snapped = [(round(xmap[px] - ox, 3), round(ymap[py] - oy, 3)) for px, py in orig_pts]
                     clean_poly = []
                     for pt in snapped:
                         if not clean_poly or clean_poly[-1] != pt:
                             clean_poly.append(pt)
                     if len(clean_poly) > 1 and clean_poly[0] == clean_poly[-1]:
                         clean_poly.pop()
-                    if clean_poly != [tuple(p) for p in rm["polygon"]]:
-                        repairs.append(f"snapped_polygon:{rm['id']}")
+                    if clean_poly != orig_pts:
+                        repairs.append(
+                            f"snapped_polygon_ortho:{rm['id']}:orig={[[round(a,3),round(b,3)] for a,b in orig_pts]}->new={[[a,b] for a,b in clean_poly]}"
+                        )
                     rm["polygon"] = [list(p) for p in clean_poly]
                     polys_by_id[rm["id"]] = clean_poly
                 else:
@@ -267,8 +290,10 @@ def repair_floorplan_geometry(
                         repairs.append(f"snapped_bounds:{rm['id']}")
                     rm["bounds"] = [[nx0, ny0], [nx1, ny1]]
                     polys_by_id[rm["id"]] = [(nx0, ny0), (nx1, ny0), (nx1, ny1), (nx0, ny1)]
+            all_polys_by_id[rm["id"]] = polys_by_id[rm["id"]]
+            room_floor_by_id[rm["id"]] = fi
 
-        # Snap or synthesize doors strictly on verified shared wall edges
+        # Preserve explicit multi-door definitions by projecting each door center onto its shared wall segment (C04)
         fixed_doors: list[dict[str, Any]] = []
         connected_pairs: set[tuple[str, str]] = set()
         for d in fl.get("doors", []):
@@ -276,14 +301,46 @@ def repair_floorplan_geometry(
             if ra not in polys_by_id or rb not in polys_by_id:
                 errors.append(f"door_unknown_room:{ra}:{rb}")
                 continue
-            seg = _shared_segment(polys_by_id[ra], polys_by_id[rb])
-            if seg is None:
+            segs = _shared_segments(polys_by_id[ra], polys_by_id[rb])
+            if not segs:
                 errors.append(f"door_no_shared_wall:{ra}:{rb}")
                 continue
-            mid, seg_len = seg
-            w_m = round(min(float(d.get("width", 1.1)), max(0.85, seg_len - 0.35)), 2)
+            raw_c = d.get("center")
+            if raw_c is not None and len(raw_c) >= 2:
+                dcx = float(raw_c[0]) - ox
+                dcy = float(raw_c[1]) - oy
+                # Pick shared segment closest to the authored door center
+                best_seg = min(
+                    segs,
+                    key=lambda s: math.hypot(
+                        s[2] * dcx + s[3] * dcy - s[4],
+                        max(0.0, s[5] - (s[0] * dcx + s[1] * dcy), (s[0] * dcx + s[1] * dcy) - s[6]),
+                    ),
+                )
+                txa, tya, nxa, nya, da, lo, hi = best_seg
+                seg_len = hi - lo
+                w_m = round(min(float(d.get("width", 1.1)), max(0.50, seg_len - 0.12)), 2)
+                s_raw = txa * dcx + tya * dcy
+                margin_s = w_m * 0.5 + 0.02
+                if hi - lo >= 2.0 * margin_s:
+                    s_proj = max(lo + margin_s, min(hi - margin_s, s_raw))
+                else:
+                    s_proj = 0.5 * (lo + hi)
+                mid = (round(da * nxa + txa * s_proj, 4), round(da * nya + tya * s_proj, 4))
+            else:
+                txa, tya, nxa, nya, da, lo, hi = max(segs, key=lambda s: s[6] - s[5])
+                seg_len = hi - lo
+                w_m = round(min(float(d.get("width", 1.1)), max(0.85, seg_len - 0.35)), 2)
+                s_mid = 0.5 * (lo + hi)
+                mid = (round(da * nxa + txa * s_mid, 4), round(da * nya + tya * s_mid, 4))
             pair = tuple(sorted((ra, rb)))
-            if pair not in connected_pairs:
+            # Only deduplicate exact coincident duplicate entries, NEVER drop distinct doors on the same wall!
+            is_dup = any(
+                tuple(sorted((fd["rooms"][0], fd["rooms"][1]))) == pair
+                and math.hypot(fd["center"][0] - mid[0], fd["center"][1] - mid[1]) < 0.15
+                for fd in fixed_doors
+            )
+            if not is_dup:
                 connected_pairs.add(pair)
                 fixed_doors.append(
                     {
@@ -339,6 +396,37 @@ def repair_floorplan_geometry(
                     break
         fl["doors"] = fixed_doors
 
+    # Shift explicit stairs & elevators by the SAME global (-ox, -oy) and validate vertical overlap (C05)
+    for st in repaired.get("stairs", []):
+        cut = st.get("cutout_xy")
+        if cut and len(cut) == 2:
+            c0 = [round(float(cut[0][0]) - ox, 4), round(float(cut[0][1]) - oy, 4)]
+            c1 = [round(float(cut[1][0]) - ox, 4), round(float(cut[1][1]) - oy, 4)]
+            st["cutout_xy"] = [[min(c0[0], c1[0]), min(c0[1], c1[1])], [max(c0[0], c1[0]), max(c0[1], c1[1])]]
+            fr_id = str(st.get("from_room", ""))
+            to_id = str(st.get("to_room", ""))
+            if fr_id in all_polys_by_id and to_id in all_polys_by_id:
+                cut_rect = (
+                    (st["cutout_xy"][0][0], st["cutout_xy"][0][1]),
+                    (st["cutout_xy"][1][0], st["cutout_xy"][1][1]),
+                )
+                ov_both = polygon_boolean_area(
+                    [all_polys_by_id[fr_id], all_polys_by_id[to_id], rect_to_polygon(cut_rect)],
+                    require_all_include=True,
+                )
+                cut_area = max(1e-6, (cut_rect[1][0] - cut_rect[0][0]) * (cut_rect[1][1] - cut_rect[0][1]))
+                if ov_both < 0.25 * cut_area or rect_polygon_overlap_area(cut_rect, all_polys_by_id[fr_id]) <= 0.1 or rect_polygon_overlap_area(cut_rect, all_polys_by_id[to_id]) <= 0.1:
+                    errors.append(f"stair_cutout_outside_rooms:{st.get('id', 'stair')}:{fr_id}->{to_id}")
+            else:
+                errors.append(f"stair_unknown_rooms:{st.get('id', 'stair')}:{fr_id}->{to_id}")
+
+    for ev in repaired.get("elevators", []):
+        sb = ev.get("shaft_bounds_xy")
+        if sb and len(sb) == 2:
+            s0 = [round(float(sb[0][0]) - ox, 4), round(float(sb[0][1]) - oy, 4)]
+            s1 = [round(float(sb[1][0]) - ox, 4), round(float(sb[1][1]) - oy, 4)]
+            ev["shaft_bounds_xy"] = [[min(s0[0], s1[0]), min(s0[1], s1[1])], [max(s0[0], s1[0]), max(s0[1], s1[1])]]
+
     # 2. Multi-floor stairwell vertical alignment verification
     stair_by_floor: dict[int, dict[str, Any]] = {}
     for fl in floors:
@@ -352,25 +440,36 @@ def repair_floorplan_geometry(
         auto_stairs = []
         for f0, f1 in zip(fl_keys, fl_keys[1:]):
             r0, r1 = stair_by_floor[f0], stair_by_floor[f1]
-            p0 = [tuple(pt) for pt in r0["polygon"]] if r0.get("polygon") else [
-                (r0["bounds"][0][0], r0["bounds"][0][1]),
-                (r0["bounds"][1][0], r0["bounds"][0][1]),
-                (r0["bounds"][1][0], r0["bounds"][1][1]),
-                (r0["bounds"][0][0], r0["bounds"][1][1]),
-            ]
-            (x0, y0), (x1, y1) = _bounds_from_poly(p0)
+            p0 = all_polys_by_id[r0["id"]]
+            p1 = all_polys_by_id[r1["id"]]
+            traps_ov = polygon_boolean_trapezoids([p0, p1], require_all_include=True)
+            if not traps_ov:
+                errors.append(f"stair_floors_no_overlap:{r0['id']}->{r1['id']}")
+                continue
+            ov_x0 = min(t[0] for t in traps_ov)
+            ov_x1 = max(t[1] for t in traps_ov)
+            ov_y0 = min(min(t[2], t[3]) for t in traps_ov)
+            ov_y1 = max(max(t[4], t[5]) for t in traps_ov)
+            pad_x = min(0.25, max(0.05, (ov_x1 - ov_x0) * 0.1))
+            pad_y = min(0.25, max(0.05, (ov_y1 - ov_y0) * 0.1))
             auto_stairs.append(
                 {
                     "id": f"stair_f{f0}_to_f{f1}",
                     "from_room": r0["id"],
                     "to_room": r1["id"],
-                    "cutout_xy": [[round(x0 + 0.25, 3), round(y0 + 0.25, 3)], [round(x1 - 0.25, 3), round(y1 - 0.25, 3)]],
+                    "cutout_xy": [[round(ov_x0 + pad_x, 3), round(ov_y0 + pad_y, 3)], [round(ov_x1 - pad_x, 3), round(ov_y1 - pad_y, 3)]],
                 }
             )
             repairs.append(f"auto_aligned_stair:f{f0}->f{f1}")
         repaired["stairs"] = auto_stairs
 
-    return repaired, {"repairs": repairs, "errors": errors, "ok": len(errors) == 0}
+    return repaired, {
+        "repairs": repairs,
+        "errors": errors,
+        "ok": len(errors) == 0,
+        "preserve_oblique": use_oblique_snap,
+        "origin_shift_xy": [round(ox, 4), round(oy, 4)],
+    }
 
 
 def import_building_json(
@@ -380,10 +479,13 @@ def import_building_json(
     furnish: bool = True,
     seed: int = 10401,
     snap_tol_m: float = 0.14,
+    preserve_oblique: bool | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Import a standardized multi-floor Building JSON into a validated editable `WorldSpec`."""
     raw = json.loads(Path(source).read_text(encoding="utf-8")) if isinstance(source, (str, Path)) else dict(source)
-    repaired, repair_report = repair_floorplan_geometry(raw, snap_tol_m=snap_tol_m)
+    repaired, repair_report = repair_floorplan_geometry(
+        raw, snap_tol_m=snap_tol_m, preserve_oblique=preserve_oblique
+    )
     if not repair_report["ok"]:
         raise ValueError(f"Floorplan geometry errors: {repair_report['errors']}")
 
@@ -500,9 +602,23 @@ def import_building_json(
                 emit_anchor=True,
             )
 
+    from sillage.specs.structure import (
+        polygon_interior_point,
+        polygon_safe_interior_point,
+        rect_to_polygon,
+    )
+    from sillage.worldgen.compiler.geometry import outline
+
     first_rm = w.structure.rooms[0]
-    (fx0, fy0), (fx1, fy1) = first_rm.bounds_xy
-    w.anchor("spawn", first_rm.room_id, (round(0.5 * (fx0 + fx1), 3), round(0.5 * (fy0 + fy1), 3), first_rm.elevation_z))
+    first_cuts = [
+        rect_to_polygon(tr.floor_cutout_xy)
+        for tr in w.structure.elevation_transitions
+        if tr.to_room == first_rm.room_id and tr.floor_cutout_xy
+    ]
+    spawn_xy = polygon_safe_interior_point(outline(first_rm), holes=first_cuts, min_margin=0.25)
+    if spawn_xy is None:
+        spawn_xy = polygon_safe_interior_point(outline(first_rm), holes=first_cuts) or polygon_interior_point(outline(first_rm))
+    w.anchor("spawn", first_rm.room_id, (round(spawn_xy[0], 4), round(spawn_xy[1], 4), first_rm.elevation_z))
     spec = w.build()
     return spec, {"repair_report": repair_report, "num_rooms": len(spec.structure.rooms), "num_props": len(spec.props)}
 
@@ -525,9 +641,10 @@ def write_sample_dxf(path: str | Path, building_data: dict[str, Any]) -> Path:
             lines.extend(["0", "LWPOLYLINE", "8", layer, "90", str(len(poly)), "70", "1"])
             for px, py in poly:
                 lines.extend(["10", f"{float(px):.4f}", "20", f"{float(py):.4f}"])
-            xs = [float(p[0]) for p in poly]
-            ys = [float(p[1]) for p in poly]
-            cx, cy = 0.5 * (min(xs) + max(xs)), 0.5 * (min(ys) + max(ys))
+            from sillage.specs.structure import polygon_interior_point
+
+            pts_f = [(float(p[0]), float(p[1])) for p in poly]
+            cx, cy = polygon_interior_point(pts_f)
             label = f"{rm['id']}:{rm.get('role') or rm.get('type') or 'office'}"
             lines.extend(["0", "TEXT", "8", f"LABELS_F{fi}", "10", f"{cx:.4f}", "20", f"{cy:.4f}", "1", label])
     lines.extend(["0", "ENDSEC", "0", "EOF"])
@@ -543,8 +660,10 @@ def import_dxf_floorplan(
     unit_scale: float = 1.0,
     furnish: bool = True,
     seed: int = 10411,
+    preserve_oblique: bool | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Pure-Python ASCII DXF parser compiling closed `LWPOLYLINE` rooms & `TEXT` labels into `WorldSpec`."""
+    from sillage.specs.structure import contains as _poly_contains_dxf
     raw_lines = [ln.strip() for ln in Path(dxf_path).read_text(encoding="utf-8", errors="ignore").splitlines()]
     pairs: list[tuple[str, str]] = [(raw_lines[i], raw_lines[i + 1]) for i in range(0, len(raw_lines) - 1, 2)]
 
@@ -580,7 +699,7 @@ def import_dxf_floorplan(
                     pts.append((round(cur_x, 4), round(float(v) * unit_scale, 4)))
                     cur_x = None
                 i += 1
-            if len(pts) >= 4:
+            if len(pts) >= 3:
                 polys_by_floor.setdefault(_floor_from_layer(layer), []).append(pts)
         elif code == "0" and val in ("TEXT", "MTEXT"):
             layer = "LABELS_F0"
@@ -615,7 +734,7 @@ def import_dxf_floorplan(
             rid = f"f{fi}_r{ridx}"
             role = "corridor" if (ridx == 0 and (x1 - x0) / max(y1 - y0, 0.1) > 2.5) else "office"
             for lx, ly, ltxt in fl_labels:
-                if x0 <= lx <= x1 and y0 <= ly <= y1:
+                if _poly_contains_dxf(poly, lx, ly):
                     if ":" in ltxt:
                         rid, role = [s.strip() for s in ltxt.split(":", 1)]
                     else:
@@ -630,7 +749,13 @@ def import_dxf_floorplan(
         "theme": theme,
         "floors": floors_out,
     }
-    return import_building_json(building_dict, world_id=world_id, furnish=furnish, seed=seed)
+    return import_building_json(
+        building_dict,
+        world_id=world_id,
+        furnish=furnish,
+        seed=seed,
+        preserve_oblique=preserve_oblique,
+    )
 
 
 def convert_mansion_world_json(
@@ -639,6 +764,7 @@ def convert_mansion_world_json(
     world_id: str | None = None,
     furnish: bool = True,
     seed: int = 10421,
+    preserve_oblique: bool | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Adapter converting MansionWorld floorplan JSON (`floors` / `rooms` / `portals`) to `WorldSpec`."""
     floors_in = data.get("floors") or [{"floor_index": 0, "rooms": data.get("rooms", []), "portals": data.get("portals", [])}]
@@ -679,7 +805,13 @@ def convert_mansion_world_json(
         "ceiling_height_m": float(data.get("ceiling_height_m", 3.1)),
         "floors": floors_norm,
     }
-    return import_building_json(building_dict, world_id=world_id, furnish=furnish, seed=seed)
+    return import_building_json(
+        building_dict,
+        world_id=world_id,
+        furnish=furnish,
+        seed=seed,
+        preserve_oblique=preserve_oblique,
+    )
 
 
 def convert_procthor_house(
@@ -688,6 +820,7 @@ def convert_procthor_house(
     world_id: str | None = None,
     furnish: bool = True,
     seed: int = 10431,
+    preserve_oblique: bool | None = None,
 ) -> tuple[WorldSpec, dict[str, Any]]:
     """Adapter converting AI2-THOR / ProcTHOR `house.json` (X-Z ground plane) to Z-up OpenUSD `WorldSpec`."""
     rooms_n: list[dict[str, Any]] = []
@@ -722,4 +855,10 @@ def convert_procthor_house(
         "ceiling_height_m": float(house.get("proceduralParameters", {}).get("ceilingHeight", 3.0)),
         "floors": [{"floor_index": 0, "rooms": rooms_n, "doors": doors_n}],
     }
-    return import_building_json(building_dict, world_id=world_id, furnish=furnish, seed=seed)
+    return import_building_json(
+        building_dict,
+        world_id=world_id,
+        furnish=furnish,
+        seed=seed,
+        preserve_oblique=preserve_oblique,
+    )

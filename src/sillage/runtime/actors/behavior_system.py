@@ -267,11 +267,15 @@ class BehaviorEngine:
                     best = cand
         return best[1] if best else None
 
-    def measure_door_angles_usd(self, stage: Any, world_root: str = "/World") -> dict[str, float]:
-        """Measure actual world-frame opening angles (deg) of all hinged doors directly from USD."""
+    def measure_door_states_usd(
+        self, stage: Any, world_root: str = "/World"
+    ) -> dict[str, dict[str, Any]]:
+        """Return separate true geometric leaf angle (`measured_deg`), drive target (`target_deg`), and source (V02)."""
+        states: dict[str, dict[str, Any]] = {}
         if stage is None:
-            return dict(self.door_angles_deg)
-        measured: dict[str, float] = {}
+            for oid, ang in self.door_angles_deg.items():
+                states[oid] = {"measured_deg": round(float(ang), 2), "target_deg": round(float(ang), 2), "source": "software_state"}
+            return states
         try:
             from pxr import Usd, UsdGeom, UsdPhysics
 
@@ -289,15 +293,54 @@ class BehaviorEngine:
                 mat = UsdGeom.Xformable(leaf).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
                 yaw_deg = math.degrees(math.atan2(float(mat[0][1]), float(mat[0][0])))
                 closed_deg = float(leaf.GetCustomDataByKey("closed_yaw_deg") or 0.0)
-                ang = ((yaw_deg - closed_deg + 180.0) % 360.0) - 180.0
-                # In stage_only mode (no PhysX stepper), reflect authored angular drive target if leaf is still at 0
-                if abs(ang) < 1e-3 and oid in self.door_angles_deg:
-                    drive = UsdPhysics.DriveAPI.Get(hinge, "angular")
-                    if drive and drive.GetTargetPositionAttr().HasAuthoredValue():
-                        ang = float(drive.GetTargetPositionAttr().Get())
-                measured[oid] = round(ang, 2)
+                geom_ang = round(((yaw_deg - closed_deg + 180.0) % 360.0) - 180.0, 2)
+                drive = UsdPhysics.DriveAPI.Get(hinge, "angular")
+                target_deg: float | None = None
+                if drive and drive.GetTargetPositionAttr().HasAuthoredValue():
+                    target_deg = round(float(drive.GetTargetPositionAttr().Get()), 2)
+                locked = False
+                if leaf.HasAPI(UsdPhysics.RigidBodyAPI):
+                    rb = UsdPhysics.RigidBodyAPI(leaf)
+                    if rb.GetKinematicEnabledAttr().Get() or rb.GetRigidBodyEnabledAttr().Get() is False:
+                        locked = True
+                states[oid] = {
+                    "measured_deg": geom_ang,
+                    "target_deg": target_deg,
+                    "locked": locked,
+                    "source": "geometry",
+                }
         except Exception:
+            for oid, ang in self.door_angles_deg.items():
+                states[oid] = {"measured_deg": round(float(ang), 2), "target_deg": round(float(ang), 2), "source": "software_state"}
+        return states
+
+    def measure_door_angles_usd(
+        self,
+        stage: Any,
+        world_root: str = "/World",
+        *,
+        allow_drive_target_fallback: bool = True,
+    ) -> dict[str, float]:
+        """Measure opening angles (deg) of hinged doors from USD.
+
+        When `allow_drive_target_fallback=False`, returns strictly the geometric leaf angle (never drive target, V02).
+        Locked/kinematic leaves never fall back to drive target.
+        """
+        if stage is None:
             return dict(self.door_angles_deg)
+        states = self.measure_door_states_usd(stage, world_root=world_root)
+        measured: dict[str, float] = {}
+        for oid, st in states.items():
+            ang = float(st["measured_deg"])
+            if (
+                allow_drive_target_fallback
+                and not st.get("locked")
+                and abs(ang) < 1e-3
+                and st.get("target_deg") is not None
+                and oid in self.door_angles_deg
+            ):
+                ang = float(st["target_deg"])
+            measured[oid] = round(ang, 2)
         return measured
 
     def set_door_angle_usd(
