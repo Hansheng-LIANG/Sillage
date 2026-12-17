@@ -67,6 +67,31 @@ class BranchRecord(BaseModel):
 
 
 _BRANCH_MANAGED_MARKER = ".sillage_branch_managed"
+_LEGACY_MANAGED_BRANCH_ENTRIES: frozenset[str] = frozenset(
+    {
+        "world.usda",
+        "01_architecture.usd",
+        "02_interactive_props.usd",
+        "03_dynamic_actors.usd",
+        "04_disturbance_env.usda",
+        "05_physics_overrides.usda",
+        "00_tower_shell_proxy.usd",
+        "00_tower_vertical_cores.usd",
+        "floors",
+        "tower_streaming_index.json",
+        "source_spec.yaml",
+        "world_spec.yaml",
+        "world_manifest.json",
+        "branch_meta.json",
+        "causal_damage_manifest.json",
+        "recon_voids.json",
+        _BRANCH_MANAGED_MARKER,
+        ".sillage_managed.json",
+        "materials",
+        "textures",
+        "assets",
+    }
+)
 _SAFE_BRANCH_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -272,19 +297,37 @@ class BranchManager:
                 raise FileExistsError(
                     f"Branch directory {b_dir} already exists. Pass overwrite=True to replace a managed branch."
                 )
-            if not force_clean and marker_path.is_file():
-                try:
-                    marker_meta = json.loads(marker_path.read_text(encoding="utf-8"))
-                except Exception:
-                    marker_meta = {}
-                recorded_entries = set(marker_meta.get("managed_entries") or [])
-                if recorded_entries:
-                    extra_entries = sorted(p.name for p in b_dir.iterdir() if p.name not in recorded_entries)
-                    if extra_entries:
+            if not force_clean:
+                allowed_entries: set[str] | None = None
+                if marker_path.is_file():
+                    try:
+                        marker_meta = json.loads(marker_path.read_text(encoding="utf-8"))
+                    except Exception as exc:
                         raise RuntimeError(
-                            f"Refusing to overwrite managed branch {b_dir}: found unmanaged files "
-                            f"{extra_entries}. Move them outside the branch dir or pass force_clean=True."
+                            f"Refusing to overwrite managed branch {b_dir}: {_BRANCH_MANAGED_MARKER} is unreadable/corrupt "
+                            f"({exc}). Inspect the directory or pass force_clean=True."
+                        ) from exc
+                    if not isinstance(marker_meta, dict):
+                        raise RuntimeError(
+                            f"Refusing to overwrite managed branch {b_dir}: invalid {_BRANCH_MANAGED_MARKER} payload. "
+                            f"Pass force_clean=True to force replacement."
                         )
+                    rec_entries = marker_meta.get("managed_entries")
+                    if isinstance(rec_entries, list) and rec_entries:
+                        allowed_entries = {str(x) for x in rec_entries}
+                    else:
+                        # Legacy branch marker (pre-managed_entries schema): guard against extra user files
+                        allowed_entries = set(_LEGACY_MANAGED_BRANCH_ENTRIES)
+                else:
+                    # Legacy branch dir with only branch_meta.json: guard against extra user files
+                    allowed_entries = set(_LEGACY_MANAGED_BRANCH_ENTRIES)
+
+                extra_entries = sorted(p.name for p in b_dir.iterdir() if p.name not in allowed_entries)
+                if extra_entries:
+                    raise RuntimeError(
+                        f"Refusing to overwrite managed branch {b_dir}: found unmanaged files "
+                        f"{extra_entries}. Move them outside the branch dir or pass force_clean=True."
+                    )
 
         iv_list = [
             iv if isinstance(iv, InterventionSpec) else InterventionSpec.model_validate(iv)

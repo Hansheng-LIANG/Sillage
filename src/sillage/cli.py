@@ -18,6 +18,7 @@ from sillage.runtime.actors.behavior_system import (
     attach_simlife_behaviors,
     run_offline_simlife,
 )
+from sillage.runtime.actors.living_entropy import apply_living_entropy
 from sillage.specs.manifest import (
     ObjectGroundTruth,
     WorldManifest,
@@ -35,6 +36,10 @@ from sillage.worldgen.damage.causal_planner import (
     DisasterEventSpec,
     plan_causal_disaster,
 )
+from sillage.worldgen.damage.hazard_dag import (
+    apply_hazard_dag_to_spec,
+    default_cascading_dag,
+)
 from sillage.worldgen.damage.survivor_variants import (
     evaluate_continuous_l2_actors,
     generate_frozen_l4_variants,
@@ -49,6 +54,7 @@ from sillage.worldgen.modular.program_planner import (
     default_shell_for_theme,
     plan_building_program,
 )
+from sillage.worldgen.modular.skyscraper import build_skyscraper
 from sillage.worldgen.navigation.traversability3d import measure_void_pockets
 
 
@@ -59,7 +65,8 @@ def _has_pxr() -> bool:
 def _load_spec(path: str | Path) -> WorldSpec:
     p = Path(path)
     if p.is_dir():
-        p = p / "source_spec.yaml"
+        cand = p / "source_spec.yaml"
+        p = cand if cand.is_file() else (p / "world_spec.yaml")
     return WorldSpec.from_yaml(p)
 
 
@@ -99,6 +106,10 @@ _MANAGED_BUNDLE_FILES: frozenset[str] = frozenset(
         "03_dynamic_actors.usd",
         "04_disturbance_env.usda",
         "05_physics_overrides.usda",
+        "00_tower_shell_proxy.usd",
+        "00_tower_vertical_cores.usd",
+        "floors",
+        "tower_streaming_index.json",
         "world_spec.yaml",
         "source_spec.yaml",
         "world_manifest.json",
@@ -339,6 +350,78 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 def _cmd_build(args: argparse.Namespace) -> int:
     out_dir = Path(args.out)
     _guard_output_dir(out_dir, overwrite=args.overwrite)
+    if args.theme == "skyscraper_mixed":
+        spec, meta = build_skyscraper(
+            num_floors=args.floors,
+            world_id=args.world_id,
+            seed=args.seed,
+            dressing=args.dressing,
+        )
+        if args.streaming and not args.spec_only and _has_pxr():
+            from sillage.assets.registry import AssetRegistry
+            from sillage.worldgen.compiler.streaming import compile_streaming_tower
+
+            registry = (
+                AssetRegistry([])
+                if args.procedural_only
+                else (
+                    AssetRegistry.load(args.asset_index)
+                    if args.asset_index and Path(args.asset_index).is_file()
+                    else (
+                        AssetRegistry.load(default_assets_dir() / "assets" / "registry" / "asset_index.json")
+                        if (default_assets_dir() / "assets" / "registry" / "asset_index.json").is_file()
+                        else AssetRegistry([])
+                    )
+                )
+            )
+            out_dir.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".sillage_stage_", dir=str(out_dir.parent)) as tmp_stage:
+                stage_path = Path(tmp_stage)
+                stream_idx = compile_streaming_tower(spec, registry, stage_path)
+                # Rewrite index paths relative to final out_dir before atomic swap
+                stream_idx["world_usd"] = str(out_dir / "world.usda")
+                stream_idx["proxy_usd"] = str(out_dir / "00_tower_shell_proxy.usd")
+                stream_idx["vertical_cores_usd"] = str(out_dir / "00_tower_vertical_cores.usd")
+                (stage_path / "tower_streaming_index.json").write_text(
+                    json.dumps(stream_idx, indent=2), encoding="utf-8"
+                )
+                _merge_staged_dir(stage_path, out_dir)
+            comp = {
+                "tier": "tier1_streaming_usd",
+                "world_usda": str(out_dir / "world.usda"),
+                "payload_floors": stream_idx["num_floors"],
+                "transitions_compiled": stream_idx["transitions_compiled"],
+                "elevators_compiled": stream_idx["elevators_compiled"],
+            }
+        else:
+            comp = _compile_or_write_spec(
+                spec,
+                out_dir,
+                procedural_only=args.procedural_only,
+                spec_only=args.spec_only,
+                asset_index=args.asset_index,
+                overwrite=args.overwrite,
+            )
+        (out_dir / "modular_meta.json").write_text(
+            json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        print(
+            json.dumps(
+                {
+                    "world_id": spec.meta.world_id,
+                    "theme": spec.meta.theme,
+                    "num_floors": spec.meta.num_floors,
+                    "rooms": len(spec.structure.rooms),
+                    "props": len(spec.props),
+                    "total_height_m": meta["total_height_m"],
+                    **comp,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return 0
+
     spec, meta = build_v2_building(
         theme=args.theme,
         world_id=args.world_id,
@@ -346,6 +429,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
         seed=args.seed,
         state=args.state,
         reverse_infer_from_shell=not args.no_reverse_infer,
+        dressing=args.dressing,
+        time_of_day=args.time_of_day,
     )
     comp = _compile_or_write_spec(
         spec,
@@ -385,10 +470,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
     _guard_output_dir(l2_dir, protected_inputs=(spec_path,), overwrite=args.overwrite)
 
     spec = _load_spec(spec_path)
+    entropy_ledger = None
+    if args.entropy:
+        spec, entropy_ledger = apply_living_entropy(
+            spec,
+            time_of_day=args.entropy,
+            aging_days=args.aging_days,
+            entropy_level=args.entropy_level,
+            seed=args.seed,
+        )
     if "m7_simlife_behaviors" not in spec.meta.tags:
         spec, _ = attach_simlife_behaviors(
             spec,
-            theme=spec.meta.theme,
+            theme=spec.meta.theme if spec.meta.theme in ALL_BUILDING_THEMES else "office_lab",
             num_actors=args.actors,
             seed=args.seed,
         )
@@ -407,8 +501,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
         overwrite=args.overwrite,
         protected_inputs=(spec_path,),
     )
+    ledger_out = dict(res["ledger"])
+    if entropy_ledger is not None:
+        ledger_out["living_entropy"] = entropy_ledger
     (l2_dir / "l1_to_l2_ledger.json").write_text(
-        json.dumps(res["ledger"], indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(ledger_out, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     (out_dir / "simlife_summary.json").write_text(
         json.dumps(res["summary"], indent=2, ensure_ascii=False), encoding="utf-8"
@@ -537,6 +634,7 @@ def _cmd_branch(args: argparse.Namespace) -> int:
                 natural_in_place=True,
                 select_loaded_slab_zone=True,
                 batched_release=True,
+                fracture_style=args.fracture,
                 seed=args.seed,
             )
         )
@@ -547,11 +645,17 @@ def _cmd_branch(args: argparse.Namespace) -> int:
                 kind="slanted_slab",
                 target_room_id=corr_f0.room_id,
                 batched_release=True,
+                fracture_style=args.fracture,
                 seed=args.seed + 1,
             )
         )
 
     l3_spec, plan_rep = plan_causal_disaster(l2_spec, events, branch_suffix=args.branch_name)
+    if args.hazards:
+        hz = tuple(h.strip() for h in args.hazards.split(",") if h.strip())
+        dag = default_cascading_dag(l3_spec, hazards=hz, seed=args.seed + 19)
+        l3_spec, dag_meta = apply_hazard_dag_to_spec(l3_spec, dag)
+        plan_rep["hazard_dag"] = dag_meta
     plan_rep["geometry_stage"] = "pre_bake_planned"
     plan_rep["physx_baked"] = False
     comp = _compile_or_write_spec(
@@ -701,9 +805,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp_plan.set_defaults(func=_cmd_plan)
 
     sp_build = sub.add_parser("build", help="Generate L1 intact world (Tier 0 spec or Tier 1 5-layer OpenUSD).")
-    sp_build.add_argument("--theme", default="hospital_clinic", choices=list(ALL_BUILDING_THEMES))
+    sp_build.add_argument("--theme", default="hospital_clinic", choices=[*ALL_BUILDING_THEMES, "skyscraper_mixed"])
     sp_build.add_argument("--world-id", default=None)
     sp_build.add_argument("--style", default=None)
+    sp_build.add_argument("--floors", type=int, default=20, help="Floor count when --theme skyscraper_mixed.")
+    sp_build.add_argument("--streaming", action="store_true", help="Compile per-floor OpenUSD payloads for skyscrapers.")
+    sp_build.add_argument("--dressing", default="standard", choices=["rich", "standard"], help="4-tier rich lived-in interior dressing.")
+    sp_build.add_argument("--time-of-day", default=None, choices=["morning", "midday", "golden_hour", "night"])
     sp_build.add_argument("--seed", type=int, default=8101)
     sp_build.add_argument("--state", default="normal", choices=["normal", "cluttered"])
     sp_build.add_argument("--no-reverse-infer", action="store_true")
@@ -720,6 +828,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_run.add_argument("--dt", type=float, default=0.5)
     sp_run.add_argument("--snapshot-at", type=float, default=60.0)
     sp_run.add_argument("--actors", type=int, default=6)
+    sp_run.add_argument("--entropy", default=None, choices=["morning_rush", "midday_busy", "afternoon_cluttered", "night_shift"])
+    sp_run.add_argument("--aging-days", type=int, default=7)
+    sp_run.add_argument("--entropy-level", type=float, default=0.65)
     sp_run.add_argument("--seed", type=int, default=8101)
     sp_run.add_argument("--procedural-only", action="store_true")
     sp_run.add_argument("--spec-only", action="store_true")
@@ -732,6 +843,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp_branch.add_argument("--l1", default=None, help="Optional L1 directory to compute L1->L2->L3 lifecycle diff.")
     sp_branch.add_argument("--from-baked", default=None, help="Evaluate L4 variants directly on an already PhysX-baked L3 directory.")
     sp_branch.add_argument("--kind", default="both", choices=["floor_slab_breach", "slanted_slab", "both"])
+    sp_branch.add_argument("--fracture", default="voronoi", choices=["voronoi", "box"])
+    sp_branch.add_argument("--hazards", default=None, help="Comma-separated cascading hazards, e.g. earthquake,fire,flood")
     sp_branch.add_argument("--branch-name", default="L3_natural_d7")
     sp_branch.add_argument("--variants", type=int, default=3)
     sp_branch.add_argument("--seed", type=int, default=8401)

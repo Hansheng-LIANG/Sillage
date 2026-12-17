@@ -133,21 +133,31 @@ class WorldQueries:
             root = self._world_root()
             cache = UsdGeom.XformCache(Usd.TimeCode.Default())
             self._surfaces = []
-            for prim in colliders(self.env.stage.GetPrimAtPath(root + "/Architecture")):
-                name = prim.GetName()
-                pstr = str(prim.GetPath())
-                if not (
-                    "/Floor" in pstr
-                    or "Step_" in name
-                    or name in ("MidLanding", "Landing", "Ramp")
-                ):
-                    continue
-                if not prim.IsA(UsdGeom.Mesh):
-                    continue
-                vertices = np.asarray(UsdGeom.Mesh(prim).GetPointsAttr().Get())
-                lo, hi = vertices.min(axis=0), vertices.max(axis=0)
-                world = np.array(cache.GetLocalToWorldTransform(prim))
-                self._surfaces.append((lo, hi, np.linalg.inv(world)))
+            arch_roots = [
+                p for p in (
+                    self.env.stage.GetPrimAtPath(root + "/Architecture"),
+                    self.env.stage.GetPrimAtPath(root + "/Floors"),
+                )
+                if p and p.IsValid()
+            ]
+            for arch_root in arch_roots:
+                for prim in colliders(arch_root):
+                    name = prim.GetName()
+                    pstr = str(prim.GetPath())
+                    if "/Architecture/" not in pstr:
+                        continue
+                    if not (
+                        "/Floor" in pstr
+                        or "Step_" in name
+                        or name in ("MidLanding", "Landing", "Ramp")
+                    ):
+                        continue
+                    if not prim.IsA(UsdGeom.Mesh):
+                        continue
+                    vertices = np.asarray(UsdGeom.Mesh(prim).GetPointsAttr().Get())
+                    lo, hi = vertices.min(axis=0), vertices.max(axis=0)
+                    world = np.array(cache.GetLocalToWorldTransform(prim))
+                    self._surfaces.append((lo, hi, np.linalg.inv(world)))
         hits = []
         for lo, hi, inv in self._surfaces:
             if abs(inv[2, 2]) < 1e-8:
@@ -183,7 +193,15 @@ class WorldQueries:
 
         root = self._world_root()
         leaf = self.env.stage.GetPrimAtPath(root + "/Architecture/Door_" + opening_id)
-        if not leaf:
+        if not leaf or not leaf.IsValid():
+            floors_root = self.env.stage.GetPrimAtPath(root + "/Floors")
+            if floors_root and floors_root.IsValid():
+                for fp in floors_root.GetChildren():
+                    cand = self.env.stage.GetPrimAtPath(f"{fp.GetPath()}/Architecture/Door_{opening_id}")
+                    if cand and cand.IsValid():
+                        leaf = cand
+                        break
+        if not leaf or not leaf.IsValid():
             raise KeyError(opening_id)
         mat = self.transform(str(leaf.GetPath()))
         return math.degrees(math.atan2(mat[0][1], mat[0][0]))

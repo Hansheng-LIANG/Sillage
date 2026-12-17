@@ -157,6 +157,8 @@ class WorldState:
             ),
             spatial_fields=deepcopy(env.engine.spatial_fields.snapshot()),
             lighting_overrides=deepcopy(env.engine.lighting.overrides),
+            fire_thermal=deepcopy(env.engine.fire_thermal.snapshot()) if getattr(env.engine, "fire_thermal", None) is not None else None,
+            flood_hydro=deepcopy(env.engine.flood_hydro.snapshot()) if getattr(env.engine, "flood_hydro", None) is not None else None,
         )
         mounted = getattr(env, "agents", None) or {}
         agent_snaps = {k: a.snapshot() for k, a in mounted.items()} if mounted else None
@@ -269,6 +271,18 @@ class WorldState:
                 )
             elif key == "spatial_fields":
                 env.engine.spatial_fields.restore(value, env.stage, world_root=world_root_path(env))
+            elif key == "fire_thermal":
+                if value is not None and getattr(env.engine, "fire_thermal", None) is not None:
+                    env.engine.fire_thermal.restore(value)
+                    env.engine._sync_fire_to_smoke_and_fields()
+                    if env.stage is not None:
+                        env.engine.fire_thermal.sync_stage(env.stage, float(value.get("last_t", 0.0)))
+            elif key == "flood_hydro":
+                if value is not None and getattr(env.engine, "flood_hydro", None) is not None:
+                    env.engine.flood_hydro.restore(value)
+                    env.engine._sync_flood_to_spatial_fields()
+                    if env.stage is not None:
+                        env.engine.flood_hydro.sync_water_meshes(env.stage)
             elif key == "lighting_overrides":
                 prev_light_keys = set(env.engine.lighting.overrides.keys())
                 env.engine.lighting.overrides = deepcopy(value)

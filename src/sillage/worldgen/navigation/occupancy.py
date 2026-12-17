@@ -34,7 +34,7 @@ class Grid:
             if stage.GetPrimAtPath("/World/CompiledWorld")
             else "/World"
         )
-        for group in ("Architecture", "Props", "PhysicsOverrides", "Disturbances"):
+        for group in ("Architecture", "Props", "PhysicsOverrides", "Disturbances", "Floors"):
             p = stage.GetPrimAtPath(root + "/" + group)
             if not p:
                 continue

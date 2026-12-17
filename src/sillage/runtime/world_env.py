@@ -257,6 +257,7 @@ class WorldEnv:
 
         self.scheduler = Scheduler(self.scenario)
         self.engine = DisturbanceEngine(self.spec.model_copy(deep=True))
+        self.engine._step_dt = 1.0 / self.clock.hz
         self.bound = self.engine.attach_stage(self.stage)
 
         states = {}
@@ -985,6 +986,13 @@ class WorldEnv:
 
         water_info = self.query_floor_surface_and_water(xyz, floor_index=rm.floor_index if rm else None)
         fire_glow = 0.35 if any(f.channel == "fire_glow" and f.host_unit_id == rid for f in self.spec.disturbances.spatial_fields) else 0.0
+        if self.engine is not None and getattr(self.engine, "fire_thermal", None) is not None and rid:
+            ft_st = self.engine.fire_thermal.states.get(rid)
+            if ft_st is not None and ft_st.ignited and ft_st.hrr_kw > 10.0:
+                fire_glow = max(
+                    fire_glow,
+                    round(min(0.6, 0.15 + 0.45 * (ft_st.hrr_kw / max(100.0, ft_st.peak_hrr_kw or 650.0))), 4),
+                )
 
         deg_rgb, deg_depth, metrics = apply_fire_sensor_degradation(
             clean_rgb,

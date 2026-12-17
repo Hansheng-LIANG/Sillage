@@ -1431,3 +1431,167 @@ def test_r3_05_06_08_source_room_zero_door_edge_adapter_water_parity_and_user_fi
     assert notes.is_file() and notes.read_text(encoding="utf-8") == "user experiment notes"
     bm.fork_branch("normal", disaster="normal", severity=0.0, seed=23005, overwrite=True, force_clean=True)
     assert not notes.exists()
+
+
+# ---------------------------------------------------------------------------
+# R4-01: Legacy/corrupt/branch_meta-only branches MUST protect unmanaged user files
+# ---------------------------------------------------------------------------
+def test_r4_01_legacy_corrupt_and_meta_only_branch_guards_user_files(tmp_path: Path) -> None:
+    spec = _quick_building("hospital_clinic", num_floors=1, seed=24001)
+    bm = BranchManager(spec, tmp_path / "r4_01_branches", registry=AssetRegistry([]))
+    _, rec = bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False)
+    bdir = Path(rec.branch_dir)
+    marker = bdir / ".sillage_branch_managed"
+    notes = bdir / "notes.txt"
+    notes.write_text("precious user notes", encoding="utf-8")
+
+    # 1. Legacy 4a8b03e marker format (only branch_id & compile_usd, no managed_entries)
+    marker.write_text(json.dumps({"branch_id": "legacy_br", "compile_usd": False}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="notes.txt"):
+        bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False, overwrite=True)
+    assert notes.is_file() and notes.read_text(encoding="utf-8") == "precious user notes"
+
+    # 2. Unparseable / corrupt marker JSON
+    marker.write_text("{corrupt json", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="corrupt"):
+        bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False, overwrite=True)
+    assert notes.is_file() and notes.read_text(encoding="utf-8") == "precious user notes"
+
+    # 3. Directory with branch_meta.json only (marker removed)
+    marker.unlink()
+    with pytest.raises(RuntimeError, match="notes.txt"):
+        bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False, overwrite=True)
+    assert notes.is_file() and notes.read_text(encoding="utf-8") == "precious user notes"
+
+    # 4. Once extra user file is removed, legacy branch migrates cleanly under overwrite=True
+    notes.unlink()
+    bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False, overwrite=True)
+    assert marker.is_file()
+    migrated = json.loads(marker.read_text(encoding="utf-8"))
+    assert "managed_entries" in migrated and len(migrated["managed_entries"]) >= 2
+
+    # 5. Explicit force_clean=True removes extra user files intentionally
+    notes.write_text("disposable", encoding="utf-8")
+    bm.fork_branch("legacy_br", disaster="normal", severity=0.0, seed=24001, compile_usd=False, overwrite=True, force_clean=True)
+    assert not notes.exists()
+
+
+# ---------------------------------------------------------------------------
+# R4-02: EQA verifier rejects zero view vector, NaN poses, 1D RGB, missing degraded & incomplete hybrid sources
+# ---------------------------------------------------------------------------
+def test_r4_02_eqa_verifier_rejects_degenerate_observations_and_incomplete_hybrid_sources(tmp_path: Path) -> None:
+    import shutil
+    import h5py
+
+    spec = _quick_building("hospital_clinic", num_floors=2, seed=24002)
+    l1_dir = tmp_path / "L1"
+    compile_indoor_world(spec, registry=AssetRegistry([]), output_dir=l1_dir)
+    l2_spec, _ = apply_life_traces(spec, level="lived_in", seed=24002, density_scale=0.6)
+    door_op = next(
+        o for o in l2_spec.structure.openings
+        if "corridor_f0" in o.connects and "exterior" not in o.connects and o.door_mode == "closed_pushable"
+    )
+    src_rm = next(r for r in door_op.connects if r != "corridor_f0")
+
+    bm = BranchManager(l2_spec, tmp_path / "r4_02_branches", registry=AssetRegistry([]))
+    _, b_norm = bm.fork_branch("normal", disaster="normal", severity=0.0, seed=24002)
+    _, b_comp = bm.fork_branch(
+        "composite",
+        disaster="composite_quake_fire",
+        severity=0.80,
+        target_room_id=src_rm,
+        interventions=[InterventionSpec(kind="door_angle", target_id=door_op.opening_id, params={"initial_angle_deg": 75.0, "door_mode": "open"})],
+        seed=24002,
+    )
+
+    q_l1 = OfflineWorldQuery(l1_dir)
+    q_norm = OfflineWorldQuery(b_norm.branch_dir)
+    q_comp = OfflineWorldQuery(b_comp.branch_dir)
+    corr = q_norm.rooms_by_id["corridor_f0"]
+    (x0, y0), (x1, y1) = corr.bounds_xy
+    eye = [round(x0 + 0.55, 3), round(y0 + 0.55, 3), round(corr.elevation_z + 1.45, 3)]
+    lookat = [round(0.5 * (x0 + x1), 3), round(0.5 * (y0 + y1), 3), round(corr.elevation_z + 0.75, 3)]
+
+    frames = [
+        {
+            "timestamp_s": idx * 0.1,
+            "world_id": q_norm.spec.meta.world_id if idx < 3 else q_comp.spec.meta.world_id,
+            "branch_id": "normal" if idx < 3 else "composite",
+            "cam_pose_xyz": eye,
+            "lookat_xyz": lookat,
+            "clean_rgb": np.full((16, 16, 3), 120, dtype=np.uint8),
+            "degraded_rgb": np.full((16, 16, 3), 100, dtype=np.uint8),
+            "clean_depth": np.full((16, 16), 2.5, dtype=np.float32),
+            "degraded_depth": np.full((16, 16), 2.6, dtype=np.float32),
+            "room_id": "corridor_f0",
+            "field_sample": {},
+            "door_states": {},
+            "events": [],
+        }
+        for idx in range(6)
+    ]
+    h5_ok = tmp_path / "ok.h5"
+    export_trajectory_hdf5(frames, h5_ok)
+    eqa_path = tmp_path / "eqa.jsonl"
+    export_eqa_jsonl_dataset(
+        l1_dir=l1_dir,
+        l2_dir=b_norm.branch_dir,
+        branch_a_dir=b_norm.branch_dir,
+        branch_b_dir=b_comp.branch_dir,
+        out_jsonl=eqa_path,
+        hdf5_path=h5_ok,
+    )
+    worlds = [l1_dir, b_norm.branch_dir, b_comp.branch_dir]
+    assert verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_ok)["passed"] is True
+
+    # Attack 1: lookat == cam_pose (zero viewing direction on frames 3..5) -> MUST FAIL
+    h5_zero_dir = tmp_path / "zero_dir.h5"
+    shutil.copy2(h5_ok, h5_zero_dir)
+    with h5py.File(h5_zero_dir, "r+") as hf:
+        poses = np.asarray(hf["camera_poses_xyz"][...], dtype=np.float32)
+        look_arr = np.asarray(hf["camera_lookat_xyz"][...], dtype=np.float32)
+        look_arr[3:6] = poses[3:6]
+        hf["camera_lookat_xyz"][...] = look_arr
+    rep1 = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_zero_dir)
+    assert rep1["passed"] is False and any(m.get("error") == "degenerate_zero_view_direction" for m in rep1["frame_mismatches"])
+
+    # Attack 2: NaN poses on frames 3..5 -> MUST FAIL
+    h5_nan = tmp_path / "nan_pose.h5"
+    shutil.copy2(h5_ok, h5_nan)
+    with h5py.File(h5_nan, "r+") as hf:
+        poses = np.asarray(hf["camera_poses_xyz"][...], dtype=np.float32)
+        poses[3:6] = np.nan
+        hf["camera_poses_xyz"][...] = poses
+    rep2 = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_nan)
+    assert rep2["passed"] is False and any(m.get("error") == "non_finite_frame_cam_pose" for m in rep2["frame_mismatches"])
+
+    # Attack 3: 1D scalar clean_rgb shape (6,) -> MUST FAIL
+    h5_1d = tmp_path / "scalar_rgb.h5"
+    shutil.copy2(h5_ok, h5_1d)
+    with h5py.File(h5_1d, "r+") as hf:
+        del hf["observations/clean_rgb"]
+        hf["observations"].create_dataset("clean_rgb", data=np.zeros((6,), dtype=np.uint8))
+    rep3 = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_1d)
+    assert rep3["passed"] is False and rep3["frame_grounding_rate"] == 0.0
+
+    # Attack 4: Delete degraded_rgb & degraded_depth -> MUST FAIL when dual-channel verification is enabled (default)
+    h5_no_deg = tmp_path / "no_degraded.h5"
+    shutil.copy2(h5_ok, h5_no_deg)
+    with h5py.File(h5_no_deg, "r+") as hf:
+        del hf["observations/degraded_rgb"]
+        del hf["observations/degraded_depth"]
+    rep4 = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_no_deg)
+    assert rep4["passed"] is False and rep4["frame_grounding_rate"] == 0.0
+    # Clean-only opt-out still works explicitly when requested
+    rep4_clean_only = verify_eqa_evidence_traceability(eqa_path, worlds, hdf5_path=h5_no_deg, require_dual_channel=False)
+    assert rep4_clean_only["passed"] is True
+
+    # Attack 5: Delete L1 snapshot entry from eqa_02 evidence_sources_by_world -> MUST FAIL
+    rows = [json.loads(line) for line in eqa_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for r in rows:
+        if r["sample_id"] == "eqa_02_cross_timepoint_change":
+            r["evidence_sources_by_world"].pop(q_l1.spec.meta.world_id, None)
+    incomplete_path = tmp_path / "eqa_missing_l1_src.jsonl"
+    incomplete_path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    rep5 = verify_eqa_evidence_traceability(incomplete_path, worlds, hdf5_path=h5_ok)
+    assert rep5["passed"] is False and any(m.get("error") == "evidence_sources_missing_world_ids" for m in rep5["frame_mismatches"])

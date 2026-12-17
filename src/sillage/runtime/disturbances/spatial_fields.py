@@ -331,16 +331,18 @@ class SpatialFieldEngine:
             if floor_index is not None and int(wz["floor_index"]) != int(floor_index):
                 continue
             if _point_in_room_zone(xyz, wz, self.rooms_by_id, z_pad_lo=0.10, z_pad_hi=0.50):
+                depth = float(wz["water_depth_m"])
+                flooded = depth > 0.004
                 return {
-                    "flooded": wz["water_depth_m"] > 0.004,
-                    "water_depth_m": float(wz["water_depth_m"]),
-                    "water_surface_z_m": float(wz["water_surface_z_m"]),
-                    "drag_coeff": float(wz["drag_coeff"]),
-                    "friction_static": min(fric["friction_static"], float(wz["friction_static"])),
-                    "friction_dynamic": min(fric["friction_dynamic"], float(wz["friction_dynamic"])),
+                    "flooded": flooded,
+                    "water_depth_m": depth,
+                    "water_surface_z_m": float(wz["water_surface_z_m"]) if flooded else float(xyz[2]),
+                    "drag_coeff": float(wz["drag_coeff"]) if flooded else 0.0,
+                    "friction_static": min(fric["friction_static"], float(wz["friction_static"])) if flooded else fric["friction_static"],
+                    "friction_dynamic": min(fric["friction_dynamic"], float(wz["friction_dynamic"])) if flooded else fric["friction_dynamic"],
                     "floor_index": int(wz["floor_index"]),
                     "room_id": str(wz["room_id"]),
-                    "matched_field_id": str(wz["field_id"]),
+                    "matched_field_id": str(wz["field_id"]) if flooded else fric.get("matched_field_id"),
                 }
         return {
             "flooded": False,
@@ -494,6 +496,7 @@ class SpatialFieldEngine:
     def snapshot(self) -> dict[str, Any]:
         return {
             "friction_patches": deepcopy(self.friction_patches),
+            "water_zones": deepcopy(self.water_zones),
             "room_smoke_density": deepcopy(self.room_smoke_density),
             "last_diffusion_t": self._last_diffusion_t,
             "active_wind_bodies": sorted(self._active_wind_bodies),
@@ -504,6 +507,8 @@ class SpatialFieldEngine:
             return
         prev_patches = dict(self.friction_patches)
         self.friction_patches = deepcopy(data.get("friction_patches", {}))
+        if "water_zones" in data:
+            self.water_zones = deepcopy(data["water_zones"])
         self.room_smoke_density = deepcopy(data.get("room_smoke_density", self.room_smoke_density))
         self._last_diffusion_t = float(data.get("last_diffusion_t", 0.0))
         self._active_wind_bodies = set(data.get("active_wind_bodies", []))

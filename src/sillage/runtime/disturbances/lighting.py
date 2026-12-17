@@ -16,6 +16,16 @@ class LightingDisturbanceController:
     def __init__(self, spec: WorldSpec) -> None:
         self.cfg = spec.disturbances.lighting
         self.flicker_rooms = list(self.cfg.flicker_rooms)
+        self._flicker_start_s: dict[str, float] = {}
+        dag = getattr(spec.disturbances, "hazard_dag", None)
+        if isinstance(dag, dict):
+            for node in dag.get("schedule", []) or []:
+                if isinstance(node, dict) and node.get("kind") == "power_outage":
+                    rid = str(node.get("target_room_id") or "")
+                    t0 = float(node.get("effective_time_s", 0.0))
+                    if rid:
+                        prev = self._flicker_start_s.get(rid)
+                        self._flicker_start_s[rid] = t0 if prev is None else min(prev, t0)
         self._base_intensity: dict[str, float] = {}
         self.overrides: dict[str, float] = {
             r.room_id: float(r.attributes["l2_light_factor"])
@@ -38,10 +48,14 @@ class LightingDisturbanceController:
         for room_id in sorted(rooms):
             factor = self.overrides.get(room_id)
             if factor is None:
-                wave = math.sin(sim_time_s * 23) * math.sin(sim_time_s * 7.3)
-                factor = 0.08 if wave > 0.35 else 1.0
-                if factor < 0.5:
-                    active.append(f"flicker:{room_id}")
+                start_t = self._flicker_start_s.get(room_id, 0.0)
+                if sim_time_s < start_t:
+                    factor = 1.0
+                else:
+                    wave = math.sin(sim_time_s * 23) * math.sin(sim_time_s * 7.3)
+                    factor = 0.08 if wave > 0.35 else 1.0
+                    if factor < 0.5:
+                        active.append(f"flicker:{room_id}")
             self.set_room(stage, room_id, factor)
         return active
 
