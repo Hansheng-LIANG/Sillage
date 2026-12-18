@@ -183,7 +183,6 @@ def repair_floorplan_geometry(
     from sillage.specs.structure import (
         polygon_boolean_area,
         polygon_boolean_trapezoids,
-        rect_polygon_overlap_area,
         rect_to_polygon,
     )
 
@@ -327,6 +326,13 @@ def repair_floorplan_geometry(
                 else:
                     s_proj = 0.5 * (lo + hi)
                 mid = (round(da * nxa + txa * s_proj, 4), round(da * nya + tya * s_proj, 4))
+                # Enforce snap tolerance on total door center shift (projection + end clamp, C04)
+                shift_m = math.hypot(mid[0] - dcx, mid[1] - dcy)
+                if shift_m > snap_tol_m + 1e-6:
+                    errors.append(
+                        f"door_center_off_wall:{d.get('id', f'{ra}_{rb}')}:{ra}:{rb}:shift={shift_m:.3f}m>tol={snap_tol_m:.3f}m"
+                    )
+                    continue
             else:
                 txa, tya, nxa, nya, da, lo, hi = max(segs, key=lambda s: s[6] - s[5])
                 seg_len = hi - lo
@@ -410,12 +416,14 @@ def repair_floorplan_geometry(
                     (st["cutout_xy"][0][0], st["cutout_xy"][0][1]),
                     (st["cutout_xy"][1][0], st["cutout_xy"][1][1]),
                 )
+                cut_poly = rect_to_polygon(cut_rect)
                 ov_both = polygon_boolean_area(
-                    [all_polys_by_id[fr_id], all_polys_by_id[to_id], rect_to_polygon(cut_rect)],
+                    [all_polys_by_id[fr_id], all_polys_by_id[to_id], cut_poly],
                     require_all_include=True,
                 )
                 cut_area = max(1e-6, (cut_rect[1][0] - cut_rect[0][0]) * (cut_rect[1][1] - cut_rect[0][1]))
-                if ov_both < 0.25 * cut_area or rect_polygon_overlap_area(cut_rect, all_polys_by_id[fr_id]) <= 0.1 or rect_polygon_overlap_area(cut_rect, all_polys_by_id[to_id]) <= 0.1:
+                # Stair cutout MUST be strictly contained inside `from_room ∩ to_room` (C05)
+                if cut_area - ov_both > 1e-3 or cut_area < 0.25:
                     errors.append(f"stair_cutout_outside_rooms:{st.get('id', 'stair')}:{fr_id}->{to_id}")
             else:
                 errors.append(f"stair_unknown_rooms:{st.get('id', 'stair')}:{fr_id}->{to_id}")
@@ -446,18 +454,57 @@ def repair_floorplan_geometry(
             if not traps_ov:
                 errors.append(f"stair_floors_no_overlap:{r0['id']}->{r1['id']}")
                 continue
+            # Find largest axis-aligned cutout rectangle strictly contained inside `p0 ∩ p1` (C05)
+            def _cut_strictly_inside(rx0: float, ry0: float, rx1: float, ry1: float) -> bool:
+                if rx1 - rx0 < 0.8 or ry1 - ry0 < 0.8:
+                    return False
+                cpoly = rect_to_polygon(((rx0, ry0), (rx1, ry1)))
+                c_area = (rx1 - rx0) * (ry1 - ry0)
+                ov_c = polygon_boolean_area([p0, p1, cpoly], require_all_include=True)
+                return (c_area - ov_c) <= 1e-5
+
             ov_x0 = min(t[0] for t in traps_ov)
             ov_x1 = max(t[1] for t in traps_ov)
             ov_y0 = min(min(t[2], t[3]) for t in traps_ov)
             ov_y1 = max(max(t[4], t[5]) for t in traps_ov)
+            best_rect: tuple[float, float, float, float] | None = None
+            best_area = 0.0
             pad_x = min(0.25, max(0.05, (ov_x1 - ov_x0) * 0.1))
             pad_y = min(0.25, max(0.05, (ov_y1 - ov_y0) * 0.1))
+            # Fast path for rectangular/aligned intersections
+            cand_full = (round(ov_x0 + pad_x, 3), round(ov_y0 + pad_y, 3), round(ov_x1 - pad_x, 3), round(ov_y1 - pad_y, 3))
+            if _cut_strictly_inside(*cand_full):
+                best_rect = cand_full
+                best_area = (cand_full[2] - cand_full[0]) * (cand_full[3] - cand_full[1])
+            else:
+                # Search inscribed axis-aligned rectangles inside intersection trapezoids (handles triangles/chamfers/L)
+                for xl, xr, yl0, yr0, yl1, yr1 in traps_ov:
+                    span_x = xr - xl
+                    for fx0 in (0.05, 0.15, 0.25, 0.35, 0.45):
+                        for fx1 in (0.55, 0.65, 0.75, 0.85, 0.95):
+                            if fx1 <= fx0 + 0.1:
+                                continue
+                            rx0 = xl + span_x * fx0
+                            rx1 = xl + span_x * fx1
+                            y_bot = max(yl0 + (yr0 - yl0) * fx0, yl0 + (yr0 - yl0) * fx1)
+                            y_top = min(yl1 + (yr1 - yl1) * fx0, yl1 + (yr1 - yl1) * fx1)
+                            if y_top - y_bot < 0.9 or rx1 - rx0 < 0.9:
+                                continue
+                            pm = 0.05
+                            cand_r = (round(rx0 + pm, 3), round(y_bot + pm, 3), round(rx1 - pm, 3), round(y_top - pm, 3))
+                            ar = (cand_r[2] - cand_r[0]) * (cand_r[3] - cand_r[1])
+                            if ar > best_area and _cut_strictly_inside(*cand_r):
+                                best_area = ar
+                                best_rect = cand_r
+            if best_rect is None:
+                errors.append(f"stair_floors_no_inscribed_cutout:{r0['id']}->{r1['id']}")
+                continue
             auto_stairs.append(
                 {
                     "id": f"stair_f{f0}_to_f{f1}",
                     "from_room": r0["id"],
                     "to_room": r1["id"],
-                    "cutout_xy": [[round(ov_x0 + pad_x, 3), round(ov_y0 + pad_y, 3)], [round(ov_x1 - pad_x, 3), round(ov_y1 - pad_y, 3)]],
+                    "cutout_xy": [[best_rect[0], best_rect[1]], [best_rect[2], best_rect[3]]],
                 }
             )
             repairs.append(f"auto_aligned_stair:f{f0}->f{f1}")

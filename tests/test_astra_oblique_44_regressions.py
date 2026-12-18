@@ -37,13 +37,17 @@ from sillage.runtime.disturbances.spatial import (
     SpatialDisturbanceRule,
     apply_spatial_disturbances,
 )
-from sillage.runtime.disturbances.spatial_fields import SpatialFieldEngine
+from sillage.runtime.disturbances.spatial_fields import (
+    SpatialFieldEngine,
+    evaluate_wheel_friction_patches,
+)
 from sillage.runtime.world_env import WorldEnv
 from sillage.specs.structure import (
     contains,
     edges,
     point_min_distance_to_boundary,
     polygon_boolean_area,
+    polygon_intersection_area,
     polygons_overlap,
     rect_to_polygon,
     triangulate_polygon,
@@ -65,6 +69,7 @@ from sillage.worldgen.compiler.streaming import compile_streaming_tower
 from sillage.worldgen.damage.builder import damaged as build_damaged_branch
 from sillage.worldgen.damage.causal_planner import (
     DisasterEventSpec,
+    _convex_hull_2d,
     _obb3_penetration_sat,
     plan_causal_disaster,
     sample_random_collapse_plan,
@@ -1244,6 +1249,11 @@ def test_v03_gpu_verdict_rejects_counterexamples() -> None:
         {"max_transient_mm": 120.0},                             # mid-sim fly-out returning to start
         {"transient_oob_ids": {"b0"}},                           # transient OOB
         {"settle_steps": 10},                                    # truncated settle steps
+        {"settle_s": 0.0, "settle_steps": 0},                    # zero settle duration
+        {"settle_s": 1.0, "settle_steps": 60},                   # 1s settle < 30s benchmark
+        {"dyn_names": ["b0"], "expected_dyn_ids": ["b0"]},       # shrunk benchmark (< 29 bodies)
+        {"fall_ids": {"b0"}},                                    # Z-fall out of building
+        {"unexpected_room_crossings": {"b0"}},                   # solid-wall room teleport
     ):
         case = dict(good)
         case.update(overrides)
@@ -1271,3 +1281,259 @@ assert main(["schema", "export", "--out", {str(out_schemas)!r}]) == 0
     assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     assert out_plan.is_file()
     assert (out_schemas / "WorldSpec.schema.json").is_file()
+
+
+# ===========================================================================
+# Section 9: Recheck 13-Item Regressions (P02, D02, D03, C04, C05, N02, N07,
+#            F02, F03, F04, F07, V02, V03)
+# ===========================================================================
+
+
+def _usd_mesh_xy_hull(stage: Usd.Stage, prop_id: str) -> list[tuple[float, float]]:
+    prim = stage.GetPrimAtPath(f"/World/Props/{prop_id}")
+    assert prim and prim.IsValid(), f"Missing USD prop prim: {prop_id}"
+    xf = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+    pts = [
+        (float(w[0]), float(w[1]))
+        for lp in UsdGeom.Mesh(prim).GetPointsAttr().Get()
+        for w in (xf.Transform(Gf.Vec3d(*lp)),)
+    ]
+    return _convex_hull_2d(pts)
+
+
+def test_recheck_p02_concave_and_cutout_prop_placement(tmp_path: Path) -> None:
+    """P02 recheck: Orthogonal concave (U, narrow L) and cutout-bearing rooms never place box footprints OOB or over holes."""
+    cases = [
+        ("u", POLY_U, []),
+        ("l", POLY_NARROW_L, []),
+        ("a_cut", POLY_A, [((3.0, 1.0), (5.0, 2.5))]),
+    ]
+    for tag, poly, cuts in cases:
+        cut_polys = [rect_to_polygon((lo, hi)) for lo, hi in cuts]
+        for mode in ("against_wall", "center_room", "blocking_corridor_partial"):
+            for sd in range(10):
+                sp = _spec(
+                    [_room("A", poly, attributes={"floor_cutouts": cuts})],
+                    props=[
+                        PropSpec(
+                            prop_id="long_box",
+                            category="cardboard_box",
+                            room_id="A",
+                            placement=mode,
+                            physics_mode="static",
+                            attributes={"procedural": True, "size_xyz": [2.0, 0.4, 0.8]},
+                        )
+                    ],
+                )
+                sp.meta.seed = sd
+                d_out = tmp_path / f"p02_{tag}_{mode}_{sd}"
+                compile_indoor_world(sp, AssetRegistry([]), d_out)
+                st = Usd.Stage.Open(str(d_out / "world.usda"))
+                hull = _usd_mesh_xy_hull(st, "long_box")
+                assert polygon_boolean_area([hull], [poly]) <= 1e-4, (tag, mode, sd, hull)
+                for cp in cut_polys:
+                    assert polygon_intersection_area(hull, cp) <= 1e-4, (tag, mode, sd, hull, cp)
+
+
+def test_recheck_d02_d03_ceiling_and_beam_footprints_inside_concave_rooms(tmp_path: Path) -> None:
+    """D02 & D03 recheck: Full tilted 3D OBB XY hulls of ceiling_collapse debris and fallen_beam stay strictly inside U/L/A."""
+    for kind, pref, cases in (
+        ("ceiling_collapse", "cc", [("L", POLY_NARROW_L), ("U", POLY_U), ("A", POLY_A)]),
+        ("fallen_beam", "fb", [("U", POLY_U), ("L", POLY_NARROW_L), ("A", POLY_A)]),
+    ):
+        for tag, poly in cases:
+            for sd in range(8):
+                sp_d, _ = plan_causal_disaster(
+                    _spec([_room("rm", poly)]),
+                    [DisasterEventSpec(event_id=f"{pref}_{sd}", kind=kind, target_room_id="rm", seed=sd)],
+                )
+                assert sp_d.props, (kind, tag, sd)
+                d_out = tmp_path / f"{pref}_{tag}_{sd}"
+                compile_indoor_world(sp_d, AssetRegistry([]), d_out)
+                st = Usd.Stage.Open(str(d_out / "world.usda"))
+                for p in sp_d.props:
+                    hull = _usd_mesh_xy_hull(st, p.prop_id)
+                    assert polygon_boolean_area([hull], [poly]) <= 1e-4, (kind, tag, sd, p.prop_id, hull)
+
+
+def test_recheck_c04_c05_cad_door_snap_and_stair_cutout_containment() -> None:
+    """C04 recheck: Off-wall door exceeding snap_tol_m raises ValueError.
+    C05 recheck: Auto stair cutout fits strictly inside stacked triangular intersection; overflowing manual cutout is rejected.
+    """
+    raw_c04 = {
+        "floors": [
+            {
+                "floor_index": 0,
+                "rooms": [{"id": "A", "polygon": POLY_A}, {"id": "B", "polygon": POLY_B}],
+                "doors": [{"rooms": ["A", "B"], "center": [4.0, 2.0], "width": 1.0}],
+            }
+        ]
+    }
+    with pytest.raises(ValueError, match="door_center_off_wall|snap_tol"):
+        import_building_json(raw_c04, furnish=False)
+
+    raw_c05_auto = {
+        "floors": [
+            {"floor_index": i, "rooms": [{"id": f"stair{i}", "type": "stairwell", "label": "stairwell", "polygon": POLY_A}]}
+            for i in range(2)
+        ]
+    }
+    sp_auto, _ = import_building_json(raw_c05_auto, furnish=False)
+    lo, hi = sp_auto.structure.elevation_transitions[0].floor_cutout_xy
+    assert polygon_boolean_area([rect_to_polygon((lo, hi))], [POLY_A]) <= 1e-6
+
+    raw_c05_manual = {
+        **raw_c05_auto,
+        "stairs": [{"id": "st", "from_room": "stair0", "to_room": "stair1", "cutout_xy": [[1.0, 1.0], [5.0, 5.0]]}],
+    }
+    with pytest.raises(ValueError, match="cutout|outside"):
+        import_building_json(raw_c05_manual, furnish=False)
+
+
+def test_recheck_n02_n07_near_wall_endpoint_and_breach_obstruction(tmp_path: Path) -> None:
+    """N02 recheck: Near-wall endpoint inside room B never snaps across a solid oblique wall into room A.
+    N07 recheck: EvacuationEngine rejects crate-blocked and low-headroom breaches matching query_path_3d.
+    """
+    d_ab = tmp_path / "n02_ab"
+    compile_indoor_world(_spec([_room("A", POLY_A), _room("B", POLY_B)]), AssetRegistry([]), d_ab)
+    q_ab = OfflineWorldQuery(d_ab)
+    for res_m in (0.15, 0.20, 0.35):
+        p = query_path_3d(q_ab.spec, q_ab.manifest, (3.04, 3.06), (4.5, 1.5), floor_index=0, resolution_m=res_m)
+        assert p["min_required_tier"] == "blocked", (res_m, p)
+
+    for mode in ("blocked", "short"):
+        sp_b, _ = plan_causal_disaster(
+            _spec([_room("A", POLY_A), _room("B", POLY_B)]),
+            [DisasterEventSpec(event_id="ev_wb", kind="wall_breach", target_room_id="A", seed=7)],
+        )
+        sp_b.props = []
+        if mode == "blocked":
+            sp_b.props = [
+                PropSpec(
+                    prop_id="block",
+                    category="crate",
+                    room_id="A",
+                    placement="explicit",
+                    pose_xyz_yaw=(3.28, 2.72, 0.0, 0.7854),
+                    attributes={"procedural": True, "size_xyz": [2.35, 0.55, 2.3]},
+                )
+            ]
+        else:
+            for r in sp_b.structure.rooms:
+                for b in r.attributes.get("breach_couplings", []):
+                    b.update(top_z=0.45, area_m2=0.495)
+                for g in r.attributes.get("damage", {}).get("wall_gaps", []):
+                    g["z1"] = 0.45
+        d_m = tmp_path / f"n07_{mode}"
+        compile_indoor_world(sp_b, AssetRegistry([]), d_m)
+        qm = OfflineWorldQuery(d_m)
+        assert query_path_3d(qm.spec, qm.manifest, (4.5, 1.5), (1.5, 4.5))["min_required_tier"] == "blocked"
+        ev = EvacuationEngine(qm.spec, allow_breach_pass=True)
+        assert not ev._adj.get("A") and ev.blocked_breach_reasons
+
+
+def test_recheck_f02_f03_f04_f07_v02_water_friction_buoyancy_and_snapshot(tmp_path: Path) -> None:
+    """F02 recheck: Duplicate puddles deduplicate to union area; dry & cutout-contained puddles report 0 m².
+    F03 recheck: Real flood_water operator clips wet-slip USD collider and wheel flags on tri/L/cutout rooms.
+    F04 recheck: step_physx_buoyancy applies zero upward impulse inside a dry floor cutout.
+    F07 recheck: SpatialFieldSpec rejects partial bounds_xyz overflow.
+    V02 recheck: WorldEnv.snapshot() records true geometric door_measured_angles_deg=0.0 on unstepped USD stage.
+    """
+    # F02: duplicate / dry / hole
+    for mode, expected_area in (("duplicate", 4.0), ("dry", 0.0), ("hole", 0.0)):
+        fields = [
+            SpatialFieldSpec(
+                field_id=f"p{i}",
+                channel="flood_water",
+                floor_index=0,
+                host_unit_id="A",
+                bounds_xyz=((1.0, 1.0, 0.0), (3.0, 3.0, 0.2)),
+                polygon_xy=[(1.0, 1.0), (3.0, 1.0), (3.0, 3.0), (1.0, 3.0)],
+                params={"water_depth_m": 0.0 if mode == "dry" else 0.1},
+            )
+            for i in range(2 if mode == "duplicate" else 1)
+        ]
+        sp_f2 = _spec(
+            [_room("A", POLY_C, attributes={"floor_cutouts": [((1.0, 1.0), (3.0, 3.0))]} if mode == "hole" else {})],
+            disturbances={"spatial_fields": fields},
+        )
+        assert abs(_room_field_summary(sp_f2)["A"]["wet_area_m2"] - expected_area) <= 1e-6, mode
+
+    # F03: Real flood_water operator on tri / L / cutout
+    for mode, base_sp, dry_xy in (
+        ("tri", _spec([_room("A", POLY_A), _room("B", POLY_B)]), (1.0, 4.0)),
+        ("L", _spec([_room("A", POLY_NARROW_L)]), (3.0, 3.0)),
+        ("cut", _spec([_room("A", POLY_C, attributes={"floor_cutouts": [((0.6, 3.6), (1.4, 4.4))]})]), (1.0, 4.0)),
+    ):
+        sp_w, _ = plan_causal_disaster(
+            base_sp,
+            [DisasterEventSpec(event_id="wet", kind="flood_water", target_room_id="A", seed=11)],
+        )
+        eng_w = SpatialFieldEngine(sp_w)
+        d_w = tmp_path / f"f03_{mode}"
+        compile_indoor_world(sp_w, AssetRegistry([]), d_w)
+        st_w = Usd.Stage.Open(str(d_w / "world.usda"))
+        slip_meshes = [p for p in st_w.Traverse() if "PhysicsOverrides/" in str(p.GetPath()) and p.IsA(UsdGeom.Mesh)]
+        assert any(_ray_hits_mesh(p, (4.0, 1.0, 1.0), (4.0, 1.0, -1.0)) for p in slip_meshes), mode
+        assert not any(_ray_hits_mesh(p, (dry_xy[0], dry_xy[1], 1.0), (dry_xy[0], dry_xy[1], -1.0)) for p in slip_meshes), mode
+        for flags in evaluate_wheel_friction_patches([(4.0, 1.0, 0.081), (dry_xy[0], dry_xy[1], 0.081)], sp_w, spatial_fields=eng_w):
+            assert flags.tolist() == [True, False], mode
+
+    # F04: step_physx_buoyancy respects floor cutout
+    sp_buoy = _spec(
+        [_room("A", POLY_C, attributes={"floor_cutouts": [((1.0, 1.0), (3.0, 3.0))]})],
+        props=[
+            PropSpec(
+                prop_id="crate",
+                category="crate",
+                room_id="A",
+                placement="explicit",
+                pose_xyz_yaw=(4.0, 2.0, 0.0, 0.0),
+                physics_mode="dynamic_pushable",
+                mass_kg=1.0,
+                attributes={"procedural": True, "size_xyz": [0.4, 0.4, 0.4]},
+            )
+        ],
+    )
+    d_b = tmp_path / "f04_buoy"
+    compile_indoor_world(sp_buoy, AssetRegistry([]), d_b)
+    st_b = Usd.Stage.Open(str(d_b / "world.usda"))
+    crate_p = st_b.GetPrimAtPath("/World/Props/crate")
+    fh = FloodHydroEngine(sp_buoy)
+    fh.states["A"].depth_m = 0.25
+    for cx, expect_up in ((4.0, True), (2.0, False)):
+        UsdGeom.Xformable(crate_p).GetOrderedXformOps()[0].Set(Gf.Vec3d(cx, 2.0, 0.2))
+        vel = UsdPhysics.RigidBodyAPI(crate_p).CreateVelocityAttr()
+        vel.Set(Gf.Vec3f(0.0, 0.0, 0.0))
+        fh.step_physx_buoyancy(st_b, 1.0 / 60.0)
+        assert (float(vel.Get()[2]) > 0.0) is expect_up
+
+    # F07: Partial bounds_xyz overflow rejected
+    with pytest.raises(ValueError, match="outside|bounds"):
+        SpatialFieldSpec(
+            field_id="partial_oob",
+            channel="flood_water",
+            host_unit_id="A",
+            floor_index=0,
+            bounds_xyz=((0.0, 0.0, 0.0), (2.0, 2.0, 0.2)),
+            polygon_xy=[(1.0, 1.0), (5.0, 1.0), (5.0, 4.0), (1.0, 4.0)],
+            params={"water_depth_m": 0.15},
+        )
+
+    # V02: WorldEnv.snapshot() records geometric 0 deg on unstepped stage
+    sp_v2 = _spec(
+        [_room("A", POLY_A), _room("B", POLY_B)],
+        openings=[OpeningSpec(opening_id="d", connects=("A", "B"), center_xy=(3.0, 3.0), width_m=1.1, door_mode="closed_pushable")],
+    )
+    d_v2 = tmp_path / "v02_snap"
+    compile_indoor_world(sp_v2, AssetRegistry([]), d_v2)
+    env = WorldEnv(d_v2)
+    env.load(stage_only=True)
+    try:
+        env.reset()
+        assert env.engine.behaviors.set_door_angle_usd(env.stage, "d", 60.0)
+        snap = env.snapshot()
+        assert snap.events["door_measured_angles_deg"]["d"] == pytest.approx(0.0, abs=0.01)
+        assert snap.events["door_states"]["d"]["target_deg"] == pytest.approx(60.0, abs=0.5)
+    finally:
+        env.close()

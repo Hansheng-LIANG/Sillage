@@ -95,7 +95,7 @@ def _build_physics_overrides_layer(
             if rm_ev is not None:
                 rm_poly = _room_outline(rm_ev)
                 cuts_ev = [rect_to_polygon(c) for c in room_floor_cutouts(spec, rm_ev)]
-                if not is_axis_aligned(rm_poly) or cuts_ev:
+                if not is_axis_aligned(rm_poly) or len(rm_poly) > 4 or cuts_ev:
                     # Clip wet-slip collider strictly to `(room_poly ∩ bounds_xy) \ cutouts` so it NEVER bleeds across oblique walls (F03)!
                     patch_rect = rect_to_polygon(((min(x0, x1), min(y0, y1)), (max(x0, x1), max(y0, y1))))
                     traps_fp = polygon_boolean_trapezoids([rm_poly, patch_rect], cuts_ev, require_all_include=True)

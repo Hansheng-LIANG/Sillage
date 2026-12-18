@@ -550,7 +550,9 @@ def test_r5_03_04_tower_stairwell_spawns_supported_doors_lighting_and_audit(tmp_
     assert abs(env6.query.door_angle(door_id) - 60.0) < 1e-3
 
     snap6 = env6.snapshot()
-    assert abs(snap6.events["door_measured_angles_deg"].get(door_id, 0.0) - 60.0) < 1e-3
+    # Unstepped CPU stage: geometric measured angle stays 0° while target_deg records 60° (V02)
+    assert abs(snap6.events["door_measured_angles_deg"].get(door_id, 0.0) - 0.0) < 1e-3
+    assert abs(float(snap6.events["door_states"][door_id]["target_deg"]) - 60.0) < 1e-3
     snap6_file = tmp_path / "tower6_snap.json"
     snap6.save(snap6_file)
 

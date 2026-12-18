@@ -178,7 +178,12 @@ class WorldState:
             elevators=deepcopy(env.engine.elevators.snapshot()),
             behaviors=deepcopy(env.engine.behaviors.snapshot()),
             door_measured_angles_deg=deepcopy(
-                env.engine.behaviors.measure_door_angles_usd(env.stage, world_root=world_root_path(env))
+                env.engine.behaviors.measure_door_angles_usd(
+                    env.stage, world_root=world_root_path(env), allow_drive_target_fallback=False
+                )
+            ),
+            door_states=deepcopy(
+                env.engine.behaviors.measure_door_states_usd(env.stage, world_root=world_root_path(env))
             ),
             spatial_fields=deepcopy(env.engine.spatial_fields.snapshot()),
             lighting_overrides=deepcopy(env.engine.lighting.overrides),
@@ -336,6 +341,7 @@ class WorldState:
             "lens_occlusions",
             "actor_telemetry",
             "door_measured_angles_deg",
+            "door_states",
         }
         for key, value in self.events.items():
             if key in skip_keys:

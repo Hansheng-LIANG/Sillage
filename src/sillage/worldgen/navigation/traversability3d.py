@@ -666,17 +666,115 @@ def query_path_3d(
     blockers = g["cell_blockers"]
     rooms_by_id = g["rooms_by_id"]
 
-    # Reject out-of-building / out-of-floor start or goal strictly (NEVER silently clamp inside, N02!)
-    def _point_on_floor(pt: tuple[float, float]) -> bool:
-        px, py = float(pt[0]), float(pt[1])
-        if not (ox <= px < ox + nx * res and oy <= py < oy + ny * res):
-            return False
-        for rm in rooms_by_id.values():
-            if contains(outline(rm), px, py) and not point_in_floor_cutout(spec, rm, px, py, margin_m=0.0):
+    # Validate continuous endpoints strictly: room membership, cutout margin & solid wall clearance (N02!)
+    from sillage.specs.structure import (
+        edges as _poly_edges,
+        point_to_segment_distance as _pt_seg_dist,
+    )
+    from sillage.worldgen.compiler.geometry import WALL_THICKNESS, effective_door_angle_deg, opening_wall_yaw
+
+    wall_req_clear = WALL_THICKNESS * 0.5 + float(robot_radius_m) - 1e-4
+
+    def _in_passable_aperture_on_wall(rm: RoomSpec, px: float, py: float) -> bool:
+        min_w = max(0.35, 2.0 * float(robot_radius_m))
+        for op in spec.structure.openings:
+            if rm.room_id not in op.connects or "exterior" in op.connects:
+                continue
+            if float(op.width_m) < min_w - 1e-4:
+                continue
+            ang = abs(effective_door_angle_deg(op))
+            if op.door_mode == "closed_pushable" and ang < 20.0 and not allow_push_doors:
+                continue
+            if op.door_mode == "ajar" and ang < 20.0:
+                continue
+            wyaw = opening_wall_yaw(rm, op.center_xy)
+            tx, ty = math.cos(wyaw), math.sin(wyaw)
+            nx_w, ny_w = -ty, tx
+            ox_c, oy_c = float(op.center_xy[0]), float(op.center_xy[1])
+            perp = abs((px - ox_c) * nx_w + (py - oy_c) * ny_w)
+            along = abs((px - ox_c) * tx + (py - oy_c) * ty)
+            if perp <= wall_req_clear + 0.08 and along <= max(0.02, float(op.width_m) * 0.5 - float(robot_radius_m) + 0.04):
                 return True
+        dmg = rm.attributes.get("damage", {}) or {}
+        gaps = list(dmg.get("wall_gaps", []) or [])
+        if dmg.get("wall_gap"):
+            gaps.append(dmg["wall_gap"])
+        for g_item in gaps:
+            if isinstance(g_item, dict) and g_item.get("p0") and g_item.get("p1"):
+                gz0, gz1 = float(g_item.get("z0", 0.0)), float(g_item.get("z1", 0.0))
+                if gz0 - rm.elevation_z > 0.45 or gz1 - rm.elevation_z < 1.1:
+                    continue
+                gx0, gy0 = float(g_item["p0"][0]), float(g_item["p0"][1])
+                gx1, gy1 = float(g_item["p1"][0]), float(g_item["p1"][1])
+                glen = math.hypot(gx1 - gx0, gy1 - gy0)
+                if glen < min_w - 1e-4:
+                    continue
+                tx, ty = (gx1 - gx0) / glen, (gy1 - gy0) / glen
+                nx_w, ny_w = -ty, tx
+                perp = abs((px - gx0) * nx_w + (py - gy0) * ny_w)
+                along = (px - gx0) * tx + (py - gy0) * ty
+                pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                if perp <= wall_req_clear + 0.08 and pad_r <= along <= glen - pad_r:
+                    return True
+            elif isinstance(g_item, (list, tuple)) and len(g_item) == 6:
+                wk, wf, ga, gb, gz0, gz1 = g_item
+                glen = abs(float(gb) - float(ga))
+                if glen < min_w - 1e-4 or float(gz0) - rm.elevation_z > 0.45 or float(gz1) - rm.elevation_z < 1.1:
+                    continue
+                lo_g, hi_g = min(float(ga), float(gb)), max(float(ga), float(gb))
+                perp = abs(py - float(wf)) if wk == 0 else abs(px - float(wf))
+                along = px if wk == 0 else py
+                pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                if perp <= wall_req_clear + 0.08 and lo_g + pad_r <= along <= hi_g - pad_r:
+                    return True
         return False
 
-    if not (_point_on_floor(start_xy) and _point_on_floor(goal_xy)):
+    def _resolve_endpoint(pt: tuple[float, float]) -> tuple[str, tuple[int, int]] | None:
+        px, py = float(pt[0]), float(pt[1])
+        if not (ox <= px < ox + nx * res and oy <= py < oy + ny * res):
+            return None
+        owner_rm: RoomSpec | None = None
+        for rm in rooms_by_id.values():
+            rm_poly = outline(rm)
+            if contains(rm_poly, px, py) and not point_in_floor_cutout(spec, rm, px, py, margin_m=float(robot_radius_m)):
+                owner_rm = rm
+                break
+        if owner_rm is None:
+            return None
+        rm_poly = outline(owner_rm)
+        for ea, eb in _poly_edges(rm_poly):
+            if _pt_seg_dist(px, py, ea, eb) < wall_req_clear:
+                if not _in_passable_aperture_on_wall(owner_rm, px, py):
+                    return None
+        ix0 = max(0, min(nx - 1, int((px - ox) / res)))
+        iy0 = max(0, min(ny - 1, int((py - oy) / res)))
+        if crooms[iy0][ix0] == owner_rm.room_id:
+            return owner_rm.room_id, (ix0, iy0)
+        # Never map an endpoint across a solid wall into another room! Pick nearest in-room cell instead (N02).
+        best_cell: tuple[int, int] | None = None
+        best_d2 = float("inf")
+        for dy_s in range(-2, 3):
+            for dx_s in range(-2, 3):
+                jx, jy = ix0 + dx_s, iy0 + dy_s
+                if not (0 <= jx < nx and 0 <= jy < ny):
+                    continue
+                if crooms[jy][jx] != owner_rm.room_id:
+                    continue
+                cx_j = ox + (jx + 0.5) * res
+                cy_j = oy + (jy + 0.5) * res
+                if not contains(rm_poly, 0.5 * (px + cx_j), 0.5 * (py + cy_j)):
+                    continue
+                d2 = (cx_j - px) ** 2 + (cy_j - py) ** 2
+                if d2 < best_d2:
+                    best_d2 = d2
+                    best_cell = (jx, jy)
+        if best_cell is None:
+            return None
+        return owner_rm.room_id, best_cell
+
+    ep_start = _resolve_endpoint(start_xy)
+    ep_goal = _resolve_endpoint(goal_xy)
+    if ep_start is None or ep_goal is None:
         return {
             "floor_index": floor_index,
             "start_xy": [round(float(start_xy[0]), 3), round(float(start_xy[1]), 3)],
@@ -688,17 +786,15 @@ def query_path_3d(
             "path_waypoints": 0,
             "encountered_obstacles": [],
             "tier_counts": dict(g["tier_counts"]),
-            "reason": "endpoint_outside_floor",
+            "reason": "endpoint_outside_floor_or_wall_blocked",
         }
 
-    def _to_idx(pt: tuple[float, float]) -> tuple[int, int]:
-        ix = max(0, min(nx - 1, int((pt[0] - ox) / res)))
-        iy = max(0, min(ny - 1, int((pt[1] - oy) / res)))
-        return (ix, iy)
+    s_idx = ep_start[1]
+    t_idx = ep_goal[1]
 
     def _run_dijkstra(allowed: set[str]) -> tuple[bool, float, list[tuple[int, int]]]:
-        s = _to_idx(start_xy)
-        t = _to_idx(goal_xy)
+        s = s_idx
+        t = t_idx
         if cells[s[1]][s[0]] not in allowed or cells[t[1]][t[0]] not in allowed:
             return False, float("inf"), []
         can_push_door = allow_push_doors and ("pushable_block" in allowed)
@@ -797,7 +893,7 @@ def query_path_3d(
 
     # When completely blocked, also record blockers at start/goal cells for diagnostics
     if req_tier == "blocked":
-        for endpoint in (_to_idx(start_xy), _to_idx(goal_xy)):
+        for endpoint in (s_idx, t_idx):
             for oid in blockers.get(endpoint, []):
                 if oid not in seen_objs:
                     seen_objs.add(oid)

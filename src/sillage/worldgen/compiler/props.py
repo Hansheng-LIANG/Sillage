@@ -36,8 +36,9 @@ def _compute_prop_pose(
     rng: random.Random,
     placed_xy: list[tuple[float, float, float]],
     keepout_xy: list[tuple[float, float, float]],
+    room_cutouts: list[tuple[tuple[float, float], tuple[float, float]]] | None = None,
 ) -> tuple[float, float, float, float]:
-    """Deterministic collision- and doorway-clearance-aware placement inside room."""
+    """Deterministic collision-, doorway- and cutout-aware placement inside arbitrary room polygons."""
     (x0, y0), (x1, y1) = room.bounds_xy
     sx, sy, _ = size_xyz
     rad = max(sx, sy) * 0.5 + 0.14
@@ -53,7 +54,11 @@ def _compute_prop_pose(
         is_axis_aligned as _is_aa,
         merged_room_wall_intervals as _merged_walls,
         point_min_distance_to_boundary as _min_dist_bdy,
+        polygon_boolean_area as _poly_bool_area,
+        polygon_boolean_trapezoids as _poly_traps,
+        polygon_intersection_area as _poly_isect_area,
         polygon_safe_interior_point as _safe_interior,
+        rect_to_polygon as _rect_to_poly,
     )
     from .geometry import outline as _room_outline
 
@@ -61,32 +66,50 @@ def _compute_prop_pose(
     rm_edges = _poly_edges(rm_poly)
     wall_clear_m = WALL_THICKNESS * 0.5 + 0.04
 
+    cuts_list: list[tuple[tuple[float, float], tuple[float, float]]] = list(room_cutouts or [])
+    if not cuts_list:
+        for entry in room.attributes.get("floor_cutouts", []) or []:
+            raw_c = entry.get("bounds_xy") if isinstance(entry, dict) else entry
+            if isinstance(raw_c, (list, tuple)) and len(raw_c) == 2:
+                cx0, cy0 = float(raw_c[0][0]), float(raw_c[0][1])
+                cx1, cy1 = float(raw_c[1][0]), float(raw_c[1][1])
+                cuts_list.append(((min(cx0, cx1), min(cy0, cy1)), (max(cx0, cx1), max(cy0, cy1))))
+        fh = (room.attributes.get("damage") or {}).get("floor_hole")
+        if isinstance(fh, (list, tuple)) and len(fh) == 2:
+            cx0, cy0 = float(fh[0][0]), float(fh[0][1])
+            cx1, cy1 = float(fh[1][0]), float(fh[1][1])
+            cuts_list.append(((min(cx0, cx1), min(cy0, cy1)), (max(cx0, cx1), max(cy0, cy1))))
+    cut_polys = [_rect_to_poly(c) for c in cuts_list]
+
     def _footprint_fits(px: float, py: float, yaw_r: float) -> bool:
         if not _poly_contains(rm_poly, px, py):
             return False
         cy_r, sy_r = math.cos(yaw_r), math.sin(yaw_r)
         hx_f, hy_f = sx * 0.5, sy * 0.5
-        for lx in (-hx_f, 0.0, hx_f):
-            for ly in (-hy_f, 0.0, hy_f):
-                wx = px + lx * cy_r - ly * sy_r
-                wy = py + lx * sy_r + ly * cy_r
-                if not _poly_contains(rm_poly, wx, wy):
-                    return False
-                if _min_dist_bdy(wx, wy, rm_edges) < wall_clear_m - 1e-4:
-                    return False
-        # Also sample midpoints along long edges so narrow concave spikes cannot poke through
-        if sx > 0.6 or sy > 0.6:
-            for frac in (-0.5, 0.5):
-                for lx, ly in ((hx_f * frac, hy_f), (hx_f * frac, -hy_f), (hx_f, hy_f * frac), (-hx_f, hy_f * frac)):
-                    wx = px + lx * cy_r - ly * sy_r
-                    wy = py + lx * sy_r + ly * cy_r
-                    if not _poly_contains(rm_poly, wx, wy) or _min_dist_bdy(wx, wy, rm_edges) < wall_clear_m - 1e-4:
-                        return False
+        box_corners = [
+            (px + lx * cy_r - ly * sy_r, py + lx * sy_r + ly * cy_r)
+            for lx, ly in ((-hx_f, -hy_f), (hx_f, -hy_f), (hx_f, hy_f), (-hx_f, hy_f))
+        ]
+        for wx, wy in box_corners:
+            if not _poly_contains(rm_poly, wx, wy):
+                return False
+            if _min_dist_bdy(wx, wy, rm_edges) < wall_clear_m - 1e-4:
+                return False
+        # Check midpoints first (O(4*E) fast filter) before exact 2D Boolean containment
+        for i_c in range(4):
+            a_c, b_c = box_corners[i_c], box_corners[(i_c + 1) % 4]
+            mx_c, my_c = 0.5 * (a_c[0] + b_c[0]), 0.5 * (a_c[1] + b_c[1])
+            if _min_dist_bdy(mx_c, my_c, rm_edges) < wall_clear_m - 1e-4:
+                return False
+        # Exact 2D Boolean containment: catches concave notches & edge crossings with zero blind spots (P02)
+        if _poly_bool_area([box_corners], [rm_poly]) > 1e-6:
+            return False
+        for cp in cut_polys:
+            if _poly_isect_area(box_corners, cp) > 1e-6:
+                return False
         return True
 
     def _is_clear(px: float, py: float, yaw_r: float = 0.0, *, check_footprint: bool = False) -> bool:
-        if check_footprint and not _footprint_fits(px, py, yaw_r):
-            return False
         if any(
             math.hypot(px - ox, py - oy) < (rad + orad) for ox, oy, orad in placed_xy
         ):
@@ -95,17 +118,20 @@ def _compute_prop_pose(
             math.hypot(px - kx, py - ky) < (rad + krad) for kx, ky, krad in keepout_xy
         ):
             return False
+        if check_footprint and not _footprint_fits(px, py, yaw_r):
+            return False
         return True
 
-    is_oblique_room = room.polygon is not None and not _is_aa(rm_poly)
+    # Guard ALL oblique rooms, concave/non-rectangular orthogonal polygons (U, L, etc.), AND rooms with cutouts (P02)!
+    is_complex_room = bool(room.polygon is not None and (not _is_aa(rm_poly) or len(rm_poly) > 4)) or bool(cut_polys)
 
     if prop.placement == "blocking_corridor_partial" or room.room_type == "corridor":
-        if is_oblique_room:
+        if is_complex_room:
             cands_corr: list[tuple[float, float, float]] = []
             wall_pad = WALL_THICKNESS * 0.5 + 0.12
             for tx, ty, nx, ny, d_line, s0, s1 in _merged_walls(rm_poly):
                 elen = s1 - s0
-                if elen <= sx + 0.35:
+                if elen <= sx + 0.20:
                     continue
                 ox_l, oy_l = d_line * nx, d_line * ny
                 sm = 0.5 * (s0 + s1)
@@ -115,8 +141,12 @@ def _compute_prop_pose(
                     inx, iny = -inx, -iny
                 wall_yaw = math.atan2(ty, tx)
                 off_n = sy * 0.5 + wall_pad
-                for frac in (0.30, 0.42, 0.50, 0.58, 0.70):
-                    sc = s0 + elen * frac
+                lo_s = s0 + sx * 0.5 + wall_clear_m
+                hi_s = s1 - sx * 0.5 - wall_clear_m
+                if hi_s < lo_s:
+                    continue
+                for frac in (0.15, 0.30, 0.42, 0.50, 0.58, 0.70, 0.85):
+                    sc = lo_s + (hi_s - lo_s) * frac
                     px_c = ox_l + tx * sc + inx * off_n
                     py_c = oy_l + ty * sc + iny * off_n
                     if _footprint_fits(px_c, py_c, wall_yaw):
@@ -125,7 +155,7 @@ def _compute_prop_pose(
             for px_c, py_c, yaw_c in cands_corr:
                 if _is_clear(px_c, py_c, yaw_c):
                     return (px_c, py_c, z, yaw_c)
-            # Fall through to oblique interior sampling below if wall-hugging fails
+            # Fall through to complex-room interior sampling below if wall-hugging fails
         else:
             dx_span = x1 - x0
             dy_span = y1 - y0
@@ -140,16 +170,16 @@ def _compute_prop_pose(
                 px = max(x0 + 0.25, min(x1 - 0.25, px))
                 py = y0 + dy_span * rng.uniform(0.35, 0.68)
                 yaw = math.pi / 2.0 if px < (x0 + x1) * 0.5 else -math.pi / 2.0
-            if not room.polygon or _footprint_fits(px, py, yaw):
+            if _footprint_fits(px, py, yaw):
                 return (px, py, z, yaw)
 
     if prop.placement == "against_wall":
         wall_pad = WALL_THICKNESS * 0.5 + 0.10
         candidates: list[tuple[float, float, float]] = []
-        if is_oblique_room:
+        if is_complex_room:
             for tx, ty, nx, ny, d_line, s0, s1 in _merged_walls(rm_poly):
                 elen = s1 - s0
-                if elen <= sx + 0.25:
+                if elen <= sx + 0.20:
                     continue
                 ox_l, oy_l = d_line * nx, d_line * ny
                 sm = 0.5 * (s0 + s1)
@@ -160,11 +190,11 @@ def _compute_prop_pose(
                 # Local +X (sx) runs ALONG wall tangent; local +Y (sy) runs perpendicular to wall (P02)!
                 wall_yaw = math.atan2(ty, tx)
                 off_n = sy * 0.5 + wall_pad
-                lo_s = s0 + sx * 0.5 + 0.12
-                hi_s = s1 - sx * 0.5 - 0.12
+                lo_s = s0 + sx * 0.5 + wall_clear_m
+                hi_s = s1 - sx * 0.5 - wall_clear_m
                 if hi_s < lo_s:
                     continue
-                for frac in (0.15, 0.30, 0.50, 0.70, 0.85):
+                for frac in (0.10, 0.25, 0.40, 0.50, 0.60, 0.75, 0.90):
                     sc = lo_s + (hi_s - lo_s) * frac
                     px_c = ox_l + tx * sc + inx * off_n
                     py_c = oy_l + ty * sc + iny * off_n
@@ -192,28 +222,67 @@ def _compute_prop_pose(
             if (
                 (x0 + 0.15 <= px <= x1 - 0.15)
                 and (y0 + 0.15 <= py <= y1 - 0.15)
-                and _is_clear(px, py, yaw, check_footprint=is_oblique_room)
+                and _is_clear(px, py, yaw, check_footprint=is_complex_room)
             ):
                 return (px, py, z, yaw)
 
-    if is_oblique_room:
-        # Collect wall-aligned + evenly spaced orientations for oblique/triangular rooms
-        wall_yaws = [math.atan2(w[1], w[0]) for w in _merged_walls(rm_poly)]
+    if is_complex_room:
+        # Collect wall-aligned + evenly spaced orientations for oblique/concave/cutout rooms
+        wall_yaws = list(dict.fromkeys(round(math.atan2(w[1], w[0]), 5) for w in _merged_walls(rm_poly)))
         trial_yaws = wall_yaws + [k * math.pi / 8.0 for k in range(8)]
-        # Random rejection sampling strictly verifying rotated 4-corner footprint inside polygon
-        for _ in range(120):
+        # 1. Random rejection sampling strictly verifying exact rotated footprint inside (room \ cutouts)
+        for _ in range(160):
             px = rng.uniform(x0 + 0.15, max(x0 + 0.20, x1 - 0.15))
             py = rng.uniform(y0 + 0.15, max(y0 + 0.20, y1 - 0.15))
-            yaw = rng.choice(trial_yaws) if rng.random() < 0.65 else rng.uniform(-math.pi, math.pi)
+            yaw = rng.choice(trial_yaws) if rng.random() < 0.75 else rng.uniform(-math.pi, math.pi)
             if _is_clear(px, py, yaw, check_footprint=True):
                 return (px, py, z, yaw)
-        # Deterministic fallback around deepest interior point testing all wall orientations
-        deep_pt = _safe_interior(rm_poly, min_margin=min(sx, sy) * 0.5 + wall_clear_m) or _safe_interior(rm_poly)
+        # 2. Deterministic scan across valid floor trapezoids & wall-parallel corridors (handles narrow U/L/cutouts!)
+        traps_ok = _poly_traps([rm_poly], cut_polys)
+        det_cands: list[tuple[float, float, float]] = []
+        for xl, xr, yl0, yr0, yl1, yr1 in traps_ok:
+            for fx in (0.25, 0.50, 0.75):
+                gx = xl + (xr - xl) * fx
+                yb = yl0 + (yr0 - yl0) * fx
+                yt = yl1 + (yr1 - yl1) * fx
+                for fy in (0.25, 0.50, 0.75):
+                    gy = yb + (yt - yb) * fy
+                    for yaw in trial_yaws:
+                        if _is_clear(gx, gy, yaw, check_footprint=True):
+                            det_cands.append((gx, gy, yaw))
+        if det_cands:
+            px_d, py_d, yaw_d = rng.choice(det_cands)
+            return (px_d, py_d, z, yaw_d)
+        # 3. Deterministic wall-parallel interior offsets (catches long props in narrow L/U arms)
+        for tx, ty, nx, ny, d_line, s0, s1 in _merged_walls(rm_poly):
+            elen = s1 - s0
+            if elen <= sx + 0.16:
+                continue
+            ox_l, oy_l = d_line * nx, d_line * ny
+            sm = 0.5 * (s0 + s1)
+            mx, my = ox_l + tx * sm, oy_l + ty * sm
+            inx, iny = nx, ny
+            if not _poly_contains(rm_poly, mx + inx * 0.20, my + iny * 0.20):
+                inx, iny = -inx, -iny
+            wall_yaw = math.atan2(ty, tx)
+            lo_s = s0 + sx * 0.5 + wall_clear_m
+            hi_s = s1 - sx * 0.5 - wall_clear_m
+            if hi_s < lo_s:
+                continue
+            for off_extra in (0.04, 0.18, 0.36):
+                off_n = sy * 0.5 + wall_clear_m + off_extra
+                for frac in (0.15, 0.35, 0.50, 0.65, 0.85):
+                    sc = lo_s + (hi_s - lo_s) * frac
+                    px_c = ox_l + tx * sc + inx * off_n
+                    py_c = oy_l + ty * sc + iny * off_n
+                    if _is_clear(px_c, py_c, wall_yaw, check_footprint=True):
+                        return (px_c, py_c, z, wall_yaw)
+        # 4. Deterministic fallback around deepest interior point testing all wall orientations
+        deep_pt = _safe_interior(rm_poly, holes=cut_polys, min_margin=min(sx, sy) * 0.5 + wall_clear_m) or _safe_interior(rm_poly, holes=cut_polys)
         if deep_pt is not None:
             for yaw in trial_yaws:
                 if _is_clear(deep_pt[0], deep_pt[1], yaw, check_footprint=True):
                     return (deep_pt[0], deep_pt[1], z, yaw)
-            # Dense local grid around deep interior point
             for r_step in (0.25, 0.50, 0.85, 1.25):
                 for a_idx in range(12):
                     ang = a_idx * math.pi / 6.0
@@ -223,7 +292,7 @@ def _compute_prop_pose(
                         if _is_clear(gx, gy, yaw, check_footprint=True):
                             return (gx, gy, z, yaw)
         raise ValueError(
-            f"Unplaceable prop {prop.prop_id} ({sx:.2f}x{sy:.2f}m, mode={prop.placement}) in oblique room {room.room_id}"
+            f"Unplaceable prop {prop.prop_id} ({sx:.2f}x{sy:.2f}m, mode={prop.placement}) in room {room.room_id}"
         )
 
     margin_x = min((x1 - x0) * 0.35, sx * 0.5 + 0.40)
@@ -562,8 +631,10 @@ def _build_props_layer(
                 py = p_y + ox_local * s_y + oy_local * c_y
                 pz = upper[2]
             else:
+                from sillage.worldgen.navigation.traversability3d import room_floor_cutouts as _rm_cuts
+
                 px, py, pz, yaw = _compute_prop_pose(
-                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy
+                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy, room_cutouts=_rm_cuts(spec, room)
                 )
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
@@ -782,8 +853,10 @@ def _build_props_layer(
                 sx = max(min_dim, raw_sx * fit_scale)
                 sy = max(min_dim, raw_sy * fit_scale)
                 sz = max(min_dim, raw_sz * fit_scale)
+                from sillage.worldgen.navigation.traversability3d import room_floor_cutouts as _rm_cuts
+
                 px, py, pz, yaw = _compute_prop_pose(
-                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy
+                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy, room_cutouts=_rm_cuts(spec, room)
                 )
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if sup_key and str(sup_key) in compiled_support_z:

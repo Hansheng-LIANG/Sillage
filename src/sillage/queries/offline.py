@@ -907,20 +907,30 @@ def diff_lifecycle(
 
 
 def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
-    """Extract per-room discrete & continuous physical field summaries (including cross-room puddles, F02)."""
-    from sillage.specs.structure import polygon_area, polygon_intersection_area
+    """Extract per-room discrete & continuous physical field summaries (exact wet-area union & cutouts, F02)."""
+    from sillage.specs.structure import (
+        polygon_boolean_area,
+        rect_to_polygon,
+    )
+    from sillage.worldgen.navigation.traversability3d import room_floor_cutouts
 
     out: dict[str, dict[str, Any]] = {}
     smoke_by_room: dict[str, float] = {}
     water_by_room: dict[str, float] = {}
-    wet_area_by_room: dict[str, float] = {}
+    wet_polys_by_room: dict[str, list[list[tuple[float, float]]]] = {r.room_id: [] for r in spec.structure.rooms}
     fric_by_room: dict[str, float] = {}
     room_polys = {r.room_id: outline(r) for r in spec.structure.rooms}
-    room_areas = {r.room_id: max(1e-6, polygon_area(poly)) for r, poly in ((r, room_polys[r.room_id]) for r in spec.structure.rooms)}
+    room_cuts = {r.room_id: [rect_to_polygon(c) for c in room_floor_cutouts(spec, r)] for r in spec.structure.rooms}
+    room_areas = {
+        r.room_id: max(1e-6, polygon_boolean_area([room_polys[r.room_id]], room_cuts[r.room_id]))
+        for r in spec.structure.rooms
+    }
 
     for f in spec.disturbances.spatial_fields:
         if f.channel == "flood_water":
             d_m = float(f.params.get("water_depth_m", 0.0))
+            if d_m <= 0.004:
+                continue
             fr_d = float(f.params.get("friction_dynamic", 0.6))
             puddle_poly = f.polygon_xy or (f.params.get("polygon_xy") if f.params.get("freeform_puddle") else None)
             if puddle_poly and len(puddle_poly) >= 3:
@@ -928,15 +938,18 @@ def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
                 for r in spec.structure.rooms:
                     if r.floor_index != f.floor_index:
                         continue
-                    ov = polygon_intersection_area(pts_p, room_polys[r.room_id])
-                    if ov > 1e-4:
+                    ov_net = polygon_boolean_area(
+                        [pts_p, room_polys[r.room_id]],
+                        room_cuts[r.room_id],
+                        require_all_include=True,
+                    )
+                    if ov_net > 1e-4:
                         water_by_room[r.room_id] = max(water_by_room.get(r.room_id, 0.0), d_m)
-                        wet_area_by_room[r.room_id] = min(room_areas[r.room_id], wet_area_by_room.get(r.room_id, 0.0) + ov)
+                        wet_polys_by_room[r.room_id].append(pts_p)
                         fric_by_room[r.room_id] = min(fric_by_room.get(r.room_id, 1.0), fr_d)
-            else:
+            elif f.host_unit_id in room_polys:
                 water_by_room[f.host_unit_id] = max(water_by_room.get(f.host_unit_id, 0.0), d_m)
-                if d_m > 0.004 and f.host_unit_id in room_areas:
-                    wet_area_by_room[f.host_unit_id] = room_areas[f.host_unit_id]
+                wet_polys_by_room[f.host_unit_id].append(room_polys[f.host_unit_id])
                 fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), fr_d)
         elif f.channel == "surface_friction":
             fric_by_room[f.host_unit_id] = min(fric_by_room.get(f.host_unit_id, 1.0), float(f.params.get("friction_dynamic", 0.6)))
@@ -954,8 +967,18 @@ def _room_field_summary(spec: WorldSpec) -> dict[str, dict[str, Any]]:
     flicker_set = set(spec.disturbances.lighting.flicker_rooms)
     for r in spec.structure.rooms:
         rid = r.room_id
-        wd = round(max(water_by_room.get(rid, 0.0), float(r.attributes.get("water_depth_m", 0.0))), 4)
-        wa = round(wet_area_by_room.get(rid, room_areas[rid] if wd > 0.004 else 0.0), 4)
+        attr_wd = float(r.attributes.get("water_depth_m", 0.0))
+        w_polys = list(wet_polys_by_room.get(rid, []))
+        if attr_wd > 0.004 and not w_polys:
+            w_polys.append(room_polys[rid])
+        if w_polys:
+            # Exact union area clipped to (room_poly \ cutouts): Area(R\C) - Area(R\(C ∪ W)) (F02)
+            dry_rem = polygon_boolean_area([room_polys[rid]], room_cuts[rid] + w_polys)
+            wa_exact = max(0.0, room_areas[rid] - dry_rem)
+        else:
+            wa_exact = 0.0
+        wa = round(wa_exact, 4)
+        wd = round(max(water_by_room.get(rid, 0.0), attr_wd), 4) if wa > 1e-4 else 0.0
         out[rid] = {
             "floor_index": r.floor_index,
             "light_factor": round(float(r.attributes.get("l2_light_factor", 1.0)), 4),

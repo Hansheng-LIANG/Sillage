@@ -655,7 +655,10 @@ class FloodHydroEngine:
                     pos = (0.5 * (bmin[0] + bmax[0]), 0.5 * (bmin[1] + bmax[1]), float(bmin[2]))
                     bottom_z = float(bmin[2])
                 wading = self.sample_wading_state(float(pos[0]), float(pos[1]), bottom_z)
-                rid_live = wading["room_id"] or pspec.room_id
+                rid_live = wading.get("room_id")
+                live_depth = float(wading.get("water_depth_m", 0.0))
+                if not rid_live or live_depth <= 0.03:
+                    continue
                 st = self.states.get(rid_live)
                 if st is None or st.depth_m <= 0.03:
                     continue

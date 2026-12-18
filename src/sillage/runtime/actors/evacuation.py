@@ -72,11 +72,13 @@ class EvacuationEngine:
         allow_breach_pass: bool = True,
         min_breach_width_m: float = 0.80,
         max_breach_sill_m: float = 0.35,
+        min_breach_clear_height_m: float = 0.90,
     ) -> None:
         self.spec = spec
         self.allow_breach_pass = bool(allow_breach_pass)
         self.min_breach_width_m = float(min_breach_width_m)
         self.max_breach_sill_m = float(max_breach_sill_m)
+        self.min_breach_clear_height_m = float(min_breach_clear_height_m)
         self.blocked_breach_reasons: dict[str, str] = {}
         self.rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
         self._adj: dict[str, list[tuple[str, float]]] = {r.room_id: [] for r in spec.structure.rooms}
@@ -126,28 +128,116 @@ class EvacuationEngine:
                 self._adj[a].append((b, d))
                 self._adj[b].append((a, d))
 
-        # Horizontal causal wall breaches (explicit passability contract, N07)
+        # Horizontal causal wall breaches (width, sill, clear height & physical prop occlusion checks, N07)
+        def _breach_blocking_props(
+            p0_xy: tuple[float, float],
+            p1_xy: tuple[float, float],
+            floor_idx: int,
+            z_lo: float,
+            z_hi: float,
+        ) -> list[str]:
+            dx_b, dy_b = p1_xy[0] - p0_xy[0], p1_xy[1] - p0_xy[1]
+            blen = math.hypot(dx_b, dy_b)
+            if blen < 1e-4:
+                return []
+            tx_b, ty_b = dx_b / blen, dy_b / blen
+            nx_b, ny_b = -ty_b, tx_b
+            # Collect solid non-visual props on this floor whose Z spans inside the breach opening
+            cand_props: list[tuple[str, float, float, float, float, float, float]] = []
+            for pr in spec.props:
+                if pr.pose_xyz_yaw is None or pr.attributes.get("visual_only"):
+                    continue
+                rm_p = self.rooms_by_id.get(pr.room_id)
+                if rm_p is not None and rm_p.floor_index != floor_idx:
+                    continue
+                px_p, py_p, pz_p, yaw_p = [float(v) for v in pr.pose_xyz_yaw]
+                sz_p = pr.attributes.get("size_xyz")
+                if not sz_p or len(sz_p) != 3:
+                    continue
+                sx_p, sy_p, sz_h = float(sz_p[0]), float(sz_p[1]), float(sz_p[2])
+                # Small pushable/step-overable rubble chunks do not seal a wide breach for evacuees
+                if pr.physics_mode == "dynamic_pushable" and sz_h < 0.45 and max(sx_p, sy_p) < 0.65:
+                    continue
+                p_z0 = pz_p - sz_h * 0.5 if pr.attributes.get("exact_center_z") else pz_p
+                p_z1 = p_z0 + sz_h
+                # Only props tall enough to obstruct the opening passage count as blockers
+                if p_z1 <= z_lo + 0.35 or p_z0 >= z_hi - 0.15:
+                    continue
+                cand_props.append((pr.prop_id, px_p, py_p, math.cos(yaw_p), math.sin(yaw_p), sx_p * 0.5, sy_p * 0.5))
+            if not cand_props:
+                return []
+            n_lat = max(9, int(math.ceil(blen / 0.12)) + 1)
+            step_lat = blen / float(n_lat - 1)
+            max_clear_run = 0
+            cur_clear_run = 0
+            hit_ids: set[str] = set()
+            for i_l in range(n_lat):
+                s_l = i_l * step_lat
+                bx = p0_xy[0] + tx_b * s_l
+                by = p0_xy[1] + ty_b * s_l
+                station_blocked = False
+                for dn in (-0.42, -0.21, 0.0, 0.21, 0.42):
+                    qx = bx + nx_b * dn
+                    qy = by + ny_b * dn
+                    for pid_p, px_p, py_p, cy_p, sy_p, hx_p, hy_p in cand_props:
+                        rx_l = (qx - px_p) * cy_p + (qy - py_p) * sy_p
+                        ry_l = -(qx - px_p) * sy_p + (qy - py_p) * cy_p
+                        if abs(rx_l) <= hx_p + 0.08 and abs(ry_l) <= hy_p + 0.08:
+                            station_blocked = True
+                            hit_ids.add(pid_p)
+                            break
+                    if station_blocked:
+                        break
+                if station_blocked:
+                    cur_clear_run = 0
+                else:
+                    cur_clear_run += 1
+                    if cur_clear_run > max_clear_run:
+                        max_clear_run = cur_clear_run
+            clear_width = max(0.0, (max_clear_run - 1) * step_lat) if max_clear_run >= 2 else 0.0
+            if clear_width < self.min_breach_width_m:
+                return sorted(hit_ids)
+            return []
+
         seen_breach_pairs: set[tuple[str, str]] = set()
         for r in spec.structure.rooms:
-            for bc in r.attributes.get("breach_couplings", []) or []:
+            for bi_idx, bc in enumerate(r.attributes.get("breach_couplings", []) or []):
                 nb = str(bc.get("to_room", ""))
                 if nb not in self._adj or nb == r.room_id:
                     continue
                 rb = self.rooms_by_id[nb]
                 if rb.floor_index != r.floor_index:
                     continue
-                bid = str(bc.get("breach_id") or f"breach_{r.room_id}_{nb}")
+                bid = str(bc.get("breach_id") or f"breach_{r.room_id}_{nb}_{bi_idx}")
                 if not self.allow_breach_pass:
                     self.blocked_breach_reasons[bid] = "breach_pass_disabled_by_policy"
                     continue
                 bw = float(bc.get("width_m", 1.2))
-                sill_rel = float(bc.get("sill_z", r.elevation_z + 0.15)) - float(r.elevation_z)
+                sill_z = float(bc.get("sill_z", r.elevation_z + 0.15))
+                top_z = float(bc.get("top_z", r.elevation_z + 2.0))
+                sill_rel = sill_z - float(r.elevation_z)
+                clear_h = top_z - max(float(r.elevation_z), sill_z)
                 if bw < self.min_breach_width_m:
                     self.blocked_breach_reasons[bid] = f"breach_too_narrow:{bw:.2f}m"
                     continue
                 if sill_rel > self.max_breach_sill_m:
                     self.blocked_breach_reasons[bid] = f"breach_sill_too_high:{sill_rel:.2f}m"
                     continue
+                if clear_h < self.min_breach_clear_height_m:
+                    self.blocked_breach_reasons[bid] = f"breach_clear_height_too_low:{clear_h:.2f}m"
+                    continue
+                p0_raw, p1_raw = bc.get("p0"), bc.get("p1")
+                if p0_raw and p1_raw:
+                    blockers_b = _breach_blocking_props(
+                        (float(p0_raw[0]), float(p0_raw[1])),
+                        (float(p1_raw[0]), float(p1_raw[1])),
+                        r.floor_index,
+                        max(float(r.elevation_z), sill_z),
+                        top_z,
+                    )
+                    if blockers_b:
+                        self.blocked_breach_reasons[bid] = f"breach_blocked_by_props:{','.join(blockers_b)}"
+                        continue
                 pair = (min(r.room_id, nb), max(r.room_id, nb))
                 if pair not in seen_breach_pairs:
                     seen_breach_pairs.add(pair)

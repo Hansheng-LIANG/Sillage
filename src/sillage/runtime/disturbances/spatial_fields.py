@@ -710,12 +710,16 @@ def evaluate_wheel_friction_patches(
                     return float(r.elevation_z)
         return float((ev.floor_index or 0) * 3.36)
 
+    from sillage.worldgen.navigation.traversability3d import point_in_floor_cutout
+
     patch = np.zeros(n_wheels, dtype=bool)
     for ev in spec.disturbances.physics_forces:
         if ev.kind == "friction_patch" and ev.bounds_xy:
             (a, b), (c, g) = ev.bounds_xy
             z_surf = _patch_z(ev)
-            patch |= (
+            rm_ev = rooms_by_id.get(str(ev.room_id or ""))
+            rm_poly = outline(rm_ev) if rm_ev is not None else None
+            box_mask = (
                 (pos_np[:, 0] >= a)
                 & (pos_np[:, 0] <= c)
                 & (pos_np[:, 1] >= b)
@@ -723,6 +727,13 @@ def evaluate_wheel_friction_patches(
                 & (wheel_bottom_z >= z_surf - 0.15)
                 & (wheel_bottom_z <= z_surf + 0.25)
             )
+            if rm_ev is not None and rm_poly is not None:
+                for wi in np.flatnonzero(box_mask):
+                    wx, wy = float(pos_np[wi, 0]), float(pos_np[wi, 1])
+                    if contains(rm_poly, wx, wy) and not point_in_floor_cutout(spec, rm_ev, wx, wy, margin_m=0.0):
+                        patch[wi] = True
+            else:
+                patch |= box_mask
 
     query_patch = patch.copy()
     if spatial_fields is not None:
@@ -730,7 +741,7 @@ def evaluate_wheel_friction_patches(
             if not sp.get("active", True):
                 continue
             b0, b1 = sp["bounds_xyz"]
-            query_patch |= (
+            box_mask = (
                 (pos_np[:, 0] >= float(b0[0]))
                 & (pos_np[:, 0] <= float(b1[0]))
                 & (pos_np[:, 1] >= float(b0[1]))
@@ -738,6 +749,21 @@ def evaluate_wheel_friction_patches(
                 & (wheel_bottom_z >= float(b0[2]) - 0.10)
                 & (wheel_bottom_z <= float(b1[2]) + 0.10)
             )
+            sp_poly = sp.get("polygon_xy")
+            sp_cuts = sp.get("floor_cutouts") or []
+            rm_sp = rooms_by_id.get(str(sp.get("room_id") or ""))
+            for wi in np.flatnonzero(box_mask):
+                wx, wy = float(pos_np[wi, 0]), float(pos_np[wi, 1])
+                if sp_poly and len(sp_poly) >= 3 and not contains([(float(p[0]), float(p[1])) for p in sp_poly], wx, wy):
+                    continue
+                if any(
+                    float(cu[0][0]) <= wx <= float(cu[1][0]) and float(cu[0][1]) <= wy <= float(cu[1][1])
+                    for cu in sp_cuts
+                ):
+                    continue
+                if rm_sp is not None and point_in_floor_cutout(spec, rm_sp, wx, wy, margin_m=0.0):
+                    continue
+                query_patch[wi] = True
     return patch, query_patch
 
 
