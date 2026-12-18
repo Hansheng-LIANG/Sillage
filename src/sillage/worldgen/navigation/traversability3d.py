@@ -484,6 +484,44 @@ def build_floor_traversability_grid(
         and any(r.room_id in op.connects for r in fl_rooms)
     ]
 
+    # Precompute torso-height solid wall rectangles on this floor (deducting doors, windows & passable breaches)
+    # so grid cells inside wall thickness + robot_radius cannot squeeze around thin panels through solid walls (N07).
+    from sillage.worldgen.compiler.geometry import WALL_THICKNESS, oriented_wall_segments
+
+    all_rooms_by_id = {r.room_id: r for r in spec.structure.rooms}
+    half_wt = WALL_THICKNESS * 0.5
+    torso_walls: list[tuple[float, float, float, float, float, float, float, float, float, float]] = []
+    for rid_w, p0_w, p1_w, wyaw_w, za_w, zb_w in oriented_wall_segments(spec.structure):
+        rm_w = all_rooms_by_id.get(rid_w)
+        if rm_w is not None and rm_w.floor_index != floor_index:
+            continue
+        if not (float(za_w) < floor_z + 1.45 and float(zb_w) > floor_z + 0.45):
+            continue
+        slen_w = math.hypot(p1_w[0] - p0_w[0], p1_w[1] - p0_w[1])
+        if slen_w < 1e-6:
+            continue
+        mx_w, my_w = 0.5 * (p0_w[0] + p1_w[0]), 0.5 * (p0_w[1] + p1_w[1])
+        ct_w, st_w = math.cos(wyaw_w), math.sin(wyaw_w)
+        hx_w = slen_w * 0.5
+        ex_w = abs(ct_w) * hx_w + abs(st_w) * half_wt
+        ey_w = abs(st_w) * hx_w + abs(ct_w) * half_wt
+        torso_walls.append((mx_w, my_w, ct_w, st_w, hx_w, half_wt, mx_w - ex_w, my_w - ey_w, mx_w + ex_w, my_w + ey_w))
+
+    def _hits_torso_wall(px_q: float, py_q: float, r_q: float) -> bool:
+        r_lim = max(0.0, float(r_q) - 1e-4)
+        r_lim2 = r_lim * r_lim
+        for mx_w, my_w, ct_w, st_w, hx_w, hy_w, wx0, wy0, wx1, wy1 in torso_walls:
+            if px_q < wx0 - r_lim or px_q > wx1 + r_lim or py_q < wy0 - r_lim or py_q > wy1 + r_lim:
+                continue
+            dx_w, dy_w = px_q - mx_w, py_q - my_w
+            u_w = dx_w * ct_w + dy_w * st_w
+            v_w = -dx_w * st_w + dy_w * ct_w
+            du_w = max(0.0, abs(u_w) - hx_w)
+            dv_w = max(0.0, abs(v_w) - hy_w)
+            if du_w * du_w + dv_w * dv_w < r_lim2:
+                return True
+        return False
+
     tier_counts = {t: 0 for t in TIERS}
     by_room: dict[str, dict[str, int]] = {r.room_id: {t: 0 for t in TIERS} for r in fl_rooms}
     cells: list[list[str | None]] = [[None] * nx for _ in range(ny)]
@@ -500,6 +538,8 @@ def build_floor_traversability_grid(
             # Floor cutouts (atrium voids, stairwells & cross-floor breach holes) are non-traversable hazards
             if point_in_floor_cutout(spec, rm, wx, wy, margin_m=0.0):
                 tier, hits = "blocked", [f"floor_cutout:{rm.room_id}"]
+            elif _hits_torso_wall(wx, wy, radius_m):
+                tier, hits = "blocked", [f"solid_wall:{rm.room_id}"]
             else:
                 tier, hits, _ = classify_point_3d(wx, wy, floor_z, fl_objs, radius_m=radius_m)
             cells[iy][ix] = tier
@@ -522,6 +562,8 @@ def build_floor_traversability_grid(
         "cell_blockers": cell_blockers,
         "openings": openings,
         "rooms_by_id": {r.room_id: r for r in fl_rooms},
+        "torso_walls": torso_walls,
+        "fl_objs": fl_objs,
     }
 
 
@@ -695,38 +737,59 @@ def query_path_3d(
             along = abs((px - ox_c) * tx + (py - oy_c) * ty)
             if perp <= wall_req_clear + 0.08 and along <= max(0.02, float(op.width_m) * 0.5 - float(robot_radius_m) + 0.04):
                 return True
-        dmg = rm.attributes.get("damage", {}) or {}
-        gaps = list(dmg.get("wall_gaps", []) or [])
-        if dmg.get("wall_gap"):
-            gaps.append(dmg["wall_gap"])
-        for g_item in gaps:
-            if isinstance(g_item, dict) and g_item.get("p0") and g_item.get("p1"):
-                gz0, gz1 = float(g_item.get("z0", 0.0)), float(g_item.get("z1", 0.0))
-                if gz0 - rm.elevation_z > 0.45 or gz1 - rm.elevation_z < 1.1:
-                    continue
-                gx0, gy0 = float(g_item["p0"][0]), float(g_item["p0"][1])
-                gx1, gy1 = float(g_item["p1"][0]), float(g_item["p1"][1])
-                glen = math.hypot(gx1 - gx0, gy1 - gy0)
-                if glen < min_w - 1e-4:
-                    continue
-                tx, ty = (gx1 - gx0) / glen, (gy1 - gy0) / glen
-                nx_w, ny_w = -ty, tx
-                perp = abs((px - gx0) * nx_w + (py - gy0) * ny_w)
-                along = (px - gx0) * tx + (py - gy0) * ty
-                pad_r = max(0.0, float(robot_radius_m) - 0.04)
-                if perp <= wall_req_clear + 0.08 and pad_r <= along <= glen - pad_r:
-                    return True
-            elif isinstance(g_item, (list, tuple)) and len(g_item) == 6:
-                wk, wf, ga, gb, gz0, gz1 = g_item
-                glen = abs(float(gb) - float(ga))
-                if glen < min_w - 1e-4 or float(gz0) - rm.elevation_z > 0.45 or float(gz1) - rm.elevation_z < 1.1:
-                    continue
-                lo_g, hi_g = min(float(ga), float(gb)), max(float(ga), float(gb))
-                perp = abs(py - float(wf)) if wk == 0 else abs(px - float(wf))
-                along = px if wk == 0 else py
-                pad_r = max(0.0, float(robot_radius_m) - 0.04)
-                if perp <= wall_req_clear + 0.08 and lo_g + pad_r <= along <= hi_g - pad_r:
-                    return True
+        # Check wall_gaps on ALL rooms sharing this floor so both sides of a shared breach are symmetric (N02!)
+        for cand_rm in rooms_by_id.values():
+            dmg = cand_rm.attributes.get("damage", {}) or {}
+            gaps = list(dmg.get("wall_gaps", []) or [])
+            if dmg.get("wall_gap"):
+                gaps.append(dmg["wall_gap"])
+            for g_item in gaps:
+                if isinstance(g_item, dict) and g_item.get("p0") and g_item.get("p1"):
+                    gz0, gz1 = float(g_item.get("z0", 0.0)), float(g_item.get("z1", 0.0))
+                    if gz0 - cand_rm.elevation_z > 0.45 or gz1 - cand_rm.elevation_z < 1.1:
+                        continue
+                    gx0, gy0 = float(g_item["p0"][0]), float(g_item["p0"][1])
+                    gx1, gy1 = float(g_item["p1"][0]), float(g_item["p1"][1])
+                    glen = math.hypot(gx1 - gx0, gy1 - gy0)
+                    if glen < min_w - 1e-4:
+                        continue
+                    tx, ty = (gx1 - gx0) / glen, (gy1 - gy0) / glen
+                    nx_w, ny_w = -ty, tx
+                    perp = abs((px - gx0) * nx_w + (py - gy0) * ny_w)
+                    along = (px - gx0) * tx + (py - gy0) * ty
+                    pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                    if perp <= wall_req_clear + 0.08 and pad_r <= along <= glen - pad_r:
+                        return True
+                elif isinstance(g_item, (list, tuple)) and len(g_item) == 6:
+                    wk, wf, ga, gb, gz0, gz1 = g_item
+                    glen = abs(float(gb) - float(ga))
+                    if glen < min_w - 1e-4 or float(gz0) - cand_rm.elevation_z > 0.45 or float(gz1) - cand_rm.elevation_z < 1.1:
+                        continue
+                    lo_g, hi_g = min(float(ga), float(gb)), max(float(ga), float(gb))
+                    perp = abs(py - float(wf)) if wk == 0 else abs(px - float(wf))
+                    along = px if wk == 0 else py
+                    pad_r = max(0.0, float(robot_radius_m) - 0.04)
+                    if perp <= wall_req_clear + 0.08 and lo_g + pad_r <= along <= hi_g - pad_r:
+                        return True
+        return False
+
+    torso_walls = g.get("torso_walls", [])
+    fl_objs = g.get("fl_objs", [])
+    floor_z = float(g["floor_z"])
+
+    def _pt_hits_wall(px_q: float, py_q: float) -> bool:
+        r_lim = max(0.0, float(robot_radius_m) - 1e-4)
+        r_lim2 = r_lim * r_lim
+        for mx_w, my_w, ct_w, st_w, hx_w, hy_w, wx0, wy0, wx1, wy1 in torso_walls:
+            if px_q < wx0 - r_lim or px_q > wx1 + r_lim or py_q < wy0 - r_lim or py_q > wy1 + r_lim:
+                continue
+            dx_w, dy_w = px_q - mx_w, py_q - my_w
+            u_w = dx_w * ct_w + dy_w * st_w
+            v_w = -dx_w * st_w + dy_w * ct_w
+            du_w = max(0.0, abs(u_w) - hx_w)
+            dv_w = max(0.0, abs(v_w) - hy_w)
+            if du_w * du_w + dv_w * dv_w < r_lim2:
+                return True
         return False
 
     def _resolve_endpoint(pt: tuple[float, float]) -> tuple[str, tuple[int, int]] | None:
@@ -746,13 +809,21 @@ def query_path_3d(
             if _pt_seg_dist(px, py, ea, eb) < wall_req_clear:
                 if not _in_passable_aperture_on_wall(owner_rm, px, py):
                     return None
+        if _pt_hits_wall(px, py):
+            return None
         ix0 = max(0, min(nx - 1, int((px - ox) / res)))
         iy0 = max(0, min(ny - 1, int((py - oy) / res)))
-        if crooms[iy0][ix0] == owner_rm.room_id:
+        if crooms[iy0][ix0] == owner_rm.room_id and cells[iy0][ix0] != "blocked":
             return owner_rm.room_id, (ix0, iy0)
-        # Never map an endpoint across a solid wall into another room! Pick nearest in-room cell instead (N02).
-        best_cell: tuple[int, int] | None = None
-        best_d2 = float("inf")
+        # Check if the continuous endpoint itself is unobstructed before snapping to nearest clear in-room cell
+        cont_tier, _, _ = classify_point_3d(px, py, floor_z, fl_objs, radius_m=robot_radius_m)
+        if crooms[iy0][ix0] == owner_rm.room_id and cont_tier == "blocked":
+            return owner_rm.room_id, (ix0, iy0)
+        # Never map an endpoint across a solid wall into another room! Pick nearest valid in-room cell instead (N02).
+        best_clear: tuple[int, int] | None = None
+        best_clear_d2 = float("inf")
+        best_any: tuple[int, int] | None = None
+        best_any_d2 = float("inf")
         for dy_s in range(-2, 3):
             for dx_s in range(-2, 3):
                 jx, jy = ix0 + dx_s, iy0 + dy_s
@@ -765,12 +836,16 @@ def query_path_3d(
                 if not contains(rm_poly, 0.5 * (px + cx_j), 0.5 * (py + cy_j)):
                     continue
                 d2 = (cx_j - px) ** 2 + (cy_j - py) ** 2
-                if d2 < best_d2:
-                    best_d2 = d2
-                    best_cell = (jx, jy)
-        if best_cell is None:
+                if d2 < best_any_d2:
+                    best_any_d2 = d2
+                    best_any = (jx, jy)
+                if cells[jy][jx] != "blocked" and d2 < best_clear_d2:
+                    best_clear_d2 = d2
+                    best_clear = (jx, jy)
+        chosen = best_clear if (cont_tier != "blocked" and best_clear is not None) else best_any
+        if chosen is None:
             return None
-        return owner_rm.room_id, best_cell
+        return owner_rm.room_id, chosen
 
     ep_start = _resolve_endpoint(start_xy)
     ep_goal = _resolve_endpoint(goal_xy)
@@ -833,9 +908,9 @@ def query_path_3d(
                 if tier not in allowed:
                     continue
                 rb = crooms[ny_][nx_]
+                bx = ox + (nx_ + 0.5) * res
+                by = oy + (ny_ + 0.5) * res
                 if ra != rb:
-                    bx = ox + (nx_ + 0.5) * res
-                    by = oy + (ny_ + 0.5) * res
                     if not _can_cross_rooms(
                         ra,
                         rb,
@@ -848,6 +923,37 @@ def query_path_3d(
                         robot_radius_m=robot_radius_m,
                         allow_push_doors=can_push_door,
                     ):
+                        continue
+                # Continuous edge anti-tunneling check against thin static panels and solid wall jambs (N07)
+                step_len = step_mult * res
+                if step_len > max(0.16, robot_radius_m * 0.8):
+                    n_sub = max(1, int(math.ceil(step_len / max(0.16, robot_radius_m * 0.85))) - 1)
+                    seg_x0 = min(ax, bx) - robot_radius_m - 0.05
+                    seg_x1 = max(ax, bx) + robot_radius_m + 0.05
+                    seg_y0 = min(ay, by) - robot_radius_m - 0.05
+                    seg_y1 = max(ay, by) + robot_radius_m + 0.05
+                    near_objs = [
+                        o
+                        for o in fl_objs
+                        if o.aabb_max[0] >= seg_x0
+                        and o.aabb_min[0] <= seg_x1
+                        and o.aabb_max[1] >= seg_y0
+                        and o.aabb_min[1] <= seg_y1
+                    ]
+                    edge_blocked = False
+                    for k_sub in range(1, n_sub + 1):
+                        frac_s = k_sub / float(n_sub + 1)
+                        mx_s = ax + (bx - ax) * frac_s
+                        my_s = ay + (by - ay) * frac_s
+                        if _pt_hits_wall(mx_s, my_s):
+                            edge_blocked = True
+                            break
+                        if near_objs:
+                            sub_tier, _, _ = classify_point_3d(mx_s, my_s, floor_z, near_objs, radius_m=robot_radius_m)
+                            if sub_tier not in allowed:
+                                edge_blocked = True
+                                break
+                    if edge_blocked:
                         continue
                 nd = d + step_mult * TIER_COST[tier]
                 if nd < dist.get((nx_, ny_), float("inf")):

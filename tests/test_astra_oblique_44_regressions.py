@@ -1219,10 +1219,11 @@ def test_v03_gpu_verdict_rejects_counterexamples() -> None:
     mod = importlib.util.module_from_spec(spec_mod)
     spec_mod.loader.exec_module(mod)
 
+    canonical_ids = list(mod.BENCHMARK_EXPECTED_DYNAMIC_IDS)
     good = dict(
         cpu_audit_passed=True,
-        dyn_names=[f"b{i}" for i in range(29)],
-        expected_dyn_ids=[f"b{i}" for i in range(29)],
+        dyn_names=list(canonical_ids),
+        expected_dyn_ids=list(canonical_ids),
         settle_s=30.0,
         settle_steps=1800,
         oob_ids=[],
@@ -1239,21 +1240,26 @@ def test_v03_gpu_verdict_rejects_counterexamples() -> None:
     )
     assert mod.evaluate_oblique_gpu_verdict(**good)["passed"] is True
 
+    replaced_ids = canonical_ids[:-1] + ["dummy"]
+    extra_ids = canonical_ids + ["dummy"]
     # Counterexamples MUST fail
     for overrides in (
-        {"dyn_names": []},                                       # 0 dynamic bodies
-        {"door_angle_before": 60.0, "door_angle_after": 60.0},   # door stuck at 60->60
-        {"door_angle_before": 0.0, "door_angle_after": -40.0},   # wrong swing sign
-        {"image_stds": [0.0, 59.0, 34.0, 22.0]},                 # blank image
-        {"min_pair_diff": 0.5},                                  # identical renders
-        {"max_transient_mm": 120.0},                             # mid-sim fly-out returning to start
-        {"transient_oob_ids": {"b0"}},                           # transient OOB
-        {"settle_steps": 10},                                    # truncated settle steps
-        {"settle_s": 0.0, "settle_steps": 0},                    # zero settle duration
-        {"settle_s": 1.0, "settle_steps": 60},                   # 1s settle < 30s benchmark
-        {"dyn_names": ["b0"], "expected_dyn_ids": ["b0"]},       # shrunk benchmark (< 29 bodies)
-        {"fall_ids": {"b0"}},                                    # Z-fall out of building
-        {"unexpected_room_crossings": {"b0"}},                   # solid-wall room teleport
+        {"dyn_names": []},                                                   # 0 dynamic bodies
+        {"dyn_names": replaced_ids, "expected_dyn_ids": replaced_ids},       # synchronized ID swap
+        {"dyn_names": extra_ids, "expected_dyn_ids": extra_ids},             # synchronized extra ID
+        {"dyn_names": canonical_ids[:-1], "expected_dyn_ids": canonical_ids[:-1]},  # dropped ID
+        {"door_angle_before": 60.0, "door_angle_after": 60.0},               # door stuck at 60->60
+        {"door_angle_before": 0.0, "door_angle_after": -40.0},               # wrong swing sign
+        {"image_stds": [0.0, 59.0, 34.0, 22.0]},                             # blank image
+        {"min_pair_diff": 0.5},                                              # identical renders
+        {"max_transient_mm": 120.0},                                         # mid-sim fly-out returning to start
+        {"transient_oob_ids": {"b0"}},                                       # transient OOB
+        {"settle_steps": 10},                                                # truncated settle steps
+        {"settle_s": 0.0, "settle_steps": 0},                                # zero settle duration
+        {"settle_s": 1.0, "settle_steps": 60},                               # 1s settle < 30s benchmark
+        {"dyn_names": ["b0"], "expected_dyn_ids": ["b0"]},                   # shrunk benchmark (< 29 bodies)
+        {"fall_ids": {"b0"}},                                                # Z-fall out of building
+        {"unexpected_room_crossings": {"b0"}},                               # solid-wall room teleport
     ):
         case = dict(good)
         case.update(overrides)
@@ -1537,3 +1543,128 @@ def test_recheck_f02_f03_f04_f07_v02_water_friction_buoyancy_and_snapshot(tmp_pa
         assert snap.events["door_states"]["d"]["target_deg"] == pytest.approx(60.0, abs=0.5)
     finally:
         env.close()
+
+
+def test_recheck2_wall_sat_breach_symmetry_thin_panel_and_sub5cm_bounds(tmp_path: Path) -> None:
+    """Final 7-item contract regressions:
+    - P02/D02/D03: Zero > 1 mm USD Wall_* 15-axis SAT penetration on U/L/A/thin rooms.
+    - N02: Symmetric reachability from both A-side (3.1, 2.9) and B-side (2.9, 3.1) of a wall breach across 4 grids.
+    - N07: Thin 4 cm static panel at 0.105/0.21/0.315 m blocks BOTH EvacuationEngine and query_path_3d; opens when shifted clear.
+    - F07: Sub-5 cm bounds_xyz overflow (x=2.04 vs 2.00) is strictly rejected.
+    """
+    def _assert_no_usd_wall_penetration(sp_chk: WorldSpec, out_d: Path) -> None:
+        compile_indoor_world(sp_chk, AssetRegistry([]), out_d)
+        st = Usd.Stage.Open(str(out_d / "world.usda"))
+        wall_obbs = [
+            (p.GetName(), _obb3_from_usd_mesh(p))
+            for p in st.Traverse()
+            if p.GetName().startswith("Wall_")
+            and p.IsA(UsdGeom.Mesh)
+            and UsdPhysics.CollisionAPI(p).GetCollisionEnabledAttr().Get()
+        ]
+        assert wall_obbs and sp_chk.props
+        for pr in sp_chk.props:
+            prim = st.GetPrimAtPath(f"/World/Props/{pr.prop_id}")
+            obb_p = _obb3_from_usd_mesh(prim)
+            for wname, wobb in wall_obbs:
+                pen = _obb3_penetration_sat(obb_p, wobb, margin=0.0)
+                assert pen <= 0.001, (pr.prop_id, wname, round(pen * 1000.0, 3))
+
+    # P02: U-room center_room seed=4 (previously penetrated Wall_4 by 55.4 mm)
+    sp_p02 = _spec(
+        [_room("A", POLY_U)],
+        props=[
+            PropSpec(
+                prop_id="long_box",
+                category="cardboard_box",
+                room_id="A",
+                placement="center_room",
+                physics_mode="static",
+                attributes={"procedural": True, "size_xyz": [2.0, 0.4, 0.8]},
+            )
+        ],
+    )
+    sp_p02.meta.seed = 4
+    _assert_no_usd_wall_penetration(sp_p02, tmp_path / "p02_u4")
+
+    # D02 & D03: U, L, A, and 0.9 m thin L exact USD Wall_* SAT check
+    poly_thin = [(0.0, 0.0), (6.0, 0.0), (6.0, 0.9), (0.9, 0.9), (0.9, 6.0), (0.0, 5.0)]
+    for tag, kind, poly, sd in (
+        ("d02_u", "ceiling_collapse", POLY_U, 1),
+        ("d02_l", "ceiling_collapse", POLY_NARROW_L, 0),
+        ("d03_a", "fallen_beam", POLY_A, 25),
+        ("d03_l", "fallen_beam", POLY_NARROW_L, 0),
+        ("d03_thin", "fallen_beam", poly_thin, 0),
+    ):
+        sp_d, _ = plan_causal_disaster(
+            _spec([_room("rm", poly)]),
+            [DisasterEventSpec(event_id=f"{tag}_{sd}", kind=kind, target_room_id="rm", seed=sd)],
+        )
+        _assert_no_usd_wall_penetration(sp_d, tmp_path / tag)
+
+    # N02: Symmetric reachability from both sides of A/B oblique wall breach across 0.10..0.35 m grids
+    sp_br, _ = plan_causal_disaster(
+        _spec([_room("A", POLY_A), _room("B", POLY_B)]),
+        [DisasterEventSpec(event_id="ev_wb", kind="wall_breach", target_room_id="A", seed=7)],
+    )
+    sp_br.props = []
+    d_br = tmp_path / "n02_sym"
+    compile_indoor_world(sp_br, AssetRegistry([]), d_br)
+    q_br = OfflineWorldQuery(d_br)
+    for res_m in (0.10, 0.15, 0.20, 0.35):
+        assert query_path_3d(q_br.spec, q_br.manifest, (3.1, 2.9), (1.5, 4.5), resolution_m=res_m)["min_required_tier"] == "clear"
+        assert query_path_3d(q_br.spec, q_br.manifest, (2.9, 3.1), (4.5, 1.5), resolution_m=res_m)["min_required_tier"] == "clear"
+
+    # N07: Thin 4 cm static panel at 0.105, 0.21, 0.315 m blocks BOTH EvacuationEngine & query_path_3d
+    for off_m in (0.105, 0.21, 0.315):
+        sp_pan = sp_br.model_copy(deep=True)
+        sp_pan.props = [
+            PropSpec(
+                prop_id="block",
+                category="crate",
+                room_id="A",
+                placement="explicit",
+                physics_mode="static",
+                pose_xyz_yaw=(3.0 + off_m / math.sqrt(2.0), 3.0 - off_m / math.sqrt(2.0), 0.0, math.pi / 4.0),
+                attributes={"procedural": True, "size_xyz": [3.8, 0.04, 2.3]},
+            )
+        ]
+        d_pan = tmp_path / f"n07_pan_{int(off_m * 1000)}"
+        compile_indoor_world(sp_pan, AssetRegistry([]), d_pan)
+        q_pan = OfflineWorldQuery(d_pan)
+        ev_pan = EvacuationEngine(q_pan.spec)
+        assert not ev_pan._adj.get("A") and ev_pan.blocked_breach_reasons, off_m
+        for res_m in (0.10, 0.15, 0.20, 0.35):
+            assert query_path_3d(q_pan.spec, q_pan.manifest, (4.5, 1.5), (1.5, 4.5), resolution_m=res_m)["min_required_tier"] == "blocked", (off_m, res_m)
+    # Moving the panel away cleanly restores both EvacuationEngine & query_path_3d
+    sp_moved = sp_br.model_copy(deep=True)
+    sp_moved.props = [
+        PropSpec(
+            prop_id="block",
+            category="crate",
+            room_id="A",
+            placement="explicit",
+            physics_mode="static",
+            pose_xyz_yaw=(5.0, 1.0, 0.0, 0.0),
+            attributes={"procedural": True, "size_xyz": [1.0, 0.04, 2.3]},
+        )
+    ]
+    d_mov = tmp_path / "n07_pan_moved"
+    compile_indoor_world(sp_moved, AssetRegistry([]), d_mov)
+    q_mov = OfflineWorldQuery(d_mov)
+    ev_mov = EvacuationEngine(q_mov.spec)
+    assert any(nb == "B" for nb, _ in ev_mov._adj.get("A", [])) and not ev_mov.blocked_breach_reasons
+    for res_m in (0.10, 0.15, 0.20, 0.35):
+        assert query_path_3d(q_mov.spec, q_mov.manifest, (4.5, 1.5), (1.5, 4.5), resolution_m=res_m)["min_required_tier"] == "clear", res_m
+
+    # F07: Sub-5 cm bounds overflow (2.04 vs 2.00) strictly rejected
+    with pytest.raises(ValueError, match="exceeds bounds_xyz"):
+        SpatialFieldSpec(
+            field_id="sub5cm_oob",
+            channel="flood_water",
+            host_unit_id="A",
+            floor_index=0,
+            bounds_xyz=((0.0, 0.0, 0.0), (2.0, 2.0, 0.2)),
+            polygon_xy=[(1.0, 1.0), (2.04, 1.0), (2.04, 1.8), (1.0, 1.8)],
+            params={"water_depth_m": 0.15},
+        )

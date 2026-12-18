@@ -37,6 +37,7 @@ def _compute_prop_pose(
     placed_xy: list[tuple[float, float, float]],
     keepout_xy: list[tuple[float, float, float]],
     room_cutouts: list[tuple[tuple[float, float], tuple[float, float]]] | None = None,
+    room_wall_obbs: list | None = None,
 ) -> tuple[float, float, float, float]:
     """Deterministic collision-, doorway- and cutout-aware placement inside arbitrary room polygons."""
     (x0, y0), (x1, y1) = room.bounds_xy
@@ -60,7 +61,11 @@ def _compute_prop_pose(
         polygon_safe_interior_point as _safe_interior,
         rect_to_polygon as _rect_to_poly,
     )
-    from .geometry import outline as _room_outline
+    from .geometry import (
+        max_wall_penetration_sat as _max_wall_pen_sat,
+        obb3_from_box_pose as _obb3_from_box_pose,
+        outline as _room_outline,
+    )
 
     rm_poly = _room_outline(room)
     rm_edges = _poly_edges(rm_poly)
@@ -106,6 +111,11 @@ def _compute_prop_pose(
             return False
         for cp in cut_polys:
             if _poly_isect_area(box_corners, cp) > 1e-6:
+                return False
+        # Exact 15-axis 3D SAT against real compiled wall segments (catches concave corners & wall thickness, P02)
+        if room_wall_obbs:
+            prop_obb = _obb3_from_box_pose(px, py, z, yaw_r, size_xyz)
+            if _max_wall_pen_sat(prop_obb, room_wall_obbs, margin=0.002) > 0.0:
                 return False
         return True
 
@@ -550,6 +560,27 @@ def _build_props_layer(
     ] = {}
     compiled_support_z: dict[str, float] = {}
 
+    # Precompute exact compiled wall-segment OBBs per floor once for O(1) concave/oblique wall-collision checks (P02)
+    from .geometry import (
+        filter_wall_obbs_for_room as _filter_wall_obbs,
+        wall_segment_obbs as _wall_segment_obbs,
+    )
+
+    walls_by_floor: dict[int, list] = {}
+    room_walls_cache: dict[str, list] = {}
+
+    def _walls_for_room(rm_obj: RoomSpec) -> list:
+        cached = room_walls_cache.get(rm_obj.room_id)
+        if cached is not None:
+            return cached
+        fl_w = walls_by_floor.get(rm_obj.floor_index)
+        if fl_w is None:
+            fl_w = _wall_segment_obbs(spec.structure, floor_index=rm_obj.floor_index)
+            walls_by_floor[rm_obj.floor_index] = fl_w
+        filtered = _filter_wall_obbs(fl_w, rm_obj.bounds_xy, pad=0.35)
+        room_walls_cache[rm_obj.room_id] = filtered
+        return filtered
+
     for prop in _toposort_props(spec.props):
         room = rooms_by_id[prop.room_id]
         keepout_xy = keepout_by_floor.setdefault(room.floor_index, [])
@@ -634,7 +665,14 @@ def _build_props_layer(
                 from sillage.worldgen.navigation.traversability3d import room_floor_cutouts as _rm_cuts
 
                 px, py, pz, yaw = _compute_prop_pose(
-                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy, room_cutouts=_rm_cuts(spec, room)
+                    prop,
+                    room,
+                    (sx, sy, sz),
+                    prop_rng,
+                    placed_xy,
+                    keepout_xy,
+                    room_cutouts=_rm_cuts(spec, room),
+                    room_wall_obbs=_walls_for_room(room),
                 )
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if prop.attributes.get("snap_to_support") and sup_key and str(sup_key) in compiled_support_z:
@@ -856,7 +894,14 @@ def _build_props_layer(
                 from sillage.worldgen.navigation.traversability3d import room_floor_cutouts as _rm_cuts
 
                 px, py, pz, yaw = _compute_prop_pose(
-                    prop, room, (sx, sy, sz), prop_rng, placed_xy, keepout_xy, room_cutouts=_rm_cuts(spec, room)
+                    prop,
+                    room,
+                    (sx, sy, sz),
+                    prop_rng,
+                    placed_xy,
+                    keepout_xy,
+                    room_cutouts=_rm_cuts(spec, room),
+                    room_wall_obbs=_walls_for_room(room),
                 )
                 sup_key = prop.parent_prop_id or prop.attributes.get("supported_by")
                 if sup_key and str(sup_key) in compiled_support_z:

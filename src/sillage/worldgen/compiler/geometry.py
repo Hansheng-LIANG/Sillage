@@ -345,3 +345,172 @@ def l_flights(t):
     n = min(t.num_steps - 1, max(1, round(t.num_steps * first / (first + second))))
     return x, y, u, v, w, first, second, n
 
+
+OBB3 = tuple[
+    tuple[float, float, float],
+    tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]],
+    tuple[float, float, float],
+]
+WallOBBEntry = tuple[OBB3, tuple[float, float, float, float], float, float]
+
+
+def rot3_zyx(
+    yaw_rad: float, rx_deg: float = 0.0, ry_deg: float = 0.0
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
+    """Return 3 orthonormal column basis vectors `(ux, uy, uz)` matching USD `RotateZ(yaw) * RotateX(rx) * RotateY(ry)`."""
+    cz, sz = math.cos(yaw_rad), math.sin(yaw_rad)
+    cx, sx = math.cos(math.radians(rx_deg)), math.sin(math.radians(rx_deg))
+    cy, sy = math.cos(math.radians(ry_deg)), math.sin(math.radians(ry_deg))
+    a00, a01, a02 = cy, 0.0, sy
+    a10, a11, a12 = sx * sy, cx, -sx * cy
+    a20, a21, a22 = -cx * sy, sx, cx * cy
+    r00 = cz * a00 - sz * a10
+    r01 = cz * a01 - sz * a11
+    r02 = cz * a02 - sz * a12
+    r10 = sz * a00 + cz * a10
+    r11 = sz * a01 + cz * a11
+    r12 = sz * a02 + cz * a12
+    r20, r21, r22 = a20, a21, a22
+    return ((r00, r10, r20), (r01, r11, r21), (r02, r12, r22))
+
+
+def obb3_from_box_pose(
+    px: float,
+    py: float,
+    pz: float,
+    yaw_rad: float,
+    size_xyz: tuple[float, float, float],
+    tilt_deg: list[float] | tuple[float, float] | None = None,
+    *,
+    exact_center_z: bool = False,
+) -> OBB3:
+    """Construct `(center, (u0, u1, u2), (hx, hy, hz))` matching `props.py` USD compilation exactly."""
+    sx, sy, sz = float(size_xyz[0]), float(size_xyz[1]), float(size_xyz[2])
+    rx = float(tilt_deg[0]) if tilt_deg and len(tilt_deg) >= 1 else 0.0
+    ry = float(tilt_deg[1]) if tilt_deg and len(tilt_deg) >= 2 else 0.0
+    if exact_center_z:
+        zc = float(pz)
+    elif tilt_deg:
+        zc = float(pz) + max(sx, sy, sz) * 0.5 + 0.02
+    else:
+        zc = float(pz) + sz * 0.5 + 0.002
+    axes = rot3_zyx(float(yaw_rad), rx, ry)
+    return ((float(px), float(py), zc), axes, (sx * 0.5, sy * 0.5, sz * 0.5))
+
+
+def obb3_penetration_sat(obb_a: OBB3, obb_b: OBB3, margin: float = 0.0) -> float:
+    """Exact 15-axis 3D Separating Axis Theorem penetration depth (> 0 iff overlapping within `margin`)."""
+    ca, ua, ha = obb_a
+    cb, ub, hb = obb_b
+    dx, dy, dz = cb[0] - ca[0], cb[1] - ca[1], cb[2] - ca[2]
+    # Fast bounding-sphere separation reject
+    ra = math.sqrt(ha[0] * ha[0] + ha[1] * ha[1] + ha[2] * ha[2])
+    rb = math.sqrt(hb[0] * hb[0] + hb[1] * hb[1] + hb[2] * hb[2])
+    d2 = dx * dx + dy * dy + dz * dz
+    r_sum = ra + rb + float(margin)
+    if d2 > r_sum * r_sum:
+        return r_sum - math.sqrt(d2)
+
+    axes: list[tuple[float, float, float]] = list(ua) + list(ub)
+    for a in ua:
+        ax0, ay0, az0 = a
+        for b in ub:
+            bx0, by0, bz0 = b
+            cx = ay0 * bz0 - az0 * by0
+            cy = az0 * bx0 - ax0 * bz0
+            cz = ax0 * by0 - ay0 * bx0
+            n = math.sqrt(cx * cx + cy * cy + cz * cz)
+            if n > 1e-6:
+                axes.append((cx / n, cy / n, cz / n))
+
+    min_pen = float("inf")
+    u0, u1, u2 = ua
+    v0, v1, v2 = ub
+    ha0, ha1, ha2 = ha
+    hb0, hb1, hb2 = hb
+    for lx, ly, lz in axes:
+        pa = (
+            abs(u0[0] * lx + u0[1] * ly + u0[2] * lz) * ha0
+            + abs(u1[0] * lx + u1[1] * ly + u1[2] * lz) * ha1
+            + abs(u2[0] * lx + u2[1] * ly + u2[2] * lz) * ha2
+        )
+        pb = (
+            abs(v0[0] * lx + v0[1] * ly + v0[2] * lz) * hb0
+            + abs(v1[0] * lx + v1[1] * ly + v1[2] * lz) * hb1
+            + abs(v2[0] * lx + v2[1] * ly + v2[2] * lz) * hb2
+        )
+        dist = abs(dx * lx + dy * ly + dz * lz)
+        pen = pa + pb + float(margin) - dist
+        if pen < min_pen:
+            min_pen = pen
+            if min_pen <= 0.0:
+                return min_pen
+    return min_pen
+
+
+def wall_segment_obbs(structure: Any, *, floor_index: int | None = None) -> list[WallOBBEntry]:
+    """Return exact 3D OBBs matching compiled USD `Wall_*` colliders (post door/window/breach deduction)."""
+    rooms_by_id = {r.room_id: r for r in structure.rooms}
+    out: list[WallOBBEntry] = []
+    half_t = WALL_THICKNESS * 0.5
+    for rid, p0, p1, wall_yaw, za, zb in oriented_wall_segments(structure):
+        if floor_index is not None:
+            rm = rooms_by_id.get(rid)
+            if rm is not None and int(rm.floor_index) != int(floor_index):
+                continue
+        seg_len = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if seg_len < 1e-6 or zb - za < 1e-6:
+            continue
+        mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+        ct, st = math.cos(wall_yaw), math.sin(wall_yaw)
+        hx, hy, hz = seg_len * 0.5, half_t, (zb - za) * 0.5
+        obb: OBB3 = (
+            (mx, my, 0.5 * (za + zb)),
+            ((ct, st, 0.0), (-st, ct, 0.0), (0.0, 0.0, 1.0)),
+            (hx, hy, hz),
+        )
+        ex = abs(ct) * hx + abs(st) * hy
+        ey = abs(st) * hx + abs(ct) * hy
+        out.append((obb, (mx - ex, my - ey, mx + ex, my + ey), float(za), float(zb)))
+    return out
+
+
+def filter_wall_obbs_for_room(
+    wall_obbs: list[WallOBBEntry],
+    bounds_xy: tuple[tuple[float, float], tuple[float, float]],
+    pad: float = 0.35,
+) -> list[WallOBBEntry]:
+    """Keep only wall OBBs whose 2D AABB overlaps `bounds_xy` expanded by `pad`."""
+    (rx0, ry0), (rx1, ry1) = bounds_xy
+    x0, y0, x1, y1 = rx0 - pad, ry0 - pad, rx1 + pad, ry1 + pad
+    return [
+        entry
+        for entry in wall_obbs
+        if entry[1][2] >= x0 and entry[1][0] <= x1 and entry[1][3] >= y0 and entry[1][1] <= y1
+    ]
+
+
+def max_wall_penetration_sat(
+    obb: OBB3,
+    wall_obbs: list[WallOBBEntry],
+    *,
+    margin: float = 0.0,
+) -> float:
+    """Return max 15-axis SAT penetration depth between `obb` and any wall OBB (> 0 iff penetrating within `margin`)."""
+    if not wall_obbs:
+        return -1.0
+    (cx, cy, cz), (u0, u1, u2), (hx, hy, hz) = obb
+    ex = abs(u0[0]) * hx + abs(u1[0]) * hy + abs(u2[0]) * hz + margin
+    ey = abs(u0[1]) * hx + abs(u1[1]) * hy + abs(u2[1]) * hz + margin
+    ez = abs(u0[2]) * hx + abs(u1[2]) * hy + abs(u2[2]) * hz + margin
+    ox0, oy0, oz0 = cx - ex, cy - ey, cz - ez
+    ox1, oy1, oz1 = cx + ex, cy + ey, cz + ez
+    worst = -1.0
+    for w_obb, (wx0, wy0, wx1, wy1), wz0, wz1 in wall_obbs:
+        if wx1 < ox0 or wx0 > ox1 or wy1 < oy0 or wy0 > oy1 or wz1 < oz0 or wz0 > oz1:
+            continue
+        pen = obb3_penetration_sat(obb, w_obb, margin=margin)
+        if pen > worst:
+            worst = pen
+    return worst
+

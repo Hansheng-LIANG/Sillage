@@ -294,6 +294,8 @@ def build_oblique_disaster_benchmark(*, with_disasters: bool = True) -> WorldSpe
                     "height_m": 0.24,
                     "material_hint": "steel_red",
                     "dynamic": False,
+                    "wall_support_embed": True,
+                    "allowed_wall_embed_m": 0.07,
                 },
             ),
             DisasterEventSpec(

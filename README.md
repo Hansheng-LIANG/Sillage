@@ -114,7 +114,7 @@ demo_data/        bundled hospital L1/L2/L3 manifests + 3 multi-disaster bundles
 examples/         10 runnable scripts (01–04 lifecycle/env · 05–08 plugins/exporters · 09–10 skyscraper/hazard DAG)
 schemas/v1.0/     6 frozen v1.0 JSON Schema contracts (WorldSpec, WorldManifest, Structure, Disturbance, SpatialField, Actor)
 scripts/          asset downloader, registry builder & full 6-theme Isaac Sim pipeline
-tests/            197 Tier 0/1 unit, contract & regression tests (pytest)
+tests/            198 Tier 0/1 unit, contract & regression tests (pytest)
 docs/             architecture, tiered quickstart, asset guide & full verification benchmarks
 ```
 
@@ -228,7 +228,7 @@ Batch production quality is guarded by an independent re-opened disk-USD truth a
 | **Topology Diversity, 4-Tier Dressing & Skyscraper Streaming** | 6 skeletons × 36 roles + 20F setback tower + `WorldEditor` | **6/6** unique topology graphs, **2.1×–3.3×** rich prop density (`≥ 14` props/room), **20F** (`73.5 m`, 138 rooms) streaming `≤ 3/20` floors at **`6.06–6.73 GB`** flat VRAM, `0.0 m` untouched-room edit diff |
 | **Multimodal Authoring & Physics QA Gate** | 20 floorplans + 3 NL/edit worlds + 3 Photo Real-to-Sim worlds | **20/20** floorplans, **9/9** NL edit rounds, **3/3** Image-to-3D worlds (`0.0 mm` PhysX drift) |
 | **Coupled Multi-Hazard DAG & Counterfactual Isolation** | 15 GPU disaster branches + 16 counterfactual pairs + Voronoi/thermal/flood/evac/acoustics | **15/15** GPU branches pass, `0` USD void penetrations, `0` OOB, **16/16** pairs with `0` unaffected-room discrete diffs, `+15 dB` door-gated acoustic contrast, strict flood volume conservation |
-| **Runtime Stability, Oblique Kernel & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA + Oblique 2D Boolean / 15-axis SAT / Hardened GPU V1–V8 + Tier-0 Base Wheel | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, oblique PhysX hinge (`-0.00° → 59.98°`, `29/29` bodies `0.0 mm` every-step steady & transient drift), **Tier-0 no-`pxr` wheel**, **10/10** examples, **6/6** frozen v1.0 schemas & **`197`-test regression suite** (`0` failures) |
+| **Runtime Stability, Oblique Kernel & Data Exporters** | `WorldEnv` (50 CPU / 20 GPU resets) + GPU HDF5 & 5-family EQA + Oblique 2D Boolean / 15-axis Wall & Rubble SAT / Hardened GPU V1–V8 + Tier-0 Base Wheel | **0** Prim/stage leaks, **100%** evidence traceability across **5/5** EQA families, oblique PhysX hinge (`-0.00° → 59.98°`, fixed `29/29` bodies `0.0 mm` every-step steady & transient drift), **Tier-0 no-`pxr` wheel**, **10/10** examples, **6/6** frozen v1.0 schemas & **`198`-test regression suite** (`0` failures) |
 
 ---
 

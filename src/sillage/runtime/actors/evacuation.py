@@ -128,13 +128,42 @@ class EvacuationEngine:
                 self._adj[a].append((b, d))
                 self._adj[b].append((a, d))
 
-        # Horizontal causal wall breaches (width, sill, clear height & physical prop occlusion checks, N07)
+        # Horizontal causal wall breaches: continuous 2D C-space reachability across breach
+        # combining real compiled wall segments, blocking props & agent radius (N07)
+        from collections import deque as _deque
+
+        from sillage.specs.structure import contains
+        from sillage.worldgen.compiler.geometry import WALL_THICKNESS, oriented_wall_segments
+
+        half_wt = WALL_THICKNESS * 0.5
+        torso_walls_by_floor: dict[int, list[tuple[float, float, float, float, float, float, float, float, float, float]]] = {}
+        for rid_w, p0_w, p1_w, wyaw_w, za_w, zb_w in oriented_wall_segments(spec.structure):
+            rm_w = self.rooms_by_id.get(rid_w)
+            fl_w = int(rm_w.floor_index) if rm_w is not None else 0
+            fz_w = float(rm_w.elevation_z) if rm_w is not None else 0.0
+            if not (float(za_w) < fz_w + 1.45 and float(zb_w) > fz_w + 0.45):
+                continue
+            slen_w = math.hypot(p1_w[0] - p0_w[0], p1_w[1] - p0_w[1])
+            if slen_w < 1e-6:
+                continue
+            mx_w, my_w = 0.5 * (p0_w[0] + p1_w[0]), 0.5 * (p0_w[1] + p1_w[1])
+            ct_w, st_w = math.cos(wyaw_w), math.sin(wyaw_w)
+            hx_w = slen_w * 0.5
+            ex_w = abs(ct_w) * hx_w + abs(st_w) * half_wt
+            ey_w = abs(st_w) * hx_w + abs(ct_w) * half_wt
+            torso_walls_by_floor.setdefault(fl_w, []).append(
+                (mx_w, my_w, ct_w, st_w, hx_w, half_wt, mx_w - ex_w, my_w - ey_w, mx_w + ex_w, my_w + ey_w)
+            )
+
         def _breach_blocking_props(
             p0_xy: tuple[float, float],
             p1_xy: tuple[float, float],
             floor_idx: int,
             z_lo: float,
             z_hi: float,
+            room_a: RoomSpec,
+            room_b: RoomSpec,
+            agent_radius_m: float = 0.22,
         ) -> list[str]:
             dx_b, dy_b = p1_xy[0] - p0_xy[0], p1_xy[1] - p0_xy[1]
             blen = math.hypot(dx_b, dy_b)
@@ -142,8 +171,13 @@ class EvacuationEngine:
                 return []
             tx_b, ty_b = dx_b / blen, dy_b / blen
             nx_b, ny_b = -ty_b, tx_b
+            bmx = 0.5 * (p0_xy[0] + p1_xy[0])
+            bmy = 0.5 * (p0_xy[1] + p1_xy[1])
+
             # Collect solid non-visual props on this floor whose Z spans inside the breach opening
             cand_props: list[tuple[str, float, float, float, float, float, float]] = []
+            min_ps, max_ps = 0.0, blen
+            max_abs_pn = 0.0
             for pr in spec.props:
                 if pr.pose_xyz_yaw is None or pr.attributes.get("visual_only"):
                     continue
@@ -160,44 +194,143 @@ class EvacuationEngine:
                     continue
                 p_z0 = pz_p - sz_h * 0.5 if pr.attributes.get("exact_center_z") else pz_p
                 p_z1 = p_z0 + sz_h
-                # Only props tall enough to obstruct the opening passage count as blockers
                 if p_z1 <= z_lo + 0.35 or p_z0 >= z_hi - 0.15:
                     continue
+                prad = 0.5 * math.hypot(sx_p, sy_p)
+                if math.hypot(px_p - bmx, py_p - bmy) > blen * 0.5 + prad + 2.5:
+                    continue
                 cand_props.append((pr.prop_id, px_p, py_p, math.cos(yaw_p), math.sin(yaw_p), sx_p * 0.5, sy_p * 0.5))
+                # Project prop OBB corners into breach (s, n) coordinates to size local C-space window
+                cy_p, sy_p_ = math.cos(yaw_p), math.sin(yaw_p)
+                hx_p, hy_p = sx_p * 0.5, sy_p * 0.5
+                for lx, ly in ((-hx_p, -hy_p), (hx_p, -hy_p), (hx_p, hy_p), (-hx_p, hy_p)):
+                    cx_w = px_p + lx * cy_p - ly * sy_p_
+                    cy_w = py_p + lx * sy_p_ + ly * cy_p
+                    s_c = (cx_w - p0_xy[0]) * tx_b + (cy_w - p0_xy[1]) * ty_b
+                    n_c = (cx_w - p0_xy[0]) * nx_b + (cy_w - p0_xy[1]) * ny_b
+                    min_ps = min(min_ps, s_c)
+                    max_ps = max(max_ps, s_c)
+                    max_abs_pn = max(max_abs_pn, abs(n_c))
             if not cand_props:
                 return []
-            n_lat = max(9, int(math.ceil(blen / 0.12)) + 1)
-            step_lat = blen / float(n_lat - 1)
-            max_clear_run = 0
-            cur_clear_run = 0
+
+            poly_a = outline(room_a)
+            poly_b = outline(room_b)
+            # Determine which room sits on the +n side vs -n side
+            if contains(poly_a, bmx + nx_b * 0.25, bmy + ny_b * 0.25):
+                pos_poly, neg_poly = poly_a, poly_b
+            else:
+                pos_poly, neg_poly = poly_b, poly_a
+
+            s_lo = max(-3.8, min(-0.85, min_ps - agent_radius_m - 0.55))
+            s_hi = min(blen + 3.8, max(blen + 0.85, max_ps + agent_radius_m + 0.55))
+            n_ext = min(2.4, max(0.95, max_abs_pn + agent_radius_m + 0.45))
+            step = 0.06
+            ns = max(5, int(math.ceil((s_hi - s_lo) / step)) + 1)
+            nn = max(5, int(math.ceil((2.0 * n_ext) / step)) + 1)
+            r_lim = max(0.0, agent_radius_m - 1e-4)
+            r_lim2 = r_lim * r_lim
+            fl_walls = torso_walls_by_floor.get(floor_idx, [])
+
+            # Filter floor walls once to the local C-space bounding box
+            grid_corners = [
+                (p0_xy[0] + s_v * tx_b + n_v * nx_b, p0_xy[1] + s_v * ty_b + n_v * ny_b)
+                for s_v in (s_lo, s_hi)
+                for n_v in (-n_ext, n_ext)
+            ]
+            gx_lo = min(c[0] for c in grid_corners) - agent_radius_m - 0.2
+            gx_hi = max(c[0] for c in grid_corners) + agent_radius_m + 0.2
+            gy_lo = min(c[1] for c in grid_corners) - agent_radius_m - 0.2
+            gy_hi = max(c[1] for c in grid_corners) + agent_radius_m + 0.2
+            local_walls = [
+                w for w in fl_walls if w[8] >= gx_lo and w[6] <= gx_hi and w[9] >= gy_lo and w[7] <= gy_hi
+            ]
+
+            free: list[list[bool]] = [[False] * nn for _ in range(ns)]
             hit_ids: set[str] = set()
-            for i_l in range(n_lat):
-                s_l = i_l * step_lat
-                bx = p0_xy[0] + tx_b * s_l
-                by = p0_xy[1] + ty_b * s_l
-                station_blocked = False
-                for dn in (-0.42, -0.21, 0.0, 0.21, 0.42):
-                    qx = bx + nx_b * dn
-                    qy = by + ny_b * dn
-                    for pid_p, px_p, py_p, cy_p, sy_p, hx_p, hy_p in cand_props:
-                        rx_l = (qx - px_p) * cy_p + (qy - py_p) * sy_p
-                        ry_l = -(qx - px_p) * sy_p + (qy - py_p) * cy_p
-                        if abs(rx_l) <= hx_p + 0.08 and abs(ry_l) <= hy_p + 0.08:
-                            station_blocked = True
-                            hit_ids.add(pid_p)
+            starts: list[tuple[int, int]] = []
+            goals: set[tuple[int, int]] = set()
+            n_goal_thresh = max(0.55, n_ext - 0.25)
+
+            for i_s in range(ns):
+                s_val = s_lo + i_s * step
+                bx_s = p0_xy[0] + tx_b * s_val
+                by_s = p0_xy[1] + ty_b * s_val
+                for i_n in range(nn):
+                    n_val = -n_ext + i_n * step
+                    wx = bx_s + nx_b * n_val
+                    wy = by_s + ny_b * n_val
+                    # Keep BFS strictly inside the two rooms (or directly across the breach centerline)
+                    in_rooms = (
+                        (n_val >= 0.0 and contains(pos_poly, wx, wy))
+                        or (n_val <= 0.0 and contains(neg_poly, wx, wy))
+                        or (abs(n_val) <= 0.08 and 0.0 <= s_val <= blen)
+                    )
+                    if not in_rooms:
+                        continue
+                    # 1. Wall C-space check (wall thickness + agent radius)
+                    wall_hit = False
+                    for mx_w, my_w, ct_w, st_w, hx_w, hy_w, wx0, wy0, wx1, wy1 in local_walls:
+                        if wx < wx0 - r_lim or wx > wx1 + r_lim or wy < wy0 - r_lim or wy > wy1 + r_lim:
+                            continue
+                        dx_w, dy_w = wx - mx_w, wy - my_w
+                        u_w = dx_w * ct_w + dy_w * st_w
+                        v_w = -dx_w * st_w + dy_w * ct_w
+                        du_w = max(0.0, abs(u_w) - hx_w)
+                        dv_w = max(0.0, abs(v_w) - hy_w)
+                        if du_w * du_w + dv_w * dv_w < r_lim2:
+                            wall_hit = True
                             break
-                    if station_blocked:
-                        break
-                if station_blocked:
-                    cur_clear_run = 0
-                else:
-                    cur_clear_run += 1
-                    if cur_clear_run > max_clear_run:
-                        max_clear_run = cur_clear_run
-            clear_width = max(0.0, (max_clear_run - 1) * step_lat) if max_clear_run >= 2 else 0.0
-            if clear_width < self.min_breach_width_m:
-                return sorted(hit_ids)
-            return []
+                    if wall_hit:
+                        continue
+                    # 2. Prop OBB C-space check (exact 2D box distance < agent_radius_m)
+                    prop_hit = False
+                    for pid_p, px_p, py_p, cy_p, sy_p, hx_p, hy_p in cand_props:
+                        rx_l = (wx - px_p) * cy_p + (wy - py_p) * sy_p
+                        ry_l = -(wx - px_p) * sy_p + (wy - py_p) * cy_p
+                        du_p = max(0.0, abs(rx_l) - hx_p)
+                        dv_p = max(0.0, abs(ry_l) - hy_p)
+                        if du_p * du_p + dv_p * dv_p < r_lim2:
+                            prop_hit = True
+                            if -0.4 <= s_val <= blen + 0.4 and abs(n_val) <= n_ext:
+                                hit_ids.add(pid_p)
+                    if prop_hit:
+                        continue
+                    free[i_s][i_n] = True
+                    if n_val <= -n_goal_thresh:
+                        starts.append((i_s, i_n))
+                    elif n_val >= n_goal_thresh:
+                        goals.add((i_s, i_n))
+
+            if not starts or not goals:
+                # Fallback if room is narrower than n_goal_thresh on one side: use deepest free rows
+                if not starts:
+                    for i_s in range(ns):
+                        for i_n in range(nn):
+                            if free[i_s][i_n] and (-n_ext + i_n * step) <= -(half_wt + agent_radius_m + 0.05):
+                                starts.append((i_s, i_n))
+                                break
+                if not goals:
+                    for i_s in range(ns):
+                        for i_n in range(nn - 1, -1, -1):
+                            if free[i_s][i_n] and (-n_ext + i_n * step) >= (half_wt + agent_radius_m + 0.05):
+                                goals.add((i_s, i_n))
+                                break
+            if not starts or not goals:
+                return sorted(hit_ids) if hit_ids else [p[0] for p in cand_props]
+
+            vis: set[tuple[int, int]] = set(starts)
+            q_bfs = _deque(starts)
+            while q_bfs:
+                cs, cn = q_bfs.popleft()
+                if (cs, cn) in goals:
+                    return []
+                for ds_i, dn_i in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ns_i, nn_i = cs + ds_i, cn + dn_i
+                    if 0 <= ns_i < ns and 0 <= nn_i < nn and free[ns_i][nn_i] and (ns_i, nn_i) not in vis:
+                        vis.add((ns_i, nn_i))
+                        q_bfs.append((ns_i, nn_i))
+            return sorted(hit_ids) if hit_ids else [p[0] for p in cand_props]
 
         seen_breach_pairs: set[tuple[str, str]] = set()
         for r in spec.structure.rooms:
@@ -234,6 +367,8 @@ class EvacuationEngine:
                         r.floor_index,
                         max(float(r.elevation_z), sill_z),
                         top_z,
+                        r,
+                        rb,
                     )
                     if blockers_b:
                         self.blocked_breach_reasons[bid] = f"breach_blocked_by_props:{','.join(blockers_b)}"

@@ -238,7 +238,7 @@ class SpatialFieldSpec(BaseModel):
             (b0x, b0y, _b0z), (b1x, b1y, _b1z) = self.bounds_xyz
             lo_x, hi_x = min(float(b0x), float(b1x)), max(float(b0x), float(b1x))
             lo_y, hi_y = min(float(b0y), float(b1y)), max(float(b0y), float(b1y))
-            if px_lo < lo_x - 0.05 or px_hi > hi_x + 0.05 or py_lo < lo_y - 0.05 or py_hi > hi_y + 0.05:
+            if px_lo < lo_x - 1e-4 or px_hi > hi_x + 1e-4 or py_lo < lo_y - 1e-4 or py_hi > hi_y + 1e-4:
                 raise ValueError(
                     f"SpatialFieldSpec {self.field_id} polygon_xy bbox ({px_lo}..{px_hi}, {py_lo}..{py_hi}) exceeds bounds_xyz {self.bounds_xyz}"
                 )
